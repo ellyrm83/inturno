@@ -305,6 +305,34 @@ body[data-tab=home] .topbar{display:none}
 .hrow .hx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.hrow .hx b{font-size:17px;font-weight:600}.hrow .hx span{font-size:14px;color:var(--mut)}
 .hrow>svg{stroke:var(--mut);flex-shrink:0}
 .card,.sgroup{border-radius:20px}
+
+.bpsearch input{width:100%;font-size:16px;padding:12px 14px;border-radius:14px}
+#bpris mark{background:#ffe58a;border-radius:3px;padding:0 1px}
+.bpsec{border:1px solid var(--line,#e3e6ee);border-radius:14px;margin:10px 0;background:var(--card,#fff)}
+.bpsec>summary{padding:12px 14px;cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}
+.bpsec>summary small,.ctg>summary small{color:var(--mut,#6b7280);font-size:12px;display:block}
+.bpsec>div{padding:0 14px 12px}
+.bpsch{border-top:1px solid var(--line,#e3e6ee);padding:8px 0}
+.bpsch>summary{font-weight:600;cursor:pointer;padding:4px 0}
+.bpsch p,.bpsch li{font-size:14px;line-height:1.45}.bpf{font-size:11px!important}
+.bpflow{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.bpflow>i{text-align:center;font-style:normal;font-weight:700;color:var(--mut,#6b7280);line-height:1}
+.bpbox{border:1px solid var(--line,#e3e6ee);border-radius:12px;padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+.bpbox small{grid-column:1/-1;color:var(--mut,#6b7280);font-size:12px}.bpbox.g{background:#eef4ff}.bpbox.ok{background:#eafaf0;border-color:#9ad8b0}
+.bparee{display:flex;flex-direction:column;gap:6px}.bparee>div{display:grid;grid-template-columns:28px 1fr;gap:0 8px;align-items:start}
+.bparee span{grid-row:1/3;width:26px;height:26px;border-radius:50%;background:var(--acc,#2f5bea);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.bparee small{color:var(--mut,#6b7280);font-size:12.5px}
+.bpcat{margin:8px 0 12px}.bpch{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline;margin-bottom:4px}.bpch small{width:100%;color:var(--mut,#6b7280);font-size:12px}
+.bpv{border-left:3px solid var(--line,#e3e6ee);padding:4px 0 4px 8px;margin:4px 0}.bpvh{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.bpv>small{font-size:12.5px;color:var(--mut,#6b7280)}.bpv .pos{color:#16834a;white-space:nowrap}.bpv .neg{color:#b42318;white-space:nowrap}
+.bpstep{display:flex;gap:3px;margin:6px 0}.bpstep span{background:#eef4ff;border-radius:8px;padding:6px;text-align:center;font-weight:700;font-size:14px}.bpstep span:nth-child(2){background:#fff3dc}.bpstep span:nth-child(3){background:#ffe4e4}
+.bpstep small{display:block;font-weight:400;font-size:11px;color:var(--mut,#6b7280)}
+.bpmin td,.bpmin th{padding:4px 8px}.bpmin tr.me td{background:#eafaf0;font-weight:700}
+.ctsis{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.ctmio{background:#eef4ff;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:14px}
+.ctg{border:1px solid var(--line,#e3e6ee);border-radius:14px;margin:8px 0;padding:0 12px}.ctg>summary{padding:10px 0;cursor:pointer}
+.ctrow{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--line,#e3e6ee);padding:8px 0;flex-wrap:wrap}
+.ctl{display:flex;flex-direction:column}.ctl small{color:var(--mut,#6b7280);font-size:12px}.ctt{display:flex;gap:4px;flex-wrap:wrap}.chip.mini{padding:3px 8px;font-size:12px}
 </style>
 </head>
 <body class="locked">
@@ -332,6 +360,8 @@ body[data-tab=home] .topbar{display:none}
 
   <section id="t-car" class="card hidden"><div id="car"></div></section>
   <section id="t-stats" class="card hidden"><h3>📊 Statistiche</h3><div id="statpage"></div></section>
+  <section id="t-bp" class="card hidden"><h3>💶 Busta paga</h3><div id="bppage"></div></section>
+  <section id="t-ct" class="card hidden"><h3>🔁 Cambi turno</h3><div id="ctpage"></div></section>
   <div class="card" id="upcard">
     <h2>📥 La mia griglia dei turni</h2>
     <div class="drop" id="drop">
@@ -1064,22 +1094,24 @@ function showTab(t) {
   if (t === "inv" && !window.__isOwner) t = "home";
   try { if (lkNeeded(t)) { lkAsk(t); return; } } catch (e) {}
   if (t === "stats") setTimeout(renderStat, 0);
+  if (t === "bp") setTimeout(() => { try { renderBP(); } catch (e) { console.warn(e); } }, 0);
+  if (t === "ct") setTimeout(() => { try { renderCT(); } catch (e) { console.warn(e); } }, 0);
   if (t === "usc") { let k = "ag"; try { k = localStorage.getItem("turni.sub") || "ag"; } catch (e) {} if (!["ag", "cmp", "sim", "imp"].includes(k)) k = "ag"; setMode("uscite", true); const tb = document.querySelector(`.subtabs .tab[data-t="${k}"]`) || document.querySelector('.subtabs .tab[data-t="ag"]'); if (tb) { tb.click(); return; } t = "ag"; }
   if (["ag", "cmp", "sim", "cc", "imp"].includes(t)) { try { localStorage.setItem("turni.sub", t); } catch (e) {} }
   document.querySelectorAll(".tabs>.tab").forEach(x => { if (x.querySelector(".ti")) return; const m = x.textContent.trim().match(/^(\S+)\s+(.+)$/); if (m) x.innerHTML = `<span class="ti">${m[1]}</span>${esc(m[2])}`; });
   if (document.body.dataset.tab !== t) setTimeout(() => window.scrollTo({ top: 0 }), 0);
   document.body.dataset.tab = t; { const tb = document.querySelector(`.tab[data-t="${t}"]`); if (tb && tb.dataset.grp && !document.body.classList.contains("m-" + tb.dataset.grp)) setMode(tb.dataset.grp, true); }
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.t === t)); { const u = document.querySelector('.tab[data-t="usc"]'); if (u) u.classList.toggle("on", ["ag", "cmp", "sim", "imp"].includes(t)); }
-  ["ag", "me", "cmp", "sim", "st", "cc", "imp", "sal", "car", "stats", "inv", "pan"].forEach(k => { const el = $("t-" + k); if (el) el.classList.toggle("hidden", k !== t); });
-  try { const up = $("upcard"); if (up) up.classList.toggle("hidden", !["me", "car"].includes(t)); const tt = { home: "", me: "Turni", st: "Statini", sal: "Stipendio", ag: "Uscite · Agenda", cmp: "Uscite · Confronta", sim: "Uscite · Incroci", imp: "Uscite · Impegni", cc: "Gruppi", car: "Carica", stats: "Statistiche", inv: "Inviti e persone" }; const tl = $("tbtitle"); if (tl) tl.textContent = tt[t] || ""; if (t === "home") { homeTiles(); oggiRender(); } } catch (e) {}
+  ["ag", "me", "cmp", "sim", "st", "cc", "imp", "sal", "car", "stats", "inv", "pan", "bp", "ct"].forEach(k => { const el = $("t-" + k); if (el) el.classList.toggle("hidden", k !== t); });
+  try { const up = $("upcard"); if (up) up.classList.toggle("hidden", !["me", "car"].includes(t)); const tt = { home: "", me: "Turni", st: "Statini", sal: "Stipendio", ag: "Uscite · Agenda", cmp: "Uscite · Confronta", sim: "Uscite · Incroci", imp: "Uscite · Impegni", cc: "Gruppi", car: "Carica", stats: "Statistiche", bp: "Busta paga", ct: "Cambi turno", inv: "Inviti e persone" }; const tl = $("tbtitle"); if (tl) tl.textContent = tt[t] || ""; if (t === "home") { homeTiles(); oggiRender(); } } catch (e) {}
 }
-const IC = { me:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", st:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2", sal:"M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10", usc:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", cc:"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75", car:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12", stats:"M18 20V10M12 20V4M6 20v-6", ntf:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", fb:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", set:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6", inv:"M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14", account:"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", lavoro:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", uscite:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", notifiche:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", sicurezza:"M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4", backup:"M12 3C7 3 3 4.3 3 6s4 3 9 3 9-1.3 9-3-4-3-9-3zM3 6v6c0 1.7 4 3 9 3s9-1.3 9-3V6M3 12v6c0 1.7 4 3 9 3s9-1.3 9-3v-6" };
+const IC = { bp:"M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4", ct:"M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7", me:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", st:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2", sal:"M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10", usc:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", cc:"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75", car:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12", stats:"M18 20V10M12 20V4M6 20v-6", ntf:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", fb:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", set:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6", inv:"M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14", account:"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", lavoro:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", uscite:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", notifiche:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", sicurezza:"M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4", backup:"M12 3C7 3 3 4.3 3 6s4 3 9 3 9-1.3 9-3-4-3-9-3zM3 6v6c0 1.7 4 3 9 3s9-1.3 9-3V6M3 12v6c0 1.7 4 3 9 3s9-1.3 9-3v-6" };
 const icoSvg = (k, z) => `<svg viewBox="0 0 24 24" width="${z || 22}" height="${z || 22}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[k] || ""}"/></svg>`;
 const chevSvg = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>`;
 function homeTiles() {
   const vis = k => { const tb = document.querySelector(`.tab[data-t="${k}"]`); return !tb || tb.style.display !== "none"; };
   const nt = typeof ntfOn === "function" && ntfOn();
-  const G = [["Il mio lavoro", [["me", "Turni", "Oggi e griglia del mese"], ["st", "Statini", "Voli, diario, condivisione"], ["sal", "Stipendio", "Busta e obiettivo"], ["car", "Carica", "Griglie, foto, variazioni"], ["stats", "Statistiche", "I tuoi numeri"]]],
+  const G = [["Il mio lavoro", [["me", "Turni", "Oggi e griglia del mese"], ["st", "Statini", "Voli, diario, condivisione"], ["sal", "Stipendio", "Busta e obiettivo"], ["bp", "Busta paga", "Guida alle voci e al contratto"], ["ct", "Cambi turno", "Chi ha il turno che ti serve"], ["car", "Carica", "Griglie, foto, variazioni"], ["stats", "Statistiche", "I tuoi numeri"]]],
     ["Insieme alle colleghe", [["usc", "Uscite", "Agenda, incroci, impegni"], ["cc", "Gruppi", "Colleghi e inviti"], ...(window.__isOwner ? [["inv", "Inviti", "Codici, richieste e persone"]] : [])]],
     ["App", [["ntf", "Notifiche", nt ? "Attive su questo telefono" : "Toccala per attivarle"], ["fb", window.__isOwner ? "Suggerimenti" : "Suggerimenti", window.__isOwner ? "Cosa dicono i tester" : "Scrivi cosa ne pensi o cosa vorresti"], ["set", "Impostazioni", "Account, lavoro, sicurezza"]]]];
   const box = $("tiles"); if (!box) return;
@@ -1637,7 +1669,7 @@ function impBusta(d, out) {
   else if (d.netto > 0 && d.lordo > es) { const p = (d.netto + tT - es) / (d.lordo - es) * 100; if (p > 40 && p < 95) { C.nettoPerc = it(Math.round(p * 10) / 10); n++; } }
   else if (d.voci && d.voci.nettoPerc) C.nettoPerc = it(d.voci.nettoPerc);
   if (d.fondo && +d.fondo.perc > 0) { C.fondoPerc = it(d.fondo.perc); if (+d.fondo.base > 0) C.fondoBase = it(d.fondo.base); n++; }
-  if ((d.righe || []).length) { SAL.buste = SAL.buste || {}; const mk = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "ultima"; SAL.buste[mk] = { righe: d.righe, lordo: d.lordo, netto: d.netto, totali: d.totali || {}, note: d.note || "" }; }
+  if ((d.righe || []).length) { SAL.buste = SAL.buste || {}; const mk = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "ultima"; SAL.buste[mk] = { el: d.el || [], righe: d.righe, lordo: d.lordo, netto: d.netto, totali: d.totali || {}, note: d.note || "" }; }
   const RB = salRegoleDaBusta(d.righe, C); n += RB.agg.length;
   C.on = true; salSave();
   out.innerHTML = `${RB.agg.length ? `<p class="muted">➕ Nuove regole dalla busta: ${RB.agg.map(a => esc(a.n) + " = +" + a.pc + "%").join(", ")}.</p>` : ""}${RB.ign.length ? `<p class="muted">ℹ️ Voci della busta che non so ancora come calcolare: ${RB.ign.map(esc).join(", ")}.</p>` : ""}<p class="muted">✓ Busta paga importata: ${n} voci per il calcolo${(d.righe || []).length ? ` e tutte le ${d.righe.length} righe della busta` : ""}. Le trovi in 💰 Stipendio: la busta completa in 📑 Buste importate, le voci del calcolo in ⚙️ Dati della busta paga, dove puoi correggerle. I dati restano solo su questo telefono.</p>`;
@@ -1957,7 +1989,7 @@ const lkB64 = u8 => btoa(String.fromCharCode(...new Uint8Array(u8))).replace(/\+
 const lkUnB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 async function lkHash(pin) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("inturno-pin:" + (LK.salt || "") + ":" + pin)); return lkB64(b); }
 function lkOn() { return !!LK.hash; }
-function lkNeeded(t) { try { return lkOn() && !LKopen && (t === "sal" || t === "st" || t === "stats"); } catch (e) { return false; } }
+function lkNeeded(t) { try { return lkOn() && !LKopen && (t === "sal" || t === "st" || t === "stats" || t === "bp"); } catch (e) { return false; } }
 async function lkBioOk() { try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch { return false; } }
 async function lkBioReg() {
   const cred = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "InTurno", id: location.hostname }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "InTurno", displayName: "InTurno" },
@@ -1989,7 +2021,7 @@ function lkAsk(t) {
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { LKhid = Date.now(); return; }
-  if (LKhid && Date.now() - LKhid > 60000 && lkOn()) { LKopen = false; const t = document.body.dataset.tab; if (t === "sal" || t === "st" || t === "stats") lkAsk(t); try { salTabLabel(); } catch {} }
+  if (LKhid && Date.now() - LKhid > 60000 && lkOn()) { LKopen = false; const t = document.body.dataset.tab; if (t === "sal" || t === "st" || t === "stats" || t === "bp") lkAsk(t); try { salTabLabel(); } catch {} }
 });
 function lkPanelHtml() {
   return `<div class="setsec" id="lksec"><b>🔒 Blocco di Stipendio e Statini</b>
@@ -2500,6 +2532,314 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest && ev.target.closest("[data-pr]"); if (!b || !ST.db) return;
   const [id, v] = b.dataset.pr.split("|"); try { await ST.db.collection("proposte").doc(id).update({ ["risposte." + ST.uid]: v }); } catch (e) { console.warn("risposta", e); }
 });
+
+// ================= BUSTA PAGA: guida semplice + ricerca nel contratto =================
+// Tutto resta sul telefono: la busta è quella già caricata in Stipendio; il testo del contratto (se caricato) va in IndexedDB.
+const BP = { q: "", open: {}, ccnl: null, busy: false };
+const BP_MINIMI = { data: "1° giugno 2026", righe: [["1S", 2419.75], ["1", 2241.82], ["2A", 2092.30], ["2B", 1991.99], ["3", 1884.50], ["4", 1749.66], ["5", 1678.13], ["6", 1606.77], ["7", 1492.67], ["8", 1392.71], ["9", 1207.26]] };
+const BP_LINK = [["Contratto · Parte generale (7 febbraio 2025)", "https://www.assohandlers.com/wp-content/uploads/2025/03/CCNL-Trasporto-Aereo-Parte-Generale-07.02.2025.pdf"], ["Contratto · Sezione Handlers (25 ottobre 2023)", "https://www.assohandlers.com/wp-content/uploads/2025/03/CCNL-DEL-TRASPOSTO-AEREO-PARTE-SPECIFICA-SEZIONE-HANDLERS-25-ottobre-2023.pdf"]];
+// schede: t = titolo, k = parole per la ricerca, x = spiegazione (HTML semplice), f = da dove viene
+const BP_SCHEDE = [
+  { t: "🤒 Malattia", k: "malattia malata malato certificato inps comporto visita fiscale fasce reperibilità carenza febbre", x: `<p><b>Cosa fare:</b> avvisa subito l'azienda (come prevede il regolamento aziendale) e fatti fare dal medico il <b>certificato telematico</b>: arriva da solo all'INPS. A te basta comunicare il <b>numero di protocollo</b> se l'azienda lo chiede.</p>
+<p><b>Chi ti paga:</b> i primi 3 giorni (carenza) non li paga l'INPS: ci pensa l'azienda secondo il contratto. Dal 4° giorno paga l'INPS (tramite la busta): 50% fino al 20° giorno, 66,66% dal 21° al 180°. Il contratto può prevedere che l'azienda <b>integri</b> la differenza.</p>
+<p><b>Comporto:</b> è il numero massimo di giorni di malattia in cui il posto è garantito. Durata e integrazioni sono scritte nella <b>Sezione Handlers</b>: caricane il testo qui sotto e cerca "malattia" per leggere l'articolo esatto.</p>
+<p><b>Visita fiscale:</b> devi essere reperibile a casa dalle 10 alle 12 e dalle 17 alle 19, tutti i giorni, anche festivi.</p>
+<p><b>In busta</b> trovi "Assenza per malattia" con i giorni, e a volte "Malattia INPS" (la parte anticipata dall'azienda per conto dell'INPS).</p>`, f: "Legge (INPS); Sezione Handlers per comporto e integrazione" },
+  { t: "🏖️ Ferie", k: "ferie vacanze spettanti godute residue malattia durante ferie solidali", x: `<p>Per legge hai almeno <b>4 settimane</b> di ferie l'anno: almeno 2 vanno godute nell'anno, le altre entro i 18 mesi successivi. Non si possono pagare al posto di farle (solo se finisce il rapporto).</p>
+<p>Se ti ammali durante le ferie, la malattia <b>le interrompe</b>, purché la comunichi subito con il certificato.</p>
+<p><b>Ferie solidali:</b> il contratto permette di regalare ferie e permessi in più ai colleghi che ne hanno bisogno, con le regole aziendali (banca ore solidale).</p>
+<p><b>In busta:</b> in alto ci sono "Ferie spettanti", "godute" e "residue". I giorni esatti del tuo contratto sono nella Sezione Handlers.</p>`, f: "D.Lgs. 66/2003 art. 10; Parte generale art. 37 bis" },
+  { t: "⏱️ Permessi ROL ed ex festività", k: "rol permessi ex festività permesso retribuito ore", x: `<p>Con il rinnovo del 2023 hai <b>31,5 ore l'anno</b> di ROL e permessi retribuiti: circa <b>4 giornate</b>, proporzionate al tuo orario.</p>
+<p>Si possono usare anche a giornata intera. Se non te li assegnano e non li godi entro <b>marzo dell'anno dopo</b>, devono essere <b>pagati</b> (se l'azienda non li compensa).</p>
+<p><b>In busta:</b> "Permessi goduti" con le ore usate nel mese.</p>`, f: "Sezione Handlers, rinnovo 25/10/2023" },
+  { t: "♿ Legge 104", k: "104 l104 handicap disabilità permessi assistenza familiare", x: `<p>Se assisti un familiare con disabilità grave hai <b>3 giorni al mese</b> di permesso retribuito (o ore, se previsto).</p>
+<p>Li paga l'<b>INPS</b>, ma l'azienda te li anticipa in busta. Per questo vedi due righe con lo <b>stesso importo</b>: una tra le competenze (quello che l'INPS deve) e una che lo sistema. Non sono soldi in più né in meno: è solo un passaggio contabile.</p>`, f: "Legge 104/1992 art. 33" },
+  { t: "🕯️ Lutto e gravi motivi", k: "lutto decesso morte grave infermità familiare permesso giorni", x: `<p>Hai <b>3 giorni lavorativi retribuiti l'anno</b> per la morte o la grave malattia documentata del coniuge, di un parente fino al 2° grado o di un familiare convivente.</p>
+<p>Vanno usati <b>entro 7 giorni</b> dall'evento, avvisando prima. Per la grave infermità porti i documenti entro 5 giorni dal rientro. Le ferie chieste per gravi motivi familiari hanno la precedenza.</p>`, f: "Parte generale art. 21" },
+  { t: "💍 Congedo matrimoniale", k: "matrimonio sposarsi nozze unione civile congedo", x: `<p><b>15 giorni di calendario consecutivi</b> pagati, per matrimonio o unione civile, se hai superato il periodo di prova. Non si tolgono dalle ferie.</p>
+<p>Chiedili almeno <b>30 giorni prima</b> e al rientro porta il certificato.</p>`, f: "Parte generale art. 23" },
+  { t: "👶 Maternità e paternità", k: "maternità paternità gravidanza parto congedo parentale allattamento figlio malattia figlio padre", x: `<p><b>Maternità:</b> 5 mesi di congedo obbligatorio (di solito 2 prima del parto e 3 dopo; si può anche stare a casa tutti e 5 dopo il parto, con l'ok del medico). Il posto è garantito fino a un anno del bambino.</p>
+<p><b>Papà:</b> 10 giorni lavorativi obbligatori (20 per i gemelli), da 2 mesi prima a 5 mesi dopo il parto.</p>
+<p><b>Allattamento:</b> nel primo anno, 2 ore di riposo al giorno (1 se lavori meno di 6 ore).</p>
+<p><b>Malattia del figlio:</b> fino a 3 anni senza limite di giorni (non pagati); da 3 a 8 anni, 5 giorni l'anno per genitore.</p>
+<p>Il congedo parentale (facoltativo) si chiede con il preavviso di legge, salvo regole diverse della Sezione Handlers.</p>`, f: "Parte generale art. 22; D.Lgs. 151/2001" },
+  { t: "📚 Studio ed esami", k: "studio studenti esami università 150 ore scuola corso", x: `<p>Chi studia ha diritto a turni che aiutino la frequenza, senza obbligo di straordinari o di lavorare nei riposi, e a <b>permessi pagati per gli esami</b>.</p>
+<p>Chi è a tempo indeterminato può avere fino a <b>150 ore pagate in 3 anni</b> per corsi di studio (anche in un anno solo, se il corso dura almeno 300 ore), entro un numero massimo di colleghi per reparto.</p>`, f: "Parte generale art. 20" },
+  { t: "🌙 Lavoro notturno", k: "notte notturno notturna maggiorazione 20 08 sera", x: `<p>Per la paga conta come <b>notturno</b> il lavoro dalle <b>20:00 alle 08:00</b>. Su quelle ore prendi una <b>maggiorazione</b> in più rispetto alla paga oraria normale.</p>
+<p><b>In busta:</b> la voce "Magg. Nott." riporta la percentuale, le ore e il valore orario. La trovi spiegata sotto, in "Le voci della tua busta".</p>
+<p><b>Tasse 2026:</b> le maggiorazioni per notte, festivi, riposi e turni possono avere una tassa fissa del <b>15%</b> invece dell'IRPEF normale (vedi "Norme 2026").</p>`, f: "Contratto (fascia notturna); Legge 199/2025" },
+  { t: "🎉 Festivi e domeniche", k: "festivo festivi festività domenica domenicale pasqua natale patrono 1 maggio", x: `<p>Le ore lavorate in un giorno <b>festivo</b> hanno una maggiorazione: per gli handlers le tabelle pubblicate indicano il <b>45%</b>. Anche la domenica ha la sua maggiorazione, se prevista.</p>
+<p>Le percentuali vere sono quelle scritte nelle voci della tua busta: le trovi in "Le voci della tua busta".</p>`, f: "Sezione Handlers (tabelle pubblicate)" },
+  { t: "➕ Straordinario e ore in più", k: "straordinario straordinari allungo ore in più supplementare extra", x: `<p>Le ore oltre il tuo orario sono <b>ore in più</b>: fino al limite giornaliero di orario ordinario si chiamano allungo (supplementare per il part-time); oltre diventano <b>straordinario</b>, pagato con una maggiorazione più alta (più ancora se di notte o di festa).</p>
+<p>Nella tua busta di un mese trovi gli straordinari del <b>mese prima</b>.</p>
+<p>Le percentuali del tuo contratto le imposti in Stipendio → maggiorazioni, e le vedi nelle voci della busta.</p>`, f: "Sezione Handlers; D.Lgs. 66/2003" },
+  { t: "😴 Riposi e mancato riposo", k: "riposo riposi r1 r2 mancato riposo 11 ore settimanale", x: `<p>Tra un turno e l'altro ti spettano almeno <b>11 ore</b> di riposo, e ogni settimana un <b>riposo di 24 ore</b> (di solito su 7 giorni, con la media su 14).</p>
+<p>Se lavori in un giorno di riposo (R1 o R2) è un <b>mancato riposo</b>: viene pagato con una maggiorazione apposita, diversa per R1 e R2. In Stipendio puoi impostare le due percentuali.</p>`, f: "D.Lgs. 66/2003 artt. 7 e 9" },
+  { t: "🕘 Orario di lavoro", k: "orario settimanale ore settimana 38 turni", x: `<p>L'orario normale per gli handlers è di <b>38 ore e 30 minuti a settimana</b>, su 5 o 6 giorni, organizzato in turni.</p>`, f: "Sezione Handlers" },
+  { t: "🧩 Part-time", k: "part time parttime orizzontale verticale ridotto", x: `<p>Il part-time può essere <b>orizzontale</b> (meno ore ogni giorno), <b>verticale</b> (alcuni giorni pieni) o misto, sempre con contratto scritto.</p>
+<p>Per il part-time orizzontale: <b>almeno 4 ore al giorno e 20 a settimana</b>. Le ore oltre il tuo orario sono "supplementari", con la loro maggiorazione.</p>`, f: "Parte generale art. 27; Sezione Handlers 2023" },
+  { t: "🎁 Tredicesima e quattordicesima", k: "tredicesima quattordicesima 13 14 mensilità dicembre luglio gratifica", x: `<p>La <b>tredicesima</b> arriva a <b>dicembre</b>: è una mensilità in più, che matura 1/12 per ogni mese lavorato.</p>
+<p>La <b>quattordicesima</b> dipende dalla sezione del contratto e dall'azienda: se ti spetta la vedi in una busta d'estate (di solito giugno o luglio) con la voce "14ª mensilità".</p>
+<p>Su queste mensilità paghi contributi e IRPEF come sullo stipendio, ma <b>senza</b> le addizionali che si trattengono a rate.</p>`, f: "Contratto; legge" },
+  { t: "📈 Scatti di anzianità", k: "scatti anzianità aumenti periodici biennio", x: `<p>Sono aumenti fissi che arrivano con gli anni di servizio nella stessa azienda (di solito <b>ogni 2 anni</b>), fino a un numero massimo.</p>
+<p><b>In busta:</b> tra gli elementi fissi c'è "Scatti" con l'importo, e una riga tipo "SCATTI: Prossimo 2027/4 Nr 5" che ti dice <b>quando</b> arriva il prossimo (anno/mese) e quanti ne hai.</p>`, f: "Contratto" },
+  { t: "🏷️ Livello e paga base", k: "livello inquadramento qualifica minimo tabellare paga base contingenza minimi", x: `<p>Il tuo <b>livello</b> (da 1S a 9) decide la paga base. Paga base + contingenza = <b>minimo tabellare</b> del livello.</p>
+<p>La parte economica del rinnovo 2023 è scaduta il <b>30 giugno 2026</b>: finché non arriva il nuovo accordo valgono gli ultimi importi (tabella qui sotto, nella scheda "Il tuo contratto").</p>`, f: "Sezione Handlers, tabelle dal 1/6/2026" },
+  { t: "💼 TFR (liquidazione)", k: "tfr liquidazione trattamento fine rapporto quota", x: `<p>Ogni anno l'azienda mette da parte circa <b>una mensilità</b> (la retribuzione dell'anno divisa 13,5) per la tua liquidazione. Il TFR rimasto in azienda si rivaluta ogni anno.</p>
+<p>Se hai scelto il fondo pensione, la quota va lì: in busta vedi "Quota TFR" e lo stesso importo versato al fondo.</p>
+<p>A fine rapporto il TFR si paga entro il mese dopo.</p>`, f: "Codice civile art. 2120; Parte generale art. 37" },
+  { t: "🏦 Fondo pensione PREVAER", k: "prevaer fondo pensione previdenza complementare integrativa", x: `<p>PREVAER è il fondo pensione del trasporto aereo. Se versi la tua quota minima (<b>1%</b>), anche l'azienda versa la sua (per gli handlers il <b>2,5%</b> dal 2025). Se non versi niente, perdi il contributo dell'azienda.</p>
+<p>Puoi versare di più ("contributo aggiuntivo"): i versamenti si tolgono dal reddito su cui paghi l'IRPEF, fino a circa 5.165 € l'anno.</p>
+<p><b>In busta:</b> "PREVAER c/DIP" è la tua parte, "c/AZI" quella dell'azienda.</p>`, f: "Parte generale art. 38; rinnovo 2023" },
+  { t: "🩺 Assistenza sanitaria", k: "sanitaria salute polizza assicurazione cassa", x: `<p>Il rinnovo 2023 ha introdotto l'<b>assistenza sanitaria integrativa</b> pagata dall'azienda (circa 120 € l'anno dal 2025). Chiedi all'ufficio del personale o al sindacato come attivarla e cosa copre.</p>`, f: "Sezione Handlers 2023" },
+  { t: "🍽️ Buono pasto", k: "buono pasto ticket mensa pranzo", x: `<p>Il rinnovo 2023 garantisce il <b>buono pasto</b> a chi fa un turno di <b>almeno 6 ore</b>, nella stessa misura del full-time, anche se sei part-time. In malattia non spetta.</p>`, f: "Sezione Handlers 2023" },
+  { t: "📉 IRPEF e aliquote", k: "irpef tasse aliquote scaglioni imposta 23 33 43 detrazioni", x: `<p>L'IRPEF è la tassa sul reddito. Non si paga una percentuale unica: il reddito dell'anno si divide a <b>scalini</b> e ogni scalino ha la sua percentuale.</p>
+<div class="bpstep"><span style="flex:28">23%<small>fino a 28.000 €</small></span><span style="flex:22">33%<small>28.000–50.000 €</small></span><span style="flex:12">43%<small>oltre</small></span></div>
+<p>Esempio: con 30.000 € l'anno paghi il 23% sui primi 28.000 e il 33% solo sui 2.000 in più. Superare uno scalino <b>non</b> fa pagare di più su tutto lo stipendio.</p>
+<p>Poi si tolgono le <b>detrazioni</b> (per lavoro dipendente, familiari a carico): sconti sulla tassa. In busta la paghi un po' ogni mese; a <b>dicembre</b> (o a febbraio) c'è il <b>conguaglio</b> che sistema i conti dell'anno.</p>`, f: "TUIR art. 11, come modificato dalla Legge 199/2025" },
+  { t: "🏛️ Addizionali regionale e comunale", k: "addizionale regionale comunale acconto rate", x: `<p>Sono piccole tasse per Regione e Comune, calcolate sul reddito dell'<b>anno prima</b> e trattenute <b>a rate</b> nelle buste dell'anno dopo (di solito da gennaio a novembre). C'è anche un acconto della comunale per l'anno in corso.</p>`, f: "Legge" },
+  { t: "✂️ Taglio del cuneo (L. 207/2024)", k: "cuneo fiscale 207 bonus indennità esente detrazione 1000", x: `<p>È un aiuto in busta per i dipendenti:</p>
+<ul><li>reddito fino a <b>20.000 €</b>: una <b>somma senza tasse</b> (7,1% fino a 8.500 €, 5,3% fino a 15.000 €, 4,8% fino a 20.000 €). In busta: "Indennità L.207/2024";</li>
+<li>da 20.000 a 32.000 €: <b>1.000 € l'anno</b> di detrazione in più;</li>
+<li>da 32.000 a 40.000 €: la detrazione scende fino a zero.</li></ul>`, f: "Legge 207/2024 art. 1 commi 4-6" },
+  { t: "🆕 Norme 2026: cosa è cambiato", k: "2026 novità legge bilancio detassazione 15% notturni festivi 33", x: `<ul><li><b>IRPEF:</b> lo scalino tra 28.000 e 50.000 € passa dal 35% al <b>33%</b>.</li>
+<li><b>Notte, festivi, riposi e turni:</b> solo per il 2026, maggiorazioni e indennità collegate possono essere tassate al <b>15%</b> (al posto di IRPEF e addizionali), fino a <b>1.500 €</b> l'anno, se nel 2025 il tuo reddito da lavoro dipendente non ha superato <b>40.000 €</b>. In busta compare come imposta sostitutiva. Puoi rinunciarvi per iscritto se non ti conviene.</li>
+<li><b>Aumenti dei rinnovi:</b> previsto un aiuto fiscale sugli aumenti contrattuali, con limiti di reddito.</li></ul>`, f: "Legge 199/2025; Agenzia delle Entrate circolari 2/E e 3/E 2026" },
+  { t: "🧾 Contributi INPS", k: "contributi inps pensione fpld ivs cigs fis solidarietà", x: `<p>I contributi pagano la tua <b>pensione</b> e le tutele (malattia, disoccupazione, cassa integrazione). La parte a tuo carico è circa il <b>10%</b> del lordo:</p>
+<ul><li><b>FPLD/IVS 9,19%</b>: la pensione;</li><li><b>CIG straordinaria</b>: la cassa integrazione;</li><li><b>Fondo di solidarietà del trasporto aereo</b>: aiuta chi nel settore perde il lavoro o va in cassa integrazione;</li><li><b>FIS</b>: fondo di integrazione salariale.</li></ul>
+<p>Sono calcolati su un "imponibile" (il lordo arrotondato) e <b>si tolgono prima</b> delle tasse: per questo l'IRPEF si calcola su un importo più basso.</p>`, f: "INPS" },
+  { t: "💳 Trattenute personali", k: "trattenute cessione quinto sindacato parcheggio prestito delega pignoramento", x: `<ul><li><b>Cessione del quinto:</b> rata di un prestito, al massimo 1/5 dello stipendio netto.</li><li><b>Sindacato:</b> la quota se sei iscritta (con delega firmata).</li><li><b>Parcheggio, mensa, ecc.:</b> servizi che hai chiesto tu.</li></ul><p>Non sono tasse: sono soldi tuoi che l'azienda gira a qualcun altro su tuo incarico.</p>`, f: "" },
+  { t: "🎫 Fringe benefit e welfare", k: "fringe benefit welfare buoni regalo carburante", x: `<p>Sono beni o servizi dati dall'azienda (buoni, welfare). Sotto i limiti di legge sono <b>esenti</b> da tasse e contributi. In busta spesso compaiono come importo "figurativo": serve per i calcoli, non è un pagamento.</p>`, f: "TUIR art. 51" },
+  { t: "⚖️ Periodo di prova", k: "prova periodo di prova assunzione", x: `<p>All'inizio del rapporto c'è un periodo di prova in cui ci si può lasciare senza preavviso. La durata dipende dal livello ed è scritta nella Sezione Handlers: caricala e cerca "prova".</p>`, f: "Sezione Handlers" },
+  { t: "🚪 Dimissioni e preavviso", k: "dimissioni licenziamento preavviso lasciare lavoro", x: `<p>Le dimissioni si danno <b>online</b> (sito del Ministero, o tramite patronato o sindacato). Va rispettato il <b>preavviso</b>, che dipende dal livello e dall'anzianità: è nella Sezione Handlers. Se non lo rispetti, l'azienda trattiene l'indennità di preavviso.</p>`, f: "Legge; Sezione Handlers" },
+  { t: "💶 Una tantum e arretrati", k: "una tantum arretrati rinnovo vacanza contrattuale", x: `<p>Quando un contratto si rinnova in ritardo, spesso c'è una <b>una tantum</b>: una cifra pagata una volta sola per coprire i mesi senza aumenti. Nel 2023 per gli handlers erano 1.000 € (o 1.150 € se presi come welfare), pagati in rate.</p>`, f: "Sezione Handlers 2023" }
+];
+// spiegazione delle singole voci della busta (prima regola che corrisponde)
+const BP_VOCI = [
+  [/STIPENDIO BASE|PAGA BASE|MINIMO TAB/, "fissa", "Paga base del tuo livello, fissata dal contratto."],
+  [/CONTINGENZA/, "fissa", "Vecchia indennità di contingenza: oggi è un importo fisso che si somma alla paga base."],
+  [/E\.?\s?D\.?\s?R/, "fissa", "Elemento distinto della retribuzione: piccolo importo fisso stabilito da accordi nazionali."],
+  [/SCATT/, "fissa", "Aumenti di anzianità: crescono ogni due anni di servizio."],
+  [/SUPER ?MINIMO|AD PERSONAM/, "fissa", "Importo in più tuo personale, deciso con l'azienda."],
+  [/^RETRIBUZIONE\b(?!.*TFR)/, "fissa", "La paga del mese: paga base + contingenza + scatti, divisa per i giorni (o le ore) del mese e moltiplicata per quelli pagati."],
+  [/DATO MENSILE|ORE LAV|GG LAV/, "info", "Dato tecnico per i calcoli: non sono soldi."],
+  [/FRINGE|WELFARE/, "info", "Fringe benefit: valore di beni o servizi aziendali. È figurativo, entro i limiti è esente."],
+  [/RETRIBUZIONE UTILE TFR|UTILE TFR/, "info", "La parte della paga su cui si calcola il TFR del mese."],
+  [/QUOTA TFR|TFR/, "info", "TFR maturato nel mese (circa paga ÷ 13,5)."],
+  [/VERS.*PREVAER|PREVAER.*AZ|C\/AZI/, "info", "Contributo versato dall'azienda al fondo pensione (non esce dal tuo stipendio)."],
+  [/PREVAER.*AGG|CTB\.?\s?AGG/, "fondo", "Contributo aggiuntivo al fondo pensione che hai scelto tu: riduce le tasse."],
+  [/PREVAER|FONDO PENS/, "fondo", "La tua quota al fondo pensione PREVAER (minimo 1%: così l'azienda versa anche la sua)."],
+  [/FPLD|IVS/, "contributi", "Contributi per la pensione INPS: 9,19% del lordo."],
+  [/CIG/, "contributi", "Contributo per la cassa integrazione."],
+  [/SOLID/, "contributi", "Fondo di solidarietà del trasporto aereo: aiuta chi nel settore perde il lavoro o va in cassa integrazione."],
+  [/F\.?\s?INT|\bFIS\b/, "contributi", "Fondo di integrazione salariale."],
+  [/INAIL/, "info", "Assicurazione contro gli infortuni: la paga l'azienda."],
+  [/207|CUNEO/, "aiuto", "Taglio del cuneo (L. 207/2024): somma senza tasse per i redditi fino a 20.000 €."],
+  [/SOSTITUT/, "tasse", "Imposta del 15% su notturni, festivi e turni (regola solo 2026), al posto dell'IRPEF."],
+  [/ADDIZ.*REG/, "tasse", "Addizionale regionale dell'anno prima, a rate."],
+  [/ADDIZ.*COM|ACCONTO/, "tasse", "Addizionale comunale (rata dell'anno prima o acconto dell'anno in corso)."],
+  [/CONGUAGLIO/, "tasse", "Conguaglio: sistema le tasse dell'anno (può dare soldi indietro o toglierne)."],
+  [/IRPEF|IMPOSTA/, "tasse", "IRPEF: tassa sul reddito, calcolata a scalini e ridotta dalle detrazioni."],
+  [/DETR/, "aiuto", "Detrazione: sconto sull'IRPEF."],
+  [/CESSIONE|QUINTO/, "trattenute", "Rata della cessione del quinto (prestito)."],
+  [/SIND|CGIL|CISL|UIL|UGL|USB|CUB/, "trattenute", "Quota sindacale (se sei iscritta)."],
+  [/PARCHEG/, "trattenute", "Trattenuta per il parcheggio."],
+  [/MENSA|TICKET|BUONO/, "trattenute", "Mensa o buoni pasto."],
+  [/PRESTITO|DELEGA|PIGNOR/, "trattenute", "Trattenuta per un prestito o un'altra delega."],
+  [/ARROTOND/, "info", "Arrotondamento: pochi centesimi, si recuperano il mese dopo."],
+  [/MAGG.*NOTT.*FEST|NOTT.*FEST/, "variabile", "Maggiorazione per le ore notturne in un giorno festivo."],
+  [/MAGG.*NOTT|NOTTURN/, "variabile", "Maggiorazione notturna: il pezzo in più sulle ore lavorate tra le 20 e le 8. Ore × importo orario."],
+  [/MAGG.*FEST|FESTIV/, "variabile", "Maggiorazione per le ore lavorate in un giorno festivo."],
+  [/MAGG.*DOM|DOMENIC/, "variabile", "Maggiorazione per le ore lavorate di domenica."],
+  [/STRAORD/, "variabile", "Straordinario: ore oltre l'orario, di solito quelle del mese precedente."],
+  [/ALLUNG|SUPPLEM/, "variabile", "Ore in più rispetto al turno previsto."],
+  [/MANC.*RIP|RIPOSO NON/, "variabile", "Mancato riposo: hai lavorato in un giorno di riposo."],
+  [/IND.*TURNO|IND.*TURNI(?!ST)/, "variabile", "Indennità di turno: un importo per ogni turno lavorato."],
+  [/TURNIST|PRESENZ/, "variabile", "Indennità giornaliera per i turnisti: pagata per i giorni di presenza (aumentata col rinnovo 2023)."],
+  [/CAMPO/, "variabile", "Indennità per il lavoro in area aeroportuale, pagata a giornata."],
+  [/CASSA|MANEGGIO/, "variabile", "Indennità di cassa: per chi maneggia denaro."],
+  [/(^|[^A-Z])IND(\.|ENNIT|\b)/, "variabile", "Indennità prevista dal contratto o da accordi aziendali."],
+  [/L\.?\s?104|PER\.?\s?MENS\.?\s?FAM/, "assenze", "Permessi Legge 104: li paga l'INPS e l'azienda li anticipa. Le due righe con lo stesso importo si annullano: non cambiano il netto."],
+  [/MALATT/, "assenze", "Giorni di malattia del mese. La paga di quei giorni la anticipa l'azienda per conto dell'INPS (più l'eventuale integrazione)."],
+  [/FERIE/, "assenze", "Ferie godute nel mese (pagate come giorni normali)."],
+  [/PERMESS|\bROL\b|EX FEST/, "assenze", "Permessi usati nel mese (ROL, ex festività o altri)."],
+  [/CONGED|MATERN|PATERN|PARENTAL/, "assenze", "Congedo (maternità, paternità o parentale): spesso pagato in parte dall'INPS."],
+  [/TREDICES|13.?MA|13A/, "variabile", "Tredicesima mensilità."],
+  [/QUATTORDICES|14.?MA|14A/, "variabile", "Quattordicesima mensilità."],
+  [/UNA TANTUM|ARRETR/, "variabile", "Importo una tantum o arretrati di un rinnovo."],
+];
+const BP_CAT = { fissa: ["🧱", "Voci fisse", "Sono uguali ogni mese (cambiano solo con rinnovi, scatti o livello)."], variabile: ["🔄", "Voci variabili", "Dipendono dai turni che hai fatto: notti, festivi, ore in più, indennità a giornata."], assenze: ["🗓️", "Assenze e permessi", "Ferie, malattia, permessi: indicano i giorni, a volte con importi anticipati per l'INPS."], contributi: ["🧾", "Contributi INPS", "Per pensione e tutele; si tolgono prima delle tasse."], fondo: ["🏦", "Fondo pensione", "La tua quota al fondo pensione: riduce le tasse."], tasse: ["📉", "Tasse", "IRPEF, addizionali, imposta sostitutiva."], aiuto: ["✂️", "Aiuti fiscali", "Somme e detrazioni che aumentano il netto."], trattenute: ["💳", "Trattenute personali", "Cose che hai chiesto tu: prestiti, sindacato, parcheggio."], info: ["ℹ️", "Dati informativi", "Servono per i calcoli: non entrano nel netto."], altro: ["❔", "Altre voci", ""] };
+function bpVoce(n) { const u = String(n || "").toUpperCase(); for (const [re, c, x] of BP_VOCI) if (re.test(u)) return { c, x }; return { c: "altro", x: "" }; }
+function bpNorm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " "); }
+function bpBusta() { try { salLoad(); } catch (e) {} const ks = Object.keys((SAL && SAL.buste) || {}).filter(k => /^\d{4}-\d{2}$/.test(k)).sort(); const k = BP.mese && ks.includes(BP.mese) ? BP.mese : ks[ks.length - 1]; return { ks, k, b: k ? SAL.buste[k] : (SAL && SAL.buste && SAL.buste.ultima) || null }; }
+function bpNum(v) { if (v == null || v === "") return null; if (typeof v === "number") return v; const x = parseFloat(String(v).replace(/\./g, "").replace(",", ".")); return isFinite(x) ? x : null; }
+function bpLivello(b) {
+  let liv = (SAL && SAL.cfg && SAL.cfg.livello) || ""; const m = String(liv).match(/\b(1S|2A|2B|[1-9])\b/i); if (m) return { liv: m[1].toUpperCase(), da: "impostazioni" };
+  const el = (b && b.el) || []; const base = el.filter(e => /STIPENDIO|PAGA BASE|CONTINGENZA/i.test(e.n)).reduce((s, e) => s + (+e.v || 0), 0);
+  if (base > 0) { const r = BP_MINIMI.righe.find(x => Math.abs(x[1] - base) < 1.5); if (r) return { liv: r[0], da: "busta", base }; }
+  return null;
+}
+function bpSchemaHtml(b) {
+  let L = null, C = null, T = null, Tr = null, N = null;
+  if (b) { L = bpNum(b.lordo); N = bpNum(b.netto); const sum = c => (b.righe || []).filter(r => bpVoce(r.n).c === c).reduce((s, r) => s + (bpNum(r.meno) || 0), 0); C = sum("contributi") + sum("fondo"); T = sum("tasse"); Tr = sum("trattenute"); }
+  const box = (ic, t, v, s, cls) => `<div class="bpbox ${cls || ""}"><b>${ic} ${t}</b>${v != null && v > 0 ? `<span>${eur(v)}</span>` : ""}<small>${s}</small></div>`;
+  return `<div class="bpflow">${box("💰", "Lordo", L, "Tutto quello che guadagni: voci fisse + variabili", "g")}<i>−</i>${box("🧾", "Contributi", C, "INPS e fondo pensione (circa 10%)")}<i>=</i>${box("📐", "Imponibile fiscale", null, "La base su cui si calcolano le tasse")}<i>−</i>${box("📉", "Tasse", T, "IRPEF − detrazioni + addizionali")}<i>−</i>${box("💳", "Trattenute tue", Tr, "Prestiti, sindacato, parcheggio…")}<i>=</i>${box("✅", "Netto", N, "Quello che arriva sul conto", "ok")}</div>
+  <p class="muted" style="font-size:12px">${b ? "Importi della busta che hai caricato. Alcune righe (L.104, malattia INPS) si compensano tra loro e non cambiano il netto." : "Carica una busta in Stipendio per vedere qui i tuoi importi."}</p>`;
+}
+function bpAreeHtml() {
+  const A = [["1", "Intestazione", "Dati dell'azienda e tuoi: matricola, data di assunzione, qualifica, livello, mese pagato."], ["2", "Presenze", "Ferie spettanti, godute e residue; ore e giorni lavorati e retribuiti."], ["3", "Elementi della retribuzione", "Le voci fisse: paga base, contingenza, scatti, E.D.R. La loro somma è la paga mensile piena."], ["4", "Corpo della busta", "Una riga per voce: codice, descrizione, ore o giorni, importo unitario, competenze (+) e trattenute (−)."], ["5", "Contributi", "Imponibile INPS, aliquote e quota a tuo carico; fondo pensione."], ["6", "Fisco", "Imponibile fiscale, IRPEF lorda, detrazioni, addizionali, conguagli."], ["7", "TFR", "Quanto matura ogni mese e dove va (azienda o fondo)."], ["8", "Netto", "Totale competenze − totale trattenute = netto in busta."]];
+  return `<div class="bparee">${A.map(a => `<div><span>${a[0]}</span><b>${a[1]}</b><small>${a[2]}</small></div>`).join("")}</div>`;
+}
+function bpVociHtml(b) {
+  if (!b || !(b.righe || []).length) return `<p class="muted">Non hai ancora caricato una busta. Vai in <b>Stipendio</b> → "Carica la busta paga": qui vedrai ogni voce spiegata.</p>`;
+  const g = {}; (b.righe || []).forEach(r => { const v = bpVoce(r.n); (g[v.c] = g[v.c] || []).push({ r, x: v.x }); });
+  const val = r => { const p = bpNum(r.piu), m = bpNum(r.meno); return p ? `<b class="pos">+ ${eur(p)}</b>` : m ? `<b class="neg">− ${eur(m)}</b>` : r.fig ? `<span class="muted">${esc(String(r.fig))}</span>` : ""; };
+  return Object.keys(BP_CAT).filter(c => g[c]).map(c => `<div class="bpcat"><div class="bpch">${BP_CAT[c][0]} <b>${BP_CAT[c][1]}</b><small>${BP_CAT[c][2]}</small></div>${g[c].map(({ r, x }) => `<div class="bpv"><div class="bpvh"><span>${esc(r.n)}${r.q ? ` <small class="muted">· ${esc(String(r.q))}${r.base && !/imponibile/.test(r.base) ? " × " + esc(String(r.base)) : ""}</small>` : ""}</span>${val(r)}</div>${x ? `<small>${x}</small>` : ""}</div>`).join("")}</div>`).join("");
+}
+function bpContrattoHtml(b) {
+  const lv = bpLivello(b);
+  return `<p>Il tuo rapporto è regolato dal <b>CCNL del Trasporto Aereo</b>, fatto di due parti:</p>
+  <ul><li><b>Parte generale</b> (7 febbraio 2025, valida fino al 31/12/2027): regole comuni a tutto il settore, come permessi, maternità, congedo matrimoniale, part-time, TFR e fondo pensione.</li>
+  <li><b>Sezione Handlers</b> (25 ottobre 2023), firmata da <b>Assohandlers</b>, l'associazione delle aziende di assistenza a terra, e dai sindacati Filt-Cgil, Fit-Cisl, Uiltrasporti e Ugl. Qui ci sono le regole del tuo lavoro: livelli, paga, orario, turni, maggiorazioni, ferie, malattia. La parte normativa valeva fino al 31/12/2025 e quella economica fino al 30/06/2026: si attende il rinnovo, e intanto restano valide queste regole.</li></ul>
+  <p>Sopra il contratto nazionale ci possono essere <b>accordi aziendali</b> (indennità, turni, premi): le voci della busta che non trovi qui vengono spesso da lì.</p>
+  <div class="sec">Minimi mensili per livello (paga base + contingenza, dal ${BP_MINIMI.data})</div>
+  <table class="htab bpmin"><tr><th>Livello</th><th>Minimo lordo</th></tr>${BP_MINIMI.righe.map(r => `<tr class="${lv && lv.liv === r[0] ? "me" : ""}"><td>${r[0]}${lv && lv.liv === r[0] ? " ← il tuo" : ""}</td><td>${eur(r[1])}</td></tr>`).join("")}</table>
+  <p class="muted" style="font-size:12px">${lv ? (lv.da === "busta" ? `Ho riconosciuto il livello dalla busta: paga base + contingenza = ${eur(lv.base)}.` : "Livello preso dalle impostazioni dello stipendio.") : "Scrivi il tuo livello in Stipendio → Retribuzione per vederlo evidenziato."} A questi importi si aggiungono scatti e indennità.</p>`;
+}
+// ---- testo del contratto caricato dall'utente (IndexedDB) ----
+function bpDb() { return BP.db || (BP.db = new Promise((res, rej) => { try { const r = indexedDB.open("inturno-ccnl", 1); r.onupgradeneeded = () => r.result.createObjectStore("t"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } })); }
+async function bpGet() { try { const db = await bpDb(); return await new Promise(res => { const q = db.transaction("t").objectStore("t").get("docs"); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); }); } catch (e) { return []; } }
+async function bpPut(v) { const db = await bpDb(); await new Promise((res, rej) => { const tx = db.transaction("t", "readwrite"); tx.objectStore("t").put(v, "docs"); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+function bpArticoli(nome, testo) {
+  const t = testo.replace(/\r/g, "").replace(/[ \t]+/g, " "); const parts = t.split(/\n(?=\s*(?:Art(?:icolo|\.)?\s*[A-Z]?\s?\d+[a-z ]*(?:bis|ter|quater)?\b))/i);
+  return parts.map(p => p.trim()).filter(p => p.length > 30).map(p => ({ doc: nome, tit: p.split("\n")[0].slice(0, 90), testo: p.slice(0, 6000) }));
+}
+async function bpLeggiPdf(f, say) {
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise; let out = "";
+  for (let p = 1; p <= doc.numPages; p++) {
+    const pg = await doc.getPage(p); const tc = await pg.getTextContent(); let tx = ""; let lastY = null;
+    for (const it of tc.items) { const y = it.transform[5]; if (lastY != null && Math.abs(y - lastY) > 3) tx += "\n"; tx += it.str + " "; lastY = y; }
+    if (tx.replace(/\s/g, "").length < 40) { // pagina scansionata: la leggo con l'OCR sul telefono
+      say(`Leggo la pagina ${p} di ${doc.numPages} (scansione: ci vuole un po')…`);
+      const vp = pg.getViewport({ scale: 2 }); const cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height;
+      await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise; const blob = await new Promise(r => cv.toBlob(r, "image/png"));
+      tx = await ocrLocal(blob, pc => say(`Leggo la pagina ${p} di ${doc.numPages}: ${pc}%`)); cv.width = cv.height = 0;
+    } else say(`Leggo la pagina ${p} di ${doc.numPages}…`);
+    out += "\n" + tx;
+  }
+  return out;
+}
+function bpCerca(q) {
+  const w = bpNorm(q).split(" ").filter(x => x.length > 1); if (!w.length) return { s: [], a: [] };
+  const sc = (txt, tit) => { const n = bpNorm(txt), tn = bpNorm(tit); let s = 0; for (const x of w) { if (tn.includes(x)) s += 5; const m = n.split(x).length - 1; if (!m) return 0; s += Math.min(m, 5); } return s; };
+  const s = BP_SCHEDE.map(x => ({ x, s: sc(x.k + " " + x.t + " " + x.x.replace(/<[^>]+>/g, " "), x.t + " " + x.k) })).filter(r => r.s > 0).sort((a, b) => b.s - a.s).map(r => r.x);
+  const a = (BP.ccnl || []).map(x => ({ x, s: sc(x.testo, x.tit) })).filter(r => r.s > 0).sort((a, b) => b.s - a.s).slice(0, 6).map(r => r.x);
+  return { s, a };
+}
+function bpEvid(txt, q) { let h = esc(txt); bpNorm(q).split(" ").filter(x => x.length > 2).forEach(x => { h = h.replace(new RegExp("(" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi"), "<mark>$1</mark>"); }); return h; }
+function bpSnip(t, q) { const n = t.toLowerCase(); const w = bpNorm(q).split(" ").filter(x => x.length > 2); let i = -1; for (const x of w) { i = n.indexOf(x); if (i >= 0) break; } const a = Math.max(0, i - 160); return (a ? "…" : "") + t.slice(a, a + 700) + (t.length > a + 700 ? "…" : ""); }
+function bpRisHtml() {
+  const q = BP.q.trim(); if (!q) return "";
+  const r = bpCerca(q);
+  let h = r.s.length ? r.s.map(x => `<details class="bpsch" open><summary>${x.t}</summary>${x.x}${x.f ? `<p class="muted bpf">Fonte: ${x.f}</p>` : ""}</details>`).join("") : "";
+  if (r.a.length) h += `<div class="sec">📄 Dal testo del contratto che hai caricato</div>` + r.a.map(x => `<details class="bpsch"><summary>${esc(x.tit)} <small class="muted">· ${esc(x.doc)}</small></summary><p style="white-space:pre-wrap;font-size:13px">${bpEvid(bpSnip(x.testo, q), q)}</p></details>`).join("");
+  if (!h) h = `<p class="muted">Non ho trovato "${esc(q)}". Prova con un'altra parola (es. malattia, ferie, notturno, 104, scatti, TFR).</p>`;
+  else if (!(BP.ccnl || []).length) h += `<p class="muted" style="font-size:12px">Per leggere anche gli articoli esatti, carica il testo del contratto qui sotto ("📄 Il testo del contratto").</p>`;
+  return h;
+}
+const BP_SUG = ["malattia", "ferie", "permessi", "104", "notturno", "festivi", "straordinario", "riposo", "tredicesima", "scatti", "TFR", "IRPEF", "cuneo", "maternità", "lutto"];
+async function renderBP() {
+  const out = $("bppage"); if (!out) return;
+  if (BP.ccnl == null) { BP.ccnl = []; bpGet().then(d => { BP.ccnl = (d || []).flatMap(x => x.art || []); BP.docs = d || []; renderBP(); }); }
+  const { ks, k, b } = bpBusta();
+  const sec = (id, t, body, sub) => `<details class="bpsec" data-bps="${id}" ${BP.open[id] ? "open" : ""}><summary><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</summary><div>${body}</div></details>`;
+  const docs = BP.docs || [];
+  out.innerHTML = `<p class="muted" style="margin-top:0">Una guida semplice alla tua busta e al tuo contratto. Resta tutto sul telefono.</p>
+  <div class="bpsearch"><input id="bpq" type="search" placeholder="🔎 Cerca nel contratto: malattia, ferie, 104…" value="${esc(BP.q)}" autocomplete="off"></div>
+  <div class="chips" style="margin:6px 0 2px">${BP_SUG.map(s => `<span class="chip" data-bpq="${esc(s)}">${esc(s)}</span>`).join("")}</div>
+  <div id="bpris">${bpRisHtml()}</div>
+  ${sec("schema", "🗺️ Come si arriva al netto", bpSchemaHtml(b), "Lo schema in 6 passaggi")}
+  ${sec("aree", "🧭 Le zone della busta", bpAreeHtml(), "Dove trovare cosa, dall'alto in basso")}
+  ${sec("voci", "🔍 Le voci della tua busta", (ks.length > 1 ? `<div class="row" style="gap:6px;margin-bottom:6px"><span class="muted">Mese:</span><select id="bpmese">${ks.map(x => `<option value="${x}" ${x === k ? "selected" : ""}>${MESI[+x.slice(5) - 1]} ${x.slice(0, 4)}</option>`).join("")}</select></div>` : "") + bpVociHtml(b), b ? (k ? `Busta di ${MESI[+k.slice(5) - 1]} ${k.slice(0, 4)}` : "Ultima busta") + ": ogni riga spiegata" : "Carica una busta in Stipendio")}
+  ${sec("contr", "📘 Il tuo contratto", bpContrattoHtml(b), "CCNL Trasporto Aereo · Sezione Handlers")}
+  ${sec("tutte", "📚 Tutti gli argomenti", BP_SCHEDE.map(x => `<details class="bpsch"><summary>${x.t}</summary>${x.x}${x.f ? `<p class="muted bpf">Fonte: ${x.f}</p>` : ""}</details>`).join(""), BP_SCHEDE.length + " schede: malattia, ferie, tasse, contributi…")}
+  ${sec("testo", "📄 Il testo del contratto", `<p style="font-size:14px">Per cercare negli <b>articoli esatti</b>, scarica i PDF ufficiali e caricali qui. L'app li legge sul telefono (anche se sono scansioni: la prima volta ci vuole qualche minuto) e li tiene solo qui.</p>
+    <div class="stbtn" style="flex-wrap:wrap">${BP_LINK.map(l => `<a class="mini" href="${l[1]}" target="_blank" rel="noopener">⬇️ ${esc(l[0])}</a>`).join("")}</div>
+    <div class="stbtn"><button class="btn" id="bpload" ${BP.busy ? "disabled" : ""}>📄 Carica il PDF del contratto</button><input type="file" id="bpfile" accept="application/pdf,.pdf" class="hidden"></div><div id="bpmsg" class="muted" style="font-size:13px"></div>
+    ${docs.length ? `<div class="sec">Caricati</div>${docs.map((d, i) => `<div class="row" style="justify-content:space-between;gap:6px"><span>📄 ${esc(d.nome)} <small class="muted">· ${(d.art || []).length} parti</small></span><button class="mini" data-bpdel="${i}">✕</button></div>`).join("")}` : ""}`, docs.length ? docs.length + " documento/i caricato/i" : "Per cercare negli articoli veri")}
+  <p class="muted" style="font-size:11px;margin-top:10px">Guida semplificata, aggiornata a novembre 2026: per i casi concreti fanno fede il testo del contratto, la busta e gli accordi aziendali. Per dubbi chiedi all'ufficio del personale, all'RSA o al sindacato.</p>`;
+  const q = $("bpq"); q.oninput = () => { BP.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { $("bpris").innerHTML = bpRisHtml(); }, 250); };
+  out.querySelectorAll("[data-bpq]").forEach(c => c.onclick = () => { BP.q = c.dataset.bpq; q.value = BP.q; $("bpris").innerHTML = bpRisHtml(); $("bpris").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  out.querySelectorAll("[data-bps]").forEach(d => d.ontoggle = () => { BP.open[d.dataset.bps] = d.open; });
+  if ($("bpmese")) $("bpmese").onchange = e => { BP.mese = e.target.value; renderBP(); };
+  $("bpload").onclick = () => $("bpfile").click();
+  $("bpfile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const say = t => { const m = $("bpmsg"); if (m) m.innerHTML = `<span class="busy"></span>${esc(t)}`; };
+    BP.busy = true; $("bpload").disabled = true;
+    try { const tx = await bpLeggiPdf(f, say); const art = bpArticoli(f.name.replace(/\.pdf$/i, ""), tx);
+      if (!art.length) throw new Error("non ho trovato testo leggibile");
+      const d = (await bpGet()).filter(x => x.nome !== f.name.replace(/\.pdf$/i, "")); d.push({ nome: f.name.replace(/\.pdf$/i, ""), art }); await bpPut(d);
+      BP.docs = d; BP.ccnl = d.flatMap(x => x.art); BP.busy = false; BP.open.testo = true; renderBP(); const m = $("bpmsg"); if (m) m.textContent = `✓ Letto: ${art.length} parti. Ora la ricerca trova anche gli articoli.`;
+    } catch (err) { BP.busy = false; const m = $("bpmsg"); if (m) m.innerHTML = `<span class="err">Non sono riuscita a leggerlo: ${esc(err.message || String(err))}</span>`; const bt = $("bpload"); if (bt) bt.disabled = false; } };
+  out.querySelectorAll("[data-bpdel]").forEach(bt => bt.onclick = async () => { const d = (await bpGet()); d.splice(+bt.dataset.bpdel, 1); await bpPut(d); BP.docs = d; BP.ccnl = d.flatMap(x => x.art); renderBP(); });
+}
+
+// ================= CAMBI TURNO: chi ha il turno che mi serve =================
+// Cerca nelle griglie caricate. Non tutti si possono scambiare: ognuno lavora su certi sistemi (es. AO, Altea).
+// Le abilitazioni (mie e delle colleghe) le segna l'utente e restano sul telefono.
+const CT = { data: "", fascia: "mattina", ora: "", tol: 0, vedi: "comp" };
+function ctLoad() { try { return Object.assign({ miei: [], sis: ["AO", "Altea"], tag: {}, no: {} }, JSON.parse(localStorage.getItem("turni.cambi") || "{}")); } catch (e) { return { miei: [], sis: ["AO", "Altea"], tag: {}, no: {} }; } }
+function ctSave(o) { try { localStorage.setItem("turni.cambi", JSON.stringify(o)); } catch (e) {} }
+const ctHm = h => { const x = ((h % 24) + 24) % 24; return String(Math.floor(x)).padStart(2, "0") + ":" + String(Math.round((x % 1) * 60)).padStart(2, "0"); };
+function ctFascia(st) { return st < 11 ? "mattina" : st < 16 ? "pomeriggio" : "sera"; }
+function ctTrova() {
+  if (!CT.data) return { err: "Scegli una data." };
+  const [y, mo, d] = CT.data.split("-").map(Number); const m = S.months.find(x => x.year === y && x.month === mo);
+  if (!m || !m.people || !m.people.size) return { err: "Per questa data non hai una griglia caricata." };
+  const me = P.name ? findIn(m, P.name) : null; let mio = null;
+  const out = [];
+  for (const n of m.people.keys()) {
+    const code = String((m.people.get(n) || [])[d - 1] || ""); let c = null;
+    try { c = (codesOf(m, n) || [])[d - 1]; } catch (e) {} if (!c || typeof c !== "object") c = decode(code);
+    if (n === me) { mio = { code, c }; continue; }
+    if (c.kind !== "lavoro" || c.start == null) continue;
+    let ok;
+    if (CT.fascia === "ora") { const p = CT.ora.match(/^(\d{1,2})[:.]?(\d{2})?$/); if (!p) continue; const h = +p[1] + (+(p[2] || 0)) / 60; ok = Math.abs(c.start - h) <= CT.tol / 60 + 1e-6; }
+    else ok = ctFascia(c.start) === CT.fascia;
+    if (ok) out.push({ n, code, c, sec: (m.sectorOf && m.sectorOf.get && m.sectorOf.get(n)) || "" });
+  }
+  out.sort((a, b) => a.c.start - b.c.start || a.n.localeCompare(b.n));
+  return { out, mio, me };
+}
+function renderCT() {
+  const box = $("ctpage"); if (!box) return; const o = ctLoad();
+  if (!CT.data) { const t = new Date(Date.now() + 864e5); CT.data = isoDay ? isoDay(t) : t.toISOString().slice(0, 10); }
+  const r = ctTrova();
+  const comp = x => { const t = o.tag[x.n] || []; return o.miei.length ? t.some(s => o.miei.includes(s)) : true; };
+  const rows = (r.out || []).filter(x => !o.no[x.n]);
+  const A = rows.filter(x => (o.tag[x.n] || []).length && comp(x)), B = rows.filter(x => !(o.tag[x.n] || []).length), C = rows.filter(x => (o.tag[x.n] || []).length && !comp(x)), X = (r.out || []).filter(x => o.no[x.n]);
+  const row = x => `<div class="ctrow"><div class="ctl"><b>${esc(x.n)}</b><small>${esc(x.code)} · ${ctHm(x.c.start)}–${ctHm(x.c.end)}${x.sec ? " · " + esc(x.sec) : ""}</small></div>
+    <div class="ctt">${o.sis.map(s => `<span class="chip mini ${(o.tag[x.n] || []).includes(s) ? "sel" : ""}" data-cttag="${esc(s)}" data-ctn="${esc(x.n)}">${esc(s)}</span>`).join("")}<span class="chip mini" data-ctno="${esc(x.n)}" title="Non posso cambiare con lei/lui">✕</span></div></div>`;
+  const grp = (t, sub, L, open) => L.length ? `<details class="ctg" ${open ? "open" : ""}><summary><b>${t}</b> <span class="muted">(${L.length})</span>${sub ? `<small>${sub}</small>` : ""}</summary>${L.map(row).join("")}</details>` : "";
+  const ff = [["mattina", "🌅 Mattina", "inizio prima delle 11"], ["pomeriggio", "☀️ Pomeriggio", "inizio 11–16"], ["sera", "🌙 Sera/notte", "inizio dalle 16"], ["ora", "🕘 Orario", "un'ora precisa"]];
+  box.innerHTML = `<p class="muted" style="margin-top:0">Scegli il giorno e il turno che ti serve: ti mostro chi ce l'ha nelle griglie caricate. Poi chiedi tu il cambio.</p>
+  <div class="fgrid"><div class="full"><label>Data</label><input type="date" id="ctdata" value="${esc(CT.data)}"></div></div>
+  <div class="chips" style="margin:8px 0">${ff.map(f => `<span class="chip ${CT.fascia === f[0] ? "sel" : ""}" data-ctf="${f[0]}" title="${f[2]}">${f[1]}</span>`).join("")}</div>
+  ${CT.fascia === "ora" ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="ctora" inputmode="numeric" placeholder="es. 15:00" value="${esc(CT.ora)}" style="width:110px"><span class="muted">tolleranza</span>${[0, 30, 60].map(t => `<span class="chip ${CT.tol === t ? "sel" : ""}" data-cttol="${t}">${t ? "±" + t + " min" : "esatto"}</span>`).join("")}</div>` : ""}
+  <div class="ctsis"><span class="muted">I miei sistemi:</span>${o.sis.map(s => `<span class="chip ${o.miei.includes(s) ? "sel" : ""}" data-ctmio="${esc(s)}">${esc(s)}</span>`).join("")}<button class="mini" id="ctadd">+ sistema</button></div>
+  <p class="muted" style="font-size:12px;margin:2px 0 8px">${o.miei.length ? `Ti mostro prima chi lavora su <b>${o.miei.map(esc).join(", ")}</b>. Tocca i sistemi accanto a ogni collega per segnarli: li ricordo io.` : "Segna i sistemi su cui sei abilitata: così separo chi può cambiare con te da chi no."}</p>
+  ${r.mio ? `<div class="ctmio">Il tuo turno quel giorno: <b>${r.mio.c.kind === "lavoro" ? `${esc(r.mio.code)} · ${ctHm(r.mio.c.start)}–${ctHm(r.mio.c.end)}` : esc(r.mio.c.label || r.mio.code || "—")}</b></div>` : ""}
+  ${r.err ? `<p class="muted">${esc(r.err)}</p>` : !(r.out || []).length ? `<p class="muted">Nessuno ha questo turno in questa data.</p>` :
+    grp("✅ Possono cambiare con te", o.miei.length ? "stesso sistema" : "", o.miei.length ? A : A.concat(C), true) + grp("❔ Da verificare", "sistema non ancora segnato", B, !A.length || B.length < 15) + (o.miei.length ? grp("⛔ Altro sistema", "non compatibili con i tuoi", C, false) : "") + grp("✕ Esclusi da te", "tocca ✕ per rimetterli", X, false)}`;
+  const go = () => renderCT();
+  $("ctdata").onchange = e => { CT.data = e.target.value; go(); };
+  box.querySelectorAll("[data-ctf]").forEach(c => c.onclick = () => { CT.fascia = c.dataset.ctf; go(); });
+  box.querySelectorAll("[data-cttol]").forEach(c => c.onclick = () => { CT.tol = +c.dataset.cttol; go(); });
+  if ($("ctora")) $("ctora").oninput = e => { CT.ora = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => { go(); const i = $("ctora"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 600); };
+  box.querySelectorAll("[data-ctmio]").forEach(c => c.onclick = () => { const s = c.dataset.ctmio, i = o.miei.indexOf(s); if (i >= 0) o.miei.splice(i, 1); else o.miei.push(s); ctSave(o); go(); });
+  $("ctadd").onclick = () => { const s = (prompt("Nome del sistema (es. AO, Altea):") || "").trim(); if (s && !o.sis.includes(s)) { o.sis.push(s); ctSave(o); go(); } };
+  box.querySelectorAll("[data-cttag]").forEach(c => c.onclick = () => { const n = c.dataset.ctn, s = c.dataset.cttag, t = o.tag[n] = o.tag[n] || []; const i = t.indexOf(s); if (i >= 0) t.splice(i, 1); else t.push(s); if (!t.length) delete o.tag[n]; ctSave(o); go(); });
+  box.querySelectorAll("[data-ctno]").forEach(c => c.onclick = () => { const n = c.dataset.ctno; if (o.no[n]) delete o.no[n]; else o.no[n] = 1; ctSave(o); go(); });
+}
 
 // ================= ORGANIZZA USCITA =================
 const OUT = {
@@ -4591,7 +4931,7 @@ function salParseZucchetti(pages) {
 }
 function salZuToImport(z) {
   const num2 = s => +String(s).replace(/\./g, "").replace(",", ".");
-  const R = z.righe, d = { fonte: "zu", tipo: "busta", mese: z.mese ? z.mese.slice(5) + "/" + z.mese.slice(0, 4) : null, voci: {}, competenze: [], tratt: [], righe: [], totali: z.totali, lordo: z.totComp, netto: z.netto, note: "" };
+  const R = z.righe, d = { el: z.el || [], fonte: "zu", tipo: "busta", mese: z.mese ? z.mese.slice(5) + "/" + z.mese.slice(0, 4) : null, voci: {}, competenze: [], tratt: [], righe: [], totali: z.totali, lordo: z.totComp, netto: z.netto, note: "" };
   const cat = r => { const n = r.n.toUpperCase();
     if (r.sec === "contrib" || (r.comp == null && /INPS|\bIVS\b|FPLD|CONTRIB|\bFIS\b|CIGS/.test(n))) return /PREVAER|FONDO|PENS|COMETA|FON\.?TE|PREVI/.test(n) ? "fondo" : "contributi"; if (/PREVAER|FONDO PENS|COMETA|FON\.?TE/.test(n) && r.tratt != null) return "fondo"; if (r.sec === "dedu") return "fondo";
     if (r.sec === "addiz" || /IMP\.?\s?SOST|IRPEF|IMPOSTA/.test(n)) return "tasse"; if (r.sec === "irpef") return /207|CUNEO|BONUS|TRATT\. INTEGR/.test(n) ? "indennita" : "tasse";
