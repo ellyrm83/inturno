@@ -529,7 +529,7 @@ const MESI = {gen:1,jan:1,feb:2,mar:3,apr:4,mag:5,may:5,giu:6,jun:6,lug:7,jul:7,
 
 async function parsePdf(pdfjsLib, data, fileName = "") {
   const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
-  let cols = null, month = null, year = null;
+  let cols = null, month = null, year = null, maxDay = 0, d0 = 0;
   const people = new Map();
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
@@ -555,7 +555,7 @@ async function parsePdf(pdfjsLib, data, fileName = "") {
     // intestazione giorni della settimana
     for (const r of rows) {
       const wd = r.t.filter(t => WD[t.t.toLowerCase()] !== undefined);
-      if (wd.length >= 7) {
+      if (wd.length >= 7 || (wd.length >= 1 && r.t.some(t => /^[a-z]{3}-\d{2}$/i.test(t.t)))) {
         cols = wd.map(t => t.x);
         const lab = r.t.find(t => /^[a-z]{3}-\d{2}$/i.test(t.t));
         if (lab && !month) {
@@ -572,7 +572,15 @@ async function parsePdf(pdfjsLib, data, fileName = "") {
     }
     if (!cols) continue;
     for (const r of rows) if (!month) { const lab = r.t.find(t => /^[a-z]{3}-\d{2}$/i.test(t.t)); if (lab) { const [mm, yy] = lab.t.toLowerCase().split("-"); if (MESI[mm]) { month = MESI[mm]; year = 2000 + +yy; } } }
-    const gap = (cols[cols.length - 1] - cols[0]) / (cols.length - 1);
+    const gap = cols.length > 1 ? (cols[cols.length - 1] - cols[0]) / (cols.length - 1) : 40;
+    // numeri dei giorni sopra l'intestazione: servono quando la griglia non parte dal giorno 1 (mese diviso in due parti)
+    let dn = null;
+    { const hr = rows.find(r => r.header);
+      const nr = hr && rows.filter(r => r.y > hr.y && r.y - hr.y < 40 && r.t.length && r.t.every(t => /^\d{1,2}$/.test(t.t))).sort((a, b) => a.y - b.y)[0];
+      if (nr) { dn = cols.map(c => { let b = null, bd = 1e9; nr.t.forEach(t => { const d = Math.abs(t.x - c); if (d < bd) { bd = d; b = +t.t; } }); return bd < gap * 0.6 ? b : null; });
+        if (!dn.every((v, i) => v >= 1 && v <= 31 && (i === 0 || v === dn[i - 1] + 1))) dn = null; } }
+    if (dn && dn[0] > 1 && !d0) d0 = dn[0];
+    maxDay = Math.max(maxDay, dn ? dn[dn.length - 1] : cols.length);
     for (const r of rows) {
       if (r.header) continue;
       const nameParts = [], codes = new Array(cols.length).fill("");
@@ -584,9 +592,11 @@ async function parsePdf(pdfjsLib, data, fileName = "") {
         if (bd < gap * 0.6) { codes[best] = codes[best] ? codes[best] + " " + t.t : t.t; n++; }
       }
       const name = nameParts.join(" ").replace(/\s+/g, " ").trim();
-      if (!name || !/[a-z]/i.test(name) || n < 5) continue;
+      if (!name || !/[a-z]/i.test(name) || n < Math.min(5, cols.length)) continue;
       if (/^\d+$/.test(name)) continue;
-      if (!people.has(name)) people.set(name, codes);
+      let full = codes;
+      if (dn && dn[0] > 1) { full = new Array(dn[dn.length - 1]).fill(""); dn.forEach((d, i) => full[d - 1] = codes[i]); }
+      if (!people.has(name)) people.set(name, full);
     }
   }
   if (!month) { // prova dal nome del file
@@ -594,7 +604,7 @@ async function parsePdf(pdfjsLib, data, fileName = "") {
     for (const [k, v] of Object.entries({gennaio:1,febbraio:2,marzo:3,aprile:4,maggio:5,giugno:6,luglio:7,agosto:8,settembre:9,ottobre:10,novembre:11,dicembre:12})) if (f.includes(k)) month = v;
     const y = f.match(/20(\d{2})(?!\d)/) || f.match(/[a-z][\s_\-]*(\d{2})(?!\d)/); if (y) year = 2000 + +y[1];
   }
-  return { month, year, days: cols ? cols.length : 0, people };
+  return { month, year, days: maxDay || (cols ? cols.length : 0), d0, people };
 }
 
 // Decodifica di un codice turno
@@ -745,11 +755,11 @@ function nextPreview() {
     const n = hit.length === 1 ? hit[0] : hit.find(x => matchName(x, q)) || null;
     const okM = !!(r.month && r.year);
     let rows = "";
-    if (n && okM) rows = r.people.get(n).map((code, i) => { const c = decode(code); const d = new Date(r.year, r.month - 1, i + 1);
+    if (n && okM) rows = r.people.get(n).map((code, i) => { if (!code && i < (r.d0 || 1) - 1) return ""; const c = decode(code); const d = new Date(r.year, r.month - 1, i + 1);
       const tipo = c.kind === "lavoro" ? "Lavoro" : c.kind === "riposo" ? c.label : c.kind === "ferie" ? c.label : c.kind === "assenza" || c.kind === "off" ? c.label : c.kind === "vuoto" ? "—" : `${c.label} ⚠️`;
       return `<tr class="${c.kind === "altro" ? "warn" : ""}"><td>${d.toLocaleDateString("it-IT", { weekday: "short", day: "2-digit", month: "2-digit" })}</td><td>${esc(tipo)}</td><td>${c.kind === "lavoro" ? `<b>${hhmm(c.start)}–${hhmm(c.end)}</b>` : "—"}</td><td class="muted">${esc(code || "")}</td></tr>`; }).join("");
     const unk = n && okM ? r.people.get(n).filter(code => decode(code).kind === "altro").length : 0;
-    box.innerHTML = `<div class="ovbox pvbox"><div class="pvhead"><b>🔎 Anteprima: ${esc(r.file)}</b><p class="muted">${r.people.size} persone lette. Controlla prima di salvare: niente viene salvato senza la tua conferma.</p>
+    box.innerHTML = `<div class="ovbox pvbox"><div class="pvhead"><b>🔎 Anteprima: ${esc(r.file)}</b><p class="muted">${r.people.size} persone lette.${r.d0 > 1 ? ` <b>Parte del mese dal giorno ${r.d0}</b>: la unisco ai giorni che hai già caricato.` : ""} Controlla prima di salvare: niente viene salvato senza la tua conferma.</p>
       <div class="row"><span class="muted">Mese:</span>${monthSelects("pvm", "pvy", r.month, r.year)}</div>
       <div class="fgrid"><div class="full"><label>Il tuo nome nella griglia</label><input id="pvq" value="${esc(q)}" placeholder="es. ROSSI, MARIO" autocomplete="off"></div></div>
       ${hit.length > 1 && !n ? `<div class="sug">${hit.slice(0, 8).map(x => `<div data-pn="${esc(x)}">${esc(x)}</div>`).join("")}</div>` : ""}
@@ -4788,7 +4798,7 @@ function rebuildMonths(selectKey) {
     const shs = g.shs;
     shs.sort((a, b) => a.sector.localeCompare(b.sector));
     const dim = g.month && g.year ? new Date(g.year, g.month, 0).getDate() : 0;
-    const days = Math.max(dim && !shs.length ? dim : 0, ...shs.map(x => x.days || 0), 0) || dim;
+    const days = Math.max(dim || 0, ...shs.map(x => x.days || 0), 0) || dim;
     const people = new Map(), sectorOf = new Map();
     for (const sh of shs) for (const [n, c] of sh.people) {
       const codes = c.slice(); while (codes.length < days) codes.push("");
@@ -4844,7 +4854,10 @@ function rebuildMonths(selectKey) {
 function addSheet(sh, select) {
   const k = sheetKey(sh); let i = S.sheets.findIndex(x => sheetKey(x) === k);
   if (i < 0) { const nm = new Set(sh.people.keys()); i = S.sheets.findIndex(x => ymKey(x) === ymKey(sh) && (() => { let c = 0; for (const n of x.people.keys()) if (nm.has(n)) c++; return c >= Math.min(x.people.size, nm.size) * 0.6 && c > 0; })()); if (i >= 0) { try { removeSheetStore(sheetKey(S.sheets[i])); } catch (e) {} } }
-  if (i >= 0) S.sheets[i] = sh; else S.sheets.push(sh);
+  if (i >= 0) { const old = S.sheets[i];
+    for (const [n, oc] of old.people) { const nc = sh.people.get(n); if (!nc) { sh.people.set(n, oc.slice()); continue; }
+      const L = Math.max(nc.length, oc.length), r = []; for (let d = 0; d < L; d++) r.push(nc[d] || oc[d] || ""); sh.people.set(n, r); }
+    sh.days = Math.max(sh.days || 0, old.days || 0); S.sheets[i] = sh; } else S.sheets.push(sh);
   rebuildMonths(select ? ymKey(sh) : null);
 }
 function addSheetObj(o, select) { addSheet(desSheet(o), select); }
@@ -5339,7 +5352,7 @@ document.addEventListener("click", e => { document.querySelectorAll(".sug").forE
 function renderCar() {
   const el = $("car"); if (!el) return;
   el.innerHTML = `<div class="carbig"><label class="btn" style="cursor:pointer;font-size:17px;padding:16px 20px">📥 Carica un documento<input type="file" id="caruno" accept="application/pdf,image/*,.xlsx,.xls,.csv" multiple hidden></label>
-      <div class="muted" style="font-size:13px;margin-top:8px">Griglia dei turni o busta paga, in PDF, foto o Excel: l'app capisce da sola cos'è e lo mette al posto giusto. Se ricarichi un mese già caricato, sostituisce quello vecchio.</div><div id="carmsg" class="muted" style="margin-top:6px"></div><div class="stbtn" style="justify-content:center;margin-top:6px"><label class="btn ghost" for="stfile" id="carst">📋 Statino del giorno (foto)</label></div></div>
+      <div class="muted" style="font-size:13px;margin-top:8px">Griglia dei turni o busta paga, in PDF, foto o Excel: l'app capisce da sola cos'è e lo mette al posto giusto. Se il mese arriva in due parti (marzo e ottobre, al cambio d'orario), carica tutte e due: l'app le unisce. Se ricarichi una griglia già caricata, i turni nuovi prendono il posto dei vecchi.</div><div id="carmsg" class="muted" style="margin-top:6px"></div><div class="stbtn" style="justify-content:center;margin-top:6px"><label class="btn ghost" for="stfile" id="carst">📋 Statino del giorno (foto)</label></div></div>
     <details class="carmore" id="carmore"><summary>Altri modi: rotazione a squadre, griglia annuale, orario fisso, a mano</summary><div class="muted" style="font-size:12px;margin-top:8px">Hai un codice preparato dal Lettore Claude? <a href="#" id="carlet">Incollalo qui</a>.</div></details>
     <div class="carb"><h3>👥 Turni di altre persone</h3><div class="muted" style="font-size:13px">Amici, familiari, colleghi di altri settori: carica la loro griglia o imposta il loro orario. Non finiscono tra i tuoi turni: li trovi in 🎉 Uscite → Confronta turni e Incroci.${(() => { const o = FIX.filter(f => !(P.name && sameP(f.nome, P.name))).map(f => esc(f.nome)); return o.length ? `<br>Già inseriti: <b>${o.join(", ")}</b>` : ""; })()}</div>
       <div class="stbtn" style="margin-top:6px"><label class="btn ghost" style="cursor:pointer">📄 Carica la loro griglia<input type="file" id="caraltri" accept="application/pdf,image/*,.xlsx,.xls,.csv" multiple hidden></label><button class="btn ghost" id="carfixo">🔁 Orario fisso o a ciclo</button></div></div>
