@@ -333,6 +333,18 @@ body[data-tab=home] .topbar{display:none}
 .ctg{border:1px solid var(--line,#e3e6ee);border-radius:14px;margin:8px 0;padding:0 12px}.ctg>summary{padding:10px 0;cursor:pointer}
 .ctrow{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--line,#e3e6ee);padding:8px 0;flex-wrap:wrap}
 .ctl{display:flex;flex-direction:column}.ctl small{color:var(--mut,#6b7280);font-size:12px}.ctt{display:flex;gap:4px;flex-wrap:wrap}.chip.mini{padding:3px 8px;font-size:12px}
+
+details.bpbox{display:block}details.bpbox>summary{display:grid;grid-template-columns:1fr auto;gap:2px 8px;list-style:none;cursor:pointer}
+details.bpbox>summary::-webkit-details-marker,details.bpv>summary::-webkit-details-marker{display:none}
+details.bpbox>summary em{grid-column:1/-1;font-style:normal;font-size:11px;color:var(--acc,#2f5bea)}details.bpbox[open]>summary em{display:none}
+.bpdet{margin-top:8px;font-size:13.5px}.bpdet p{margin:6px 0}.bpcalc{background:#f3f5fa;border-radius:8px;padding:6px 10px;margin:4px 0;font-size:14px}
+.bprow{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line,#e3e6ee);font-size:13.5px}
+details.bpv>summary{list-style:none;cursor:pointer}details.bpv[open]{background:#fafbfe;border-left-color:var(--acc,#2f5bea)}
+.bpdet .pos{color:#16834a}.bpdet .neg{color:#b42318}
+.fpcard{border:1px solid var(--line,#e3e6ee);border-radius:14px;padding:12px;margin:10px 0;background:var(--card,#fff)}
+.fph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.fpbig{font-size:24px;font-weight:800}.fpbig small{font-size:12px;font-weight:500;color:var(--mut,#6b7280)}
+.fprow{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:3px 0}.fprow.tot{border-top:1px solid var(--line,#e3e6ee);margin-top:3px;padding-top:6px}
+.fptab td,.fptab th{padding:4px 6px;font-size:13px;white-space:nowrap}.fptab .neg{color:#b42318}
 </style>
 </head>
 <body class="locked">
@@ -361,6 +373,7 @@ body[data-tab=home] .topbar{display:none}
   <section id="t-car" class="card hidden"><div id="car"></div></section>
   <section id="t-stats" class="card hidden"><h3>📊 Statistiche</h3><div id="statpage"></div></section>
   <section id="t-bp" class="card hidden"><h3>💶 Busta paga</h3><div id="bppage"></div></section>
+  <section id="t-fp" class="card hidden"><h3>🏖️ Ferie e permessi</h3><div id="fppage"></div></section>
   <section id="t-ct" class="card hidden"><h3>🔁 Cambi turno</h3><div id="ctpage"></div></section>
   <div class="card" id="upcard">
     <h2>📥 La mia griglia dei turni</h2>
@@ -1095,6 +1108,7 @@ function showTab(t) {
   try { if (lkNeeded(t)) { lkAsk(t); return; } } catch (e) {}
   if (t === "stats") setTimeout(renderStat, 0);
   if (t === "bp") setTimeout(() => { try { renderBP(); } catch (e) { console.warn(e); } }, 0);
+  if (t === "fp") setTimeout(() => { try { renderFP(); } catch (e) { console.warn(e); } }, 0);
   if (t === "ct") setTimeout(() => { try { renderCT(); } catch (e) { console.warn(e); } }, 0);
   if (t === "usc") { let k = "ag"; try { k = localStorage.getItem("turni.sub") || "ag"; } catch (e) {} if (!["ag", "cmp", "sim", "imp"].includes(k)) k = "ag"; setMode("uscite", true); const tb = document.querySelector(`.subtabs .tab[data-t="${k}"]`) || document.querySelector('.subtabs .tab[data-t="ag"]'); if (tb) { tb.click(); return; } t = "ag"; }
   if (["ag", "cmp", "sim", "cc", "imp"].includes(t)) { try { localStorage.setItem("turni.sub", t); } catch (e) {} }
@@ -1102,16 +1116,16 @@ function showTab(t) {
   if (document.body.dataset.tab !== t) setTimeout(() => window.scrollTo({ top: 0 }), 0);
   document.body.dataset.tab = t; { const tb = document.querySelector(`.tab[data-t="${t}"]`); if (tb && tb.dataset.grp && !document.body.classList.contains("m-" + tb.dataset.grp)) setMode(tb.dataset.grp, true); }
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.t === t)); { const u = document.querySelector('.tab[data-t="usc"]'); if (u) u.classList.toggle("on", ["ag", "cmp", "sim", "imp"].includes(t)); }
-  ["ag", "me", "cmp", "sim", "st", "cc", "imp", "sal", "car", "stats", "inv", "pan", "bp", "ct"].forEach(k => { const el = $("t-" + k); if (el) el.classList.toggle("hidden", k !== t); });
-  try { const up = $("upcard"); if (up) up.classList.toggle("hidden", !["me", "car"].includes(t)); const tt = { home: "", me: "Turni", st: "Statini", sal: "Stipendio", ag: "Uscite · Agenda", cmp: "Uscite · Confronta", sim: "Uscite · Incroci", imp: "Uscite · Impegni", cc: "Gruppi", car: "Carica", stats: "Statistiche", bp: "Busta paga", ct: "Cambi turno", inv: "Inviti e persone" }; const tl = $("tbtitle"); if (tl) tl.textContent = tt[t] || ""; if (t === "home") { homeTiles(); oggiRender(); } } catch (e) {}
+  ["ag", "me", "cmp", "sim", "st", "cc", "imp", "sal", "car", "stats", "inv", "pan", "bp", "ct", "fp"].forEach(k => { const el = $("t-" + k); if (el) el.classList.toggle("hidden", k !== t); });
+  try { const up = $("upcard"); if (up) up.classList.toggle("hidden", !["me", "car"].includes(t)); const tt = { home: "", me: "Turni", st: "Statini", sal: "Stipendio", ag: "Uscite · Agenda", cmp: "Uscite · Confronta", sim: "Uscite · Incroci", imp: "Uscite · Impegni", cc: "Gruppi", car: "Carica", stats: "Statistiche", bp: "Busta paga", ct: "Cambi turno", fp: "Ferie e permessi", inv: "Inviti e persone" }; const tl = $("tbtitle"); if (tl) tl.textContent = tt[t] || ""; if (t === "home") { homeTiles(); oggiRender(); } } catch (e) {}
 }
-const IC = { bp:"M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4", ct:"M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7", me:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", st:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2", sal:"M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10", usc:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", cc:"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75", car:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12", stats:"M18 20V10M12 20V4M6 20v-6", ntf:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", fb:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", set:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6", inv:"M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14", account:"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", lavoro:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", uscite:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", notifiche:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", sicurezza:"M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4", backup:"M12 3C7 3 3 4.3 3 6s4 3 9 3 9-1.3 9-3-4-3-9-3zM3 6v6c0 1.7 4 3 9 3s9-1.3 9-3V6M3 12v6c0 1.7 4 3 9 3s9-1.3 9-3v-6" };
+const IC = { fp:"M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v7a2 2 0 0 0 4 0", bp:"M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4", ct:"M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7", me:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", st:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2", sal:"M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10", usc:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", cc:"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75", car:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12", stats:"M18 20V10M12 20V4M6 20v-6", ntf:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", fb:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", set:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6", inv:"M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14", account:"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", lavoro:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", uscite:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", notifiche:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", sicurezza:"M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4", backup:"M12 3C7 3 3 4.3 3 6s4 3 9 3 9-1.3 9-3-4-3-9-3zM3 6v6c0 1.7 4 3 9 3s9-1.3 9-3V6M3 12v6c0 1.7 4 3 9 3s9-1.3 9-3v-6" };
 const icoSvg = (k, z) => `<svg viewBox="0 0 24 24" width="${z || 22}" height="${z || 22}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[k] || ""}"/></svg>`;
 const chevSvg = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>`;
 function homeTiles() {
   const vis = k => { const tb = document.querySelector(`.tab[data-t="${k}"]`); return !tb || tb.style.display !== "none"; };
   const nt = typeof ntfOn === "function" && ntfOn();
-  const G = [["Il mio lavoro", [["me", "Turni", "Oggi e griglia del mese"], ["st", "Statini", "Voli, diario, condivisione"], ["sal", "Stipendio", "Busta e obiettivo"], ["bp", "Busta paga", "Guida alle voci e al contratto"], ["ct", "Cambi turno", "Chi ha il turno che ti serve"], ["car", "Carica", "Griglie, foto, variazioni"], ["stats", "Statistiche", "I tuoi numeri"]]],
+  const G = [["Il mio lavoro", [["me", "Turni", "Oggi e griglia del mese"], ["st", "Statini", "Voli, diario, condivisione"], ["sal", "Stipendio", "Busta e obiettivo"], ["bp", "Busta paga", "Guida alle voci e al contratto"], ["fp", "Ferie e permessi", "Quante te ne restano"], ["ct", "Cambi turno", "Chi ha il turno che ti serve"], ["car", "Carica", "Griglie, foto, variazioni"], ["stats", "Statistiche", "I tuoi numeri"]]],
     ["Insieme alle colleghe", [["usc", "Uscite", "Agenda, incroci, impegni"], ["cc", "Gruppi", "Colleghi e inviti"], ...(window.__isOwner ? [["inv", "Inviti", "Codici, richieste e persone"]] : [])]],
     ["App", [["ntf", "Notifiche", nt ? "Attive su questo telefono" : "Toccala per attivarle"], ["fb", window.__isOwner ? "Suggerimenti" : "Suggerimenti", window.__isOwner ? "Cosa dicono i tester" : "Scrivi cosa ne pensi o cosa vorresti"], ["set", "Impostazioni", "Account, lavoro, sicurezza"]]]];
   const box = $("tiles"); if (!box) return;
@@ -1669,7 +1683,7 @@ function impBusta(d, out) {
   else if (d.netto > 0 && d.lordo > es) { const p = (d.netto + tT - es) / (d.lordo - es) * 100; if (p > 40 && p < 95) { C.nettoPerc = it(Math.round(p * 10) / 10); n++; } }
   else if (d.voci && d.voci.nettoPerc) C.nettoPerc = it(d.voci.nettoPerc);
   if (d.fondo && +d.fondo.perc > 0) { C.fondoPerc = it(d.fondo.perc); if (+d.fondo.base > 0) C.fondoBase = it(d.fondo.base); n++; }
-  if ((d.righe || []).length) { SAL.buste = SAL.buste || {}; const mk = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "ultima"; SAL.buste[mk] = { el: d.el || [], righe: d.righe, lordo: d.lordo, netto: d.netto, totali: d.totali || {}, note: d.note || "" }; }
+  if ((d.righe || []).length) { SAL.buste = SAL.buste || {}; const mk = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "ultima"; SAL.buste[mk] = { el: d.el || [], ratei: d.ratei || {}, righe: d.righe, lordo: d.lordo, netto: d.netto, totali: d.totali || {}, note: d.note || "" }; }
   const RB = salRegoleDaBusta(d.righe, C); n += RB.agg.length;
   C.on = true; salSave();
   out.innerHTML = `${RB.agg.length ? `<p class="muted">➕ Nuove regole dalla busta: ${RB.agg.map(a => esc(a.n) + " = +" + a.pc + "%").join(", ")}.</p>` : ""}${RB.ign.length ? `<p class="muted">ℹ️ Voci della busta che non so ancora come calcolare: ${RB.ign.map(esc).join(", ")}.</p>` : ""}<p class="muted">✓ Busta paga importata: ${n} voci per il calcolo${(d.righe || []).length ? ` e tutte le ${d.righe.length} righe della busta` : ""}. Le trovi in 💰 Stipendio: la busta completa in 📑 Buste importate, le voci del calcolo in ⚙️ Dati della busta paga, dove puoi correggerle. I dati restano solo su questo telefono.</p>`;
@@ -2679,22 +2693,58 @@ function bpLivello(b) {
   if (base > 0) { const r = BP_MINIMI.righe.find(x => Math.abs(x[1] - base) < 1.5); if (r) return { liv: r[0], da: "busta", base }; }
   return null;
 }
-function bpSchemaHtml(b) {
-  let L = null, C = null, T = null, Tr = null, N = null;
-  if (b) { L = bpNum(b.lordo); N = bpNum(b.netto); const sum = c => (b.righe || []).filter(r => bpVoce(r.n).c === c).reduce((s, r) => s + (bpNum(r.meno) || 0), 0); C = sum("contributi") + sum("fondo"); T = sum("tasse"); Tr = sum("trattenute"); }
-  const box = (ic, t, v, s, cls) => `<div class="bpbox ${cls || ""}"><b>${ic} ${t}</b>${v != null && v > 0 ? `<span>${eur(v)}</span>` : ""}<small>${s}</small></div>`;
-  return `<div class="bpflow">${box("💰", "Lordo", L, "Tutto quello che guadagni: voci fisse + variabili", "g")}<i>−</i>${box("🧾", "Contributi", C, "INPS e fondo pensione (circa 10%)")}<i>=</i>${box("📐", "Imponibile fiscale", null, "La base su cui si calcolano le tasse")}<i>−</i>${box("📉", "Tasse", T, "IRPEF − detrazioni + addizionali")}<i>−</i>${box("💳", "Trattenute tue", Tr, "Prestiti, sindacato, parcheggio…")}<i>=</i>${box("✅", "Netto", N, "Quello che arriva sul conto", "ok")}</div>
-  <p class="muted" style="font-size:12px">${b ? "Importi della busta che hai caricato. Alcune righe (L.104, malattia INPS) si compensano tra loro e non cambiano il netto." : "Carica una busta in Stipendio per vedere qui i tuoi importi."}</p>`;
+const BP_REL = [[/NOTT/, "notturno"], [/FESTIV|MAGG.*FEST/, "festivi"], [/STRAORD|ALLUNG|SUPPLEM/, "straordinario"], [/MANC.*RIP/, "riposo"], [/104/, "104"], [/MALATT/, "malattia"], [/FERIE/, "ferie"], [/PERMESS|\bROL\b/, "permessi"], [/TFR/, "TFR"], [/PREVAER|FONDO PENS/, "prevaer"], [/IRPEF|IMPOSTA|CONGUAGLIO|DETR/, "IRPEF"], [/ADDIZ|ACCONTO/, "addizionale"], [/207|CUNEO/, "cuneo"], [/SOSTITUT/, "2026"], [/SCATT/, "scatti"], [/INPS|FPLD|IVS|CIG|SOLID|\bFIS\b|F\.?\s?INT/, "contributi"], [/CESSIONE|QUINTO|SIND|PARCHEG|PRESTITO/, "trattenute"], [/FRINGE|WELFARE/, "fringe"], [/RETRIBUZIONE|STIPENDIO BASE|PAGA BASE|CONTINGENZA|E\.?\s?D\.?\s?R/, "livello"], [/TREDICES|QUATTORDICES/, "tredicesima"], [/TURNIST|PRESENZ|IND/, "indennità"]];
+function bpRel(n) { const u = String(n || "").toUpperCase(); for (const [re, q] of BP_REL) if (re.test(u)) return q; return ""; }
+const BP_CHK = { fissa: "Deve essere uguale ogni mese: cambia solo con scatti, rinnovi o cambio di livello. Se ci sono giorni non pagati, la Retribuzione scende.", variabile: "Le quantità devono tornare con i tuoi turni: le indennità a giornata con i giorni di presenza del mese, notti e festivi con le ore fatte, straordinari e ore in più con il mese prima. In Stipendio c'è \"Controllo busta\" che lo fa per te.", assenze: "Controlla che giorni e ore siano quelli che hai preso davvero (ferie, permessi, malattia).", contributi: "È una percentuale fissa dell'imponibile INPS: cambia solo se cambia il lordo.", fondo: "Controlla che la percentuale sia quella che hai scelto nel modulo del fondo.", tasse: "Ogni mese è un anticipo: a dicembre (conguaglio) l'IRPEF può cambiare molto, ed è normale.", aiuto: "Spetta se il reddito dell'anno resta nei limiti: se li superi, a conguaglio può essere ripreso.", trattenute: "Deve corrispondere a quello che hai firmato tu: rata, quota sindacale, parcheggio.", info: "Non entra nel netto: serve solo per i calcoli.", altro: "Se non ti è chiara, chiedi all'ufficio del personale cosa significa questa voce." };
+function bpPrev(k, n) { const ks = Object.keys((SAL && SAL.buste) || {}).filter(x => /^\d{4}-\d{2}$/.test(x) && (!k || x < k)).sort(); for (let i = ks.length - 1; i >= 0; i--) { const r = (SAL.buste[ks[i]].righe || []).find(x => x.n === n); if (r) return { k: ks[i], r }; } return null; }
+const bpImp = r => bpNum(r.piu) || -(bpNum(r.meno) || 0);
+function bpVoceDett(r, k) {
+  const v = bpVoce(r.n), q = bpNum(r.q), u = bpNum(r.base), imp = bpImp(r);
+  let calc = "";
+  if (q != null && u != null && imp) { const c = q * u, ok = Math.abs(Math.abs(imp) - c) < Math.max(0.05, Math.abs(c) * 0.002); calc = `<div class="bpcalc">${esc(String(r.q))} × ${esc(String(r.base))} = <b>${eur(c)}</b> ${ok ? `<span class="pos">✓ torna</span>` : `<span class="neg">≠ ${eur(Math.abs(imp))} in busta</span>`}</div><small class="muted">Quantità (giorni o ore) × importo per unità.</small>`; }
+  else if (q != null) calc = `<div class="bpcalc">Quantità: <b>${esc(String(r.q))}</b> ${/ORE|ORARI|NOTT|STRAORD|PERMESS/i.test(r.n) ? "ore" : "giorni"}</div>`;
+  const pv = bpPrev(k, r.n); let prev = "";
+  if (pv) { const a = bpImp(pv.r), d = imp - a; prev = `<div class="bprow"><span>${MESI[+pv.k.slice(5) - 1]} ${pv.k.slice(0, 4)}</span><b>${a ? eur(Math.abs(a)) : esc(String(pv.r.q || pv.r.fig || "—"))}</b></div>${a && imp ? `<div class="bprow"><span>Differenza</span><b class="${Math.abs(d) < 0.01 ? "" : (d > 0) === (imp > 0) ? "pos" : "neg"}">${Math.abs(d) < 0.01 ? "uguale" : (d > 0 ? "+ " : "− ") + eur(Math.abs(d))}</b></div>` : ""}`; }
+  const rel = bpRel(r.n), cat = BP_CAT[v.c];
+  return `<div class="bpdet">${calc}
+    <p><b>Che cos'è:</b> ${v.x || "Voce non ancora nel mio elenco."}</p>
+    <p><b>Gruppo:</b> ${cat[0]} ${cat[1]}. <span class="muted">${cat[2]}</span></p>
+    <p><b>Cosa controllare:</b> ${BP_CHK[v.c] || BP_CHK.altro}</p>
+    ${r.fig ? `<p><b>Valore informativo:</b> ${esc(String(r.fig))}</p>` : ""}
+    ${prev ? `<div class="sec">Rispetto alla busta precedente</div>${prev}` : ""}
+    ${rel ? `<button class="mini" data-bpq="${esc(rel)}">📚 Leggi la scheda "${esc(rel)}"</button>` : ""}</div>`;
+}
+function bpRighe(L, k) { return L.length ? L.map(r => `<details class="bpv"><summary class="bpvh"><span>${esc(r.n)}</span>${bpImp(r) ? `<b class="${bpImp(r) > 0 ? "pos" : "neg"}">${bpImp(r) > 0 ? "+" : "−"} ${eur(Math.abs(bpImp(r)))}</b>` : ""}</summary>${bpVoceDett(r, k)}</details>`).join("") : `<p class="muted">Nessuna voce.</p>`; }
+function bpSchemaHtml(b, k) {
+  const R = (b && b.righe) || [], byC = c => R.filter(r => [].concat(c).includes(bpVoce(r.n).c));
+  const sm = (L, f) => L.reduce((s, r) => s + (bpNum(r[f]) || 0), 0);
+  let L = null, C = null, T = null, Tr = null, N = null; if (b) { L = bpNum(b.lordo); N = bpNum(b.netto); C = sm(byC(["contributi", "fondo"]), "meno"); T = sm(byC("tasse"), "meno"); Tr = sm(byC("trattenute"), "meno"); }
+  const tot = (b && b.totali) || {}, tv = n => bpNum(tot[n]);
+  const box = (id, ic, t, v, s, cls, body) => `<details class="bpbox ${cls || ""}" data-bpb="${id}" ${BP.open["b" + id] ? "open" : ""}><summary><b>${ic} ${t}</b>${v != null && v > 0 ? `<span>${eur(v)}</span>` : ""}<small>${s}</small><em>${b ? "tocca per i dettagli ▾" : ""}</em></summary>${b ? `<div class="bpdet">${body}</div>` : ""}</details>`;
+  const row = (t, v, cls) => `<div class="bprow"><span>${t}</span><b class="${cls || ""}">${v}</b></div>`;
+  const competenze = R.filter(r => bpNum(r.piu)).sort((a, c) => bpNum(c.piu) - bpNum(a.piu));
+  const ifisc = tv("Imponibile fiscale");
+  const meno = R.filter(r => bpNum(r.meno)), piu = R.filter(r => bpNum(r.piu));
+  const sP = sm(piu, "piu"), sM = sm(meno, "meno");
+  const altreMeno = meno.filter(r => !["contributi", "fondo", "tasse", "trattenute"].includes(bpVoce(r.n).c));
+  const bodyL = `<p>Il lordo è la somma di tutte le voci "in più" (competenze). Ecco da cosa è fatto il tuo:</p>${bpRighe(competenze, k)}${row("Totale competenze", eur(sP))}${L && Math.abs(L - sP) > 0.5 ? `<p class="muted" style="font-size:12px">Il lordo scritto in busta (${eur(L)}) può differire dalla somma: alcune righe sono "figurative" o si compensano (per esempio L.104 e malattia anticipate per l'INPS).</p>` : ""}`;
+  const bodyC = `<p>Tolti dal lordo <b>prima</b> delle tasse: pagano pensione, cassa integrazione e fondi del settore. Più il fondo pensione, se lo hai scelto.</p>${bpRighe(byC(["contributi", "fondo"]), k)}${row("Totale", eur(C))}${L ? row("In percentuale sul lordo", (C / L * 100).toFixed(1).replace(".", ",") + "%") : ""}`;
+  const bodyI = `<p>È la base su cui si calcola l'IRPEF: lordo meno contributi (e meno il fondo pensione, che è deducibile).</p>${row("Lordo", eur(L || 0))}${row("− Contributi e fondo", "− " + eur(C || 0))}${row("= Stima", eur((L || 0) - (C || 0)))}${ifisc ? row("Imponibile fiscale in busta", eur(ifisc), "pos") : ""}<p class="muted" style="font-size:12px">${ifisc ? "La differenza tra stima e busta viene da voci esenti o figurative (fringe benefit, somma L.207, rimborsi)." : "Il valore esatto è nel riquadro fiscale in fondo alla busta (\"Imponibile fiscale\")."}</p>`;
+  const aiuti = byC("aiuto");
+  const bodyT = `<p>L'IRPEF si calcola a scalini sull'imponibile, poi si tolgono le detrazioni. Si aggiungono le addizionali dell'anno prima, a rate.</p>${tv("IRPEF lorda") ? row("IRPEF lorda", eur(tv("IRPEF lorda"))) : ""}${tv("Detrazioni") ? row("− Detrazioni", "− " + eur(tv("Detrazioni")), "pos") : ""}${tv("IRPEF netta") ? row("= IRPEF netta", eur(tv("IRPEF netta"))) : ""}${bpRighe(byC("tasse"), k)}${row("Totale tasse del mese", eur(T || 0))}${aiuti.length ? `<div class="sec">Aiuti che riducono le tasse o aggiungono soldi</div>${bpRighe(aiuti, k)}` : ""}${L && T != null ? `<p class="muted" style="font-size:12px">Questo mese le tasse sono il ${(T / L * 100).toFixed(1).replace(".", ",")}% del lordo: è la tua aliquota <b>media</b>, più bassa dello scalino più alto grazie alle detrazioni.</p>` : ""}`;
+  const bodyTr = `<p>Non sono tasse: sono soldi tuoi che l'azienda gira ad altri su tua richiesta.</p>${bpRighe(byC("trattenute"), k)}${row("Totale", eur(Tr || 0))}`;
+  const bodyN = `<p>Il conto completo della busta: tutto quello che entra meno tutto quello che esce.</p>${row("Totale competenze (+)", eur(sP), "pos")}${row("− Contributi e fondo", "− " + eur(C || 0), "neg")}${row("− Tasse", "− " + eur(T || 0), "neg")}${row("− Trattenute tue", "− " + eur(Tr || 0), "neg")}${altreMeno.length ? `${row("− Altre righe", "− " + eur(sm(altreMeno, "meno")), "neg")}<div class="sec">Le "altre righe" (di solito si compensano con una voce in più)</div>${bpRighe(altreMeno, k)}` : ""}${row("= Calcolato", eur(sP - sM))}${N ? row("Netto in busta", eur(N), "pos") : ""}${N && Math.abs(N - (sP - sM)) > 0.02 ? `<p class="muted" style="font-size:12px">Differenza di ${eur(Math.abs(N - (sP - sM)))}: arrotondamenti o righe che non sono state lette bene dalla busta.</p>` : N ? `<p class="pos" style="font-size:13px">✓ Il conto torna con il netto della busta.</p>` : ""}`;
+  return `<div class="bpflow">${box("L", "💰", "Lordo", L, "Tutto quello che guadagni: voci fisse + variabili", "g", bodyL)}<i>−</i>${box("C", "🧾", "Contributi", C, "INPS e fondo pensione (circa 10%)", "", bodyC)}<i>=</i>${box("I", "📐", "Imponibile fiscale", ifisc, "La base su cui si calcolano le tasse", "", bodyI)}<i>−</i>${box("T", "📉", "Tasse", T, "IRPEF − detrazioni + addizionali", "", bodyT)}<i>−</i>${box("R", "💳", "Trattenute tue", Tr, "Prestiti, sindacato, parcheggio…", "", bodyTr)}<i>=</i>${box("N", "✅", "Netto", N, "Quello che arriva sul conto", "ok", bodyN)}</div>
+  <p class="muted" style="font-size:12px">${b ? "Tocca ogni riquadro e ogni voce per il dettaglio." : "Carica una busta in Stipendio per vedere qui i tuoi importi."}</p>`;
 }
 function bpAreeHtml() {
   const A = [["1", "Intestazione", "Dati dell'azienda e tuoi: matricola, data di assunzione, qualifica, livello, mese pagato."], ["2", "Presenze", "Ferie spettanti, godute e residue; ore e giorni lavorati e retribuiti."], ["3", "Elementi della retribuzione", "Le voci fisse: paga base, contingenza, scatti, E.D.R. La loro somma è la paga mensile piena."], ["4", "Corpo della busta", "Una riga per voce: codice, descrizione, ore o giorni, importo unitario, competenze (+) e trattenute (−)."], ["5", "Contributi", "Imponibile INPS, aliquote e quota a tuo carico; fondo pensione."], ["6", "Fisco", "Imponibile fiscale, IRPEF lorda, detrazioni, addizionali, conguagli."], ["7", "TFR", "Quanto matura ogni mese e dove va (azienda o fondo)."], ["8", "Netto", "Totale competenze − totale trattenute = netto in busta."]];
   return `<div class="bparee">${A.map(a => `<div><span>${a[0]}</span><b>${a[1]}</b><small>${a[2]}</small></div>`).join("")}</div>`;
 }
-function bpVociHtml(b) {
+function bpVociHtml(b, k) {
   if (!b || !(b.righe || []).length) return `<p class="muted">Non hai ancora caricato una busta. Vai in <b>Stipendio</b> → "Carica la busta paga": qui vedrai ogni voce spiegata.</p>`;
-  const g = {}; (b.righe || []).forEach(r => { const v = bpVoce(r.n); (g[v.c] = g[v.c] || []).push({ r, x: v.x }); });
-  const val = r => { const p = bpNum(r.piu), m = bpNum(r.meno); return p ? `<b class="pos">+ ${eur(p)}</b>` : m ? `<b class="neg">− ${eur(m)}</b>` : r.fig ? `<span class="muted">${esc(String(r.fig))}</span>` : ""; };
-  return Object.keys(BP_CAT).filter(c => g[c]).map(c => `<div class="bpcat"><div class="bpch">${BP_CAT[c][0]} <b>${BP_CAT[c][1]}</b><small>${BP_CAT[c][2]}</small></div>${g[c].map(({ r, x }) => `<div class="bpv"><div class="bpvh"><span>${esc(r.n)}${r.q ? ` <small class="muted">· ${esc(String(r.q))}${r.base && !/imponibile/.test(r.base) ? " × " + esc(String(r.base)) : ""}</small>` : ""}</span>${val(r)}</div>${x ? `<small>${x}</small>` : ""}</div>`).join("")}</div>`).join("");
+  const g = {}; (b.righe || []).forEach(r => { const v = bpVoce(r.n); (g[v.c] = g[v.c] || []).push(r); });
+  return `<p class="muted" style="font-size:12px;margin-top:0">Tocca una voce per vedere il calcolo, cosa controllare e com'era il mese prima.</p>` + Object.keys(BP_CAT).filter(c => g[c]).map(c => `<div class="bpcat"><div class="bpch">${BP_CAT[c][0]} <b>${BP_CAT[c][1]}</b><small>${BP_CAT[c][2]}</small></div>${g[c].map(r => `<details class="bpv"><summary class="bpvh"><span>${esc(r.n)}${r.q ? ` <small class="muted">· ${esc(String(r.q))}${r.base && bpNum(r.base) != null ? " × " + esc(String(r.base)) : ""}</small>` : ""}</span>${bpImp(r) ? `<b class="${bpImp(r) > 0 ? "pos" : "neg"}">${bpImp(r) > 0 ? "+" : "−"} ${eur(Math.abs(bpImp(r)))}</b>` : r.fig ? `<span class="muted">${esc(String(r.fig))}</span>` : ""}</summary>${bpVoceDett(r, k)}</details>`).join("")}</div>`).join("");
 }
 function bpContrattoHtml(b) {
   const lv = bpLivello(b);
@@ -2758,9 +2808,9 @@ async function renderBP() {
   <div class="bpsearch"><input id="bpq" type="search" placeholder="🔎 Cerca nel contratto: malattia, ferie, 104…" value="${esc(BP.q)}" autocomplete="off"></div>
   <div class="chips" style="margin:6px 0 2px">${BP_SUG.map(s => `<span class="chip" data-bpq="${esc(s)}">${esc(s)}</span>`).join("")}</div>
   <div id="bpris">${bpRisHtml()}</div>
-  ${sec("schema", "🗺️ Come si arriva al netto", bpSchemaHtml(b), "Lo schema in 6 passaggi")}
+  ${sec("schema", "🗺️ Come si arriva al netto", bpSchemaHtml(b, k), "Lo schema in 6 passaggi: tocca i riquadri")}
   ${sec("aree", "🧭 Le zone della busta", bpAreeHtml(), "Dove trovare cosa, dall'alto in basso")}
-  ${sec("voci", "🔍 Le voci della tua busta", (ks.length > 1 ? `<div class="row" style="gap:6px;margin-bottom:6px"><span class="muted">Mese:</span><select id="bpmese">${ks.map(x => `<option value="${x}" ${x === k ? "selected" : ""}>${MESI[+x.slice(5) - 1]} ${x.slice(0, 4)}</option>`).join("")}</select></div>` : "") + bpVociHtml(b), b ? (k ? `Busta di ${MESI[+k.slice(5) - 1]} ${k.slice(0, 4)}` : "Ultima busta") + ": ogni riga spiegata" : "Carica una busta in Stipendio")}
+  ${sec("voci", "🔍 Le voci della tua busta", (ks.length > 1 ? `<div class="row" style="gap:6px;margin-bottom:6px"><span class="muted">Mese:</span><select id="bpmese">${ks.map(x => `<option value="${x}" ${x === k ? "selected" : ""}>${MESI[+x.slice(5) - 1]} ${x.slice(0, 4)}</option>`).join("")}</select></div>` : "") + bpVociHtml(b, k), b ? (k ? `Busta di ${MESI[+k.slice(5) - 1]} ${k.slice(0, 4)}` : "Ultima busta") + ": ogni riga spiegata" : "Carica una busta in Stipendio")}
   ${sec("contr", "📘 Il tuo contratto", bpContrattoHtml(b), "CCNL Trasporto Aereo · Sezione Handlers")}
   ${sec("tutte", "📚 Tutti gli argomenti", BP_SCHEDE.map(x => `<details class="bpsch"><summary>${x.t}</summary>${x.x}${x.f ? `<p class="muted bpf">Fonte: ${x.f}</p>` : ""}</details>`).join(""), BP_SCHEDE.length + " schede: malattia, ferie, tasse, contributi…")}
   ${sec("testo", "📄 Il testo del contratto", `<p style="font-size:14px">Per cercare negli <b>articoli esatti</b>, scarica i PDF ufficiali e caricali qui. L'app li legge sul telefono (anche se sono scansioni: la prima volta ci vuole qualche minuto) e li tiene solo qui.</p>
@@ -2771,6 +2821,7 @@ async function renderBP() {
   const q = $("bpq"); q.oninput = () => { BP.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { $("bpris").innerHTML = bpRisHtml(); }, 250); };
   out.querySelectorAll("[data-bpq]").forEach(c => c.onclick = () => { BP.q = c.dataset.bpq; q.value = BP.q; $("bpris").innerHTML = bpRisHtml(); $("bpris").scrollIntoView({ behavior: "smooth", block: "start" }); });
   out.querySelectorAll("[data-bps]").forEach(d => d.ontoggle = () => { BP.open[d.dataset.bps] = d.open; });
+  out.querySelectorAll("[data-bpb]").forEach(d => d.ontoggle = () => { BP.open["b" + d.dataset.bpb] = d.open; });
   if ($("bpmese")) $("bpmese").onchange = e => { BP.mese = e.target.value; renderBP(); };
   $("bpload").onclick = () => $("bpfile").click();
   $("bpfile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const say = t => { const m = $("bpmsg"); if (m) m.innerHTML = `<span class="busy"></span>${esc(t)}`; };
@@ -2781,6 +2832,49 @@ async function renderBP() {
       BP.docs = d; BP.ccnl = d.flatMap(x => x.art); BP.busy = false; BP.open.testo = true; renderBP(); const m = $("bpmsg"); if (m) m.textContent = `✓ Letto: ${art.length} parti. Ora la ricerca trova anche gli articoli.`;
     } catch (err) { BP.busy = false; const m = $("bpmsg"); if (m) m.innerHTML = `<span class="err">Non sono riuscita a leggerlo: ${esc(err.message || String(err))}</span>`; const bt = $("bpload"); if (bt) bt.disabled = false; } };
   out.querySelectorAll("[data-bpdel]").forEach(bt => bt.onclick = async () => { const d = (await bpGet()); d.splice(+bt.dataset.bpdel, 1); await bpPut(d); BP.docs = d; BP.ccnl = d.flatMap(x => x.art); renderBP(); });
+}
+
+// ================= FERIE E PERMESSI: saldo dalla busta, aggiornato a ogni busta caricata =================
+const FP_TIPI = [["ferie", "🏖️", "Ferie", "giorni"], ["perm", "⏳", "Permessi (ex festività)", "giorni"], ["rol", "⏱️", "R.O.L.", "giorni"], ["fsol", "🤝", "Ferie solidali", "giorni"], ["orein", "➕", "Ore in più", "ore"]];
+const FP = { tipo: "ferie" };
+const fpN = v => v == null || v === "" ? null : typeof v === "number" ? v : (isFinite(parseFloat(String(v).replace(",", "."))) ? parseFloat(String(v).replace(",", ".")) : null);
+const fpF = v => v == null ? "—" : (Math.round(v * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+function fpBuste() { try { salLoad(); } catch (e) {} const B = (SAL && SAL.buste) || {}; return Object.keys(B).filter(k => /^\d{4}-\d{2}$/.test(k)).sort().map(k => { const b = B[k], r = Object.assign({}, b.ratei || {});
+  // buste caricate prima: solo il saldo era salvato
+  const t = b.totali || {}; [["ferie", "Saldo ferie"], ["perm", "Saldo permessi"], ["rol", "Saldo ROL"]].forEach(([id, n]) => { if (!r[id] && t[n] != null) r[id] = { saldo: t[n] }; });
+  return { k, r }; }).filter(x => Object.keys(x.r).length); }
+// ferie e permessi nei turni dopo il mese della busta (non ancora in busta)
+function fpDopo(k) {
+  const out = { fPass: 0, fFut: 0, pPass: 0, pFut: 0 }; if (!P.name) return out; const today = isoDay(new Date()), lim = k + "-31";
+  S.months.filter(m => m.month).forEach(m => { const n = findIn(m, P.name); if (!n) return;
+    codesOf(m, n).forEach((c, i) => { if (!c) return; const iso = isoOf(m, i); if (iso <= lim) return; const past = iso <= today;
+      if (c.kind === "ferie" && !/FEST/i.test(String(c.label))) { if (past) out.fPass++; else out.fFut++; }
+      else if (c.kind === "assenza" && /^PERM/.test(String(c.label))) { if (past) out.pPass++; else out.pFut++; } }); });
+  return out;
+}
+function renderFP() {
+  const box = $("fppage"); if (!box) return; const L = fpBuste();
+  if (!L.length) { box.innerHTML = `<p>Qui vedi quante ferie e quanti permessi ti restano, presi dalla tua busta paga.</p><p class="muted">Carica una busta in <b>Stipendio</b> → "Carica la busta paga": leggo il riquadro <b>Ratei</b> in fondo alla busta (ferie, permessi, R.O.L.) e il conto si aggiorna ogni volta che ne carichi una nuova.</p>`; return; }
+  const last = L[L.length - 1], k = last.k, mese = MESI[+k.slice(5) - 1] + " " + k.slice(0, 4), Y = +k.slice(0, 4), dopo = fpDopo(k);
+  const card = ([id, ic, t, u]) => { const x = last.r[id]; if (!x || ["ap", "mat", "god", "saldo"].every(f => fpN(x[f]) == null)) return ""; const ap = fpN(x.ap), mat = fpN(x.mat), god = fpN(x.god), sal = fpN(x.saldo) != null ? fpN(x.saldo) : (ap || 0) + (mat || 0) - (god || 0);
+    const tot = (ap || 0) + (mat || 0); const pct = tot > 0 ? Math.min(100, (god || 0) / tot * 100) : 0;
+    let extra = "";
+    if (id === "ferie" && (dopo.fPass || dopo.fFut)) extra = `<div class="fprow"><span>Ferie nei turni dopo ${esc(MESI[+k.slice(5) - 1])}</span><b>− ${dopo.fPass + dopo.fFut}</b></div>${dopo.fPass ? `<div class="fprow"><span>· già fatte (in arrivo in busta)</span><b>${dopo.fPass}</b></div>` : ""}${dopo.fFut ? `<div class="fprow"><span>· programmate</span><b>${dopo.fFut}</b></div>` : ""}<div class="fprow tot"><span>Ti resteranno</span><b>${fpF(sal - dopo.fPass - dopo.fFut)} ${u}</b></div>`;
+    if (id === "perm" && (dopo.pPass || dopo.pFut)) extra = `<div class="fprow"><span>Permessi nei turni dopo ${esc(MESI[+k.slice(5) - 1])}</span><b>− ${dopo.pPass + dopo.pFut}</b></div><div class="fprow tot"><span>Ti resteranno</span><b>${fpF(sal - dopo.pPass - dopo.pFut)} ${u}</b></div>`;
+    return `<div class="fpcard"><div class="fph"><b>${ic} ${t}</b><span class="fpbig">${fpF(sal)}<small> ${u}</small></span></div>
+      ${tot > 0 ? `<div class="cntbar"><i style="width:${pct}%"></i></div>` : ""}
+      <div class="fprow"><span>Residuo anni precedenti</span><b>${fpF(ap)}</b></div><div class="fprow"><span>Maturato nel ${Y}</span><b>+ ${fpF(mat)}</b></div><div class="fprow"><span>Goduto (o pagato)</span><b>− ${fpF(god)}</b></div><div class="fprow tot"><span>Saldo in busta</span><b>${fpF(sal)} ${u}</b></div>${extra}
+      ${id === "ferie" && ap > 0 ? `<p class="muted" style="font-size:12px;margin:6px 0 0">Il residuo degli anni precedenti va goduto per primo: per legge le ferie di un anno vanno fatte entro 18 mesi dalla fine di quell'anno (per quelle del ${Y - 1}: entro il 30 giugno ${Y + 1}).</p>` : ""}
+      ${id === "rol" || id === "perm" ? `<p class="muted" style="font-size:12px;margin:6px 0 0">Permessi e R.O.L. non goduti entro i termini del contratto vengono pagati: controlla la busta di inizio anno.</p>` : ""}</div>`; };
+  // andamento mese per mese
+  const prevG = {}; const hist = L.map(x => { const row = { k: x.k }; FP_TIPI.forEach(([id]) => { const r = x.r[id]; if (!r) return; const g = fpN(r.god), s = fpN(r.saldo); const yy = x.k.slice(0, 4);
+      row[id] = { s, d: g != null && prevG[id] && prevG[id].y === yy ? g - prevG[id].g : null }; if (g != null) prevG[id] = { g, y: yy }; }); return row; });
+  const cols = FP_TIPI.filter(([id]) => L.some(x => x.r[id] && fpN(x.r[id].saldo) != null));
+  box.innerHTML = `<p class="muted" style="margin-top:0">Dati presi dal riquadro <b>Ratei</b> dell'ultima busta: <b>${esc(mese)}</b>. Si aggiorna da solo ogni volta che carichi una busta nuova in Stipendio.</p>
+  ${FP_TIPI.map(card).join("")}
+  ${L.length > 1 ? `<div class="sec">📈 Andamento busta per busta</div><div style="overflow-x:auto"><table class="htab fptab"><tr><th>Busta</th>${cols.map(c => `<th>${c[1]} ${esc(c[2].split(" ")[0])}</th>`).join("")}</tr>${hist.slice().reverse().map(h => `<tr><td>${MESI[+h.k.slice(5) - 1].slice(0, 3)} ${h.k.slice(2, 4)}</td>${cols.map(([id]) => `<td>${h[id] ? `<b>${fpF(h[id].s)}</b>${h[id].d ? `<small class="neg"> −${fpF(h[id].d)}</small>` : ""}` : "—"}</td>`).join("")}</tr>`).join("")}</table></div><p class="muted" style="font-size:12px">In grassetto il saldo; in rosso quanto hai usato in quel mese.</p>` : `<p class="muted" style="font-size:12px">Quando carichi altre buste qui vedrai anche l'andamento mese per mese.</p>`}
+  ${!L.some(x => x.r.ferie && x.r.ferie.mat != null) ? `<p class="muted" style="font-size:12px">Le buste caricate prima di oggi hanno solo il saldo: ricaricane una per vedere anche residuo, maturato e goduto.</p>` : ""}
+  <p class="muted" style="font-size:11px">I numeri sono quelli scritti in busta. Le ferie dei turni vengono dalle griglie caricate (codice FER).</p>`;
 }
 
 // ================= CAMBI TURNO: chi ha il turno che mi serve =================
@@ -4882,7 +4976,7 @@ function salParseZucchetti(pages) {
   const dEnd = Math.min(...Object.values(COL)) - 45;
   const colOf = (x0, x1) => { let best = null, bd = 1e9; for (const [k, v] of Object.entries(COL)) { const d = Math.abs(x1 - v); if (d < bd) { bd = d; best = k; } } return best; };
   const under = (label, rows, inline) => { for (let i = 0; i < rows.length; i++) { const h = find(rows[i], label); if (!h) continue; if (inline) { const v = rows[i].it.find(x => x.x0 > h[1] && x.x0 < h[1] + 120 && /\S/.test(x.s) && !label.test(U(x.s))); if (v) return v.s; } for (let j = i + 1; j < Math.min(rows.length, i + 3); j++) { const v = rows[j].it.find(x => x.x0 < h[1] + 10 && x.x1 > h[0] - 10); if (v) return v.s; } } return null; };
-  const p0 = pages[0], out = { voci: {}, righe: [], el: [], totali: {} };
+  const p0 = pages[0], out = { voci: {}, righe: [], el: [], totali: {}, ratei: {} };
   // livello, mese, part-time
   out.livello = (v => v && /^[0-9A-Z]{1,3}°?$/.test(v) ? v : null)(under(/LIVELLO|LIV\./, p0)) || (U(p0.map(r => r.t).join(" ")).match(/LIVELLO\s*:?\s*([0-9]{1,2}[A-Z°]?|[A-Z][0-9])\b/) || [])[1] || null;
   const MN = ["GENNAIO", "FEBBRAIO", "MARZO", "APRILE", "MAGGIO", "GIUGNO", "LUGLIO", "AGOSTO", "SETTEMBRE", "OTTOBRE", "NOVEMBRE", "DICEMBRE"];
@@ -4906,6 +5000,10 @@ function salParseZucchetti(pages) {
     if (/CTB\.\s*DED/.test(T)) { sec = "dedu"; continue; }
     if (/IMPOSTA SUL REDDITO|RITENUTE FISCALI/.test(T)) { sec = "irpef"; continue; }
     if (/^ADDIZIONALI/.test(T.trim())) { sec = "addiz"; continue; }
+    { const m2 = T.trim().match(/^(FERIE|F\.\s?SOL\.?|R\.O\.L\.?|PERM|ORE\s?IN)\s*:/i);
+      if (m2 && /RES\.?\s?AP|SALDO/i.test(T)) { const key = { FERIE: "ferie", PERM: "perm" }[m2[1].toUpperCase()] || (/SOL/i.test(m2[1]) ? "fsol" : /R\.O\.L/i.test(m2[1]) ? "rol" : "orein");
+        const g = re => { const x = T.match(re); return x ? num(x[1]) : null; };
+        out.ratei[key] = { ap: g(/RES\.?\s?AP\s+(\d+,\d+)/i), mat: g(/MATUR\.?\s+(\d+,\d+)/i), god: g(/GOD(?:PAG|UTO)\s+(\d+,\d+)/i), saldo: g(/SALDO\s+(\d+,\d+)/i) }; } }
     if (/^RATEI|^FERIE\s*:|^R\.O\.L|^PERM\s*:/.test(T.trim())) { if (/SALDO/.test(T)) { const m = T.match(/^([A-Z.]+)\s*:/), last = r.it[r.it.length - 1]; if (m && last && /^\d+,\d{2,3}$/.test(last.s)) out.totali["Saldo " + m[1].toLowerCase().replace("r.o.l", "ROL").replace("perm", "permessi")] = num(last.s); } if (/^RATEI/.test(T.trim())) sec = "ratei"; continue; }
     if (sec === "ratei") continue;
     if (r.it[0] && /^[A-Z0-9]{2,7}\s+\S/.test(r.it[0].s) && r.it[0].x0 < dEnd / 3) { const m = r.it[0].s.match(/^([A-Z0-9]{2,7})\s+(.*)$/); if (/\d/.test(m[1]) || /^[A-Z]{2,3}\d/.test(m[1])) { const w = r.it[0].x1 - r.it[0].x0, cut = r.it[0].x0 + w * (m[1].length + 1) / r.it[0].s.length; r.it.splice(0, 1, { x0: r.it[0].x0, x1: cut - 3, s: m[1] }, { x0: cut, x1: r.it[0].x1, s: m[2] }); } }
@@ -4936,7 +5034,7 @@ function salParseZucchetti(pages) {
 }
 function salZuToImport(z) {
   const num2 = s => +String(s).replace(/\./g, "").replace(",", ".");
-  const R = z.righe, d = { el: z.el || [], fonte: "zu", tipo: "busta", mese: z.mese ? z.mese.slice(5) + "/" + z.mese.slice(0, 4) : null, voci: {}, competenze: [], tratt: [], righe: [], totali: z.totali, lordo: z.totComp, netto: z.netto, note: "" };
+  const R = z.righe, d = { el: z.el || [], ratei: z.ratei || {}, fonte: "zu", tipo: "busta", mese: z.mese ? z.mese.slice(5) + "/" + z.mese.slice(0, 4) : null, voci: {}, competenze: [], tratt: [], righe: [], totali: z.totali, lordo: z.totComp, netto: z.netto, note: "" };
   const cat = r => { const n = r.n.toUpperCase();
     if (r.sec === "contrib" || (r.comp == null && /INPS|\bIVS\b|FPLD|CONTRIB|\bFIS\b|CIGS/.test(n))) return /PREVAER|FONDO|PENS|COMETA|FON\.?TE|PREVI/.test(n) ? "fondo" : "contributi"; if (/PREVAER|FONDO PENS|COMETA|FON\.?TE/.test(n) && r.tratt != null) return "fondo"; if (r.sec === "dedu") return "fondo";
     if (r.sec === "addiz" || /IMP\.?\s?SOST|IRPEF|IMPOSTA/.test(n)) return "tasse"; if (r.sec === "irpef") return /207|CUNEO|BONUS|TRATT\. INTEGR/.test(n) ? "indennita" : "tasse";
