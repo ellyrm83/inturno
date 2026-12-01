@@ -319,7 +319,17 @@ body[data-tab=home] .topbar{display:none}
 .bpflow>i{text-align:center;font-style:normal;font-weight:700;color:var(--mut,#6b7280);line-height:1}
 .bpbox{border:1px solid var(--line,#e3e6ee);border-radius:12px;padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
 .bpbox small{grid-column:1/-1;color:var(--mut,#6b7280);font-size:12px}.bpbox.g{background:#eef4ff}.bpbox.ok{background:#eafaf0;border-color:#9ad8b0}
-.bparee{display:flex;flex-direction:column;gap:6px}.bparee>div{display:grid;grid-template-columns:28px 1fr;gap:0 8px;align-items:start}
+.bparee{display:flex;flex-direction:column;gap:6px}.bparee>button{display:grid;grid-template-columns:28px 1fr;gap:0 8px;align-items:start;text-align:left;background:none;border:1px solid transparent;border-radius:12px;padding:6px 6px;font:inherit;color:inherit;cursor:pointer;width:100%}.bparee>button:active,.bparee>button:hover{background:#f3f5fa;border-color:var(--line,#e3e6ee)}.bparee b{display:flex;justify-content:space-between;gap:6px}.bparee b i{font-style:normal;color:var(--acc,#2f5bea);font-size:18px;line-height:1}
+.bpfx{position:fixed;inset:0;z-index:9000;background:rgba(20,24,40,.55);display:flex;flex-direction:column}body.fxopen{overflow:hidden}
+.fxbar{display:flex;align-items:center;gap:8px;background:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;border-bottom:1px solid #e3e6ee}.fxbar b{flex:1;font-size:15px}.fxbar select{font:inherit;font-size:13px;padding:4px 6px;border-radius:8px;border:1px solid #d5d9e3;background:#fff}.fxx{border:0;background:#f0f2f7;border-radius:50%;width:32px;height:32px;font-size:15px;cursor:pointer}
+.fxscroll{flex:1;overflow:auto;padding:14px 10px 20px;-webkit-overflow-scrolling:touch}.fxwarn{background:#fff7e0;border:1px solid #f0d48a;border-radius:10px;padding:8px 10px;font-size:13px;margin:0 0 10px}
+.fxpaper{background:#fffef9;color:#1d2330;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:10px 8px;font-family:system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;font-size:11.5px;max-width:640px;margin:auto}
+.fxz{border:1px dashed #c9cdd8;border-radius:6px;padding:6px 7px;margin:0 0 6px;opacity:.38;transition:opacity .2s,box-shadow .2s;cursor:pointer;overflow-x:auto}.fxz.on{opacity:1;border:2px solid var(--acc,#2f5bea);background:#fff8d6;box-shadow:0 0 0 4px rgba(47,91,234,.15);cursor:default}
+.fxz h4{margin:0 0 5px;font:700 11.5px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.03em;display:flex;align-items:center;gap:6px}.fxz h4 span,.fxinfo b span{display:inline-flex;width:18px;height:18px;border-radius:50%;background:var(--acc,#2f5bea);color:#fff;align-items:center;justify-content:center;font-size:10.5px}
+.fxt{width:100%;border-collapse:collapse;font-size:11.5px}.fxt td,.fxt th{font-size:inherit}.fxt th{font-weight:600;text-align:left;border-bottom:1px solid #b9bfcc;padding:2px 3px;white-space:nowrap;font-size:10px}.fxt td{padding:2px 3px;border-bottom:1px dotted #dfe2ea;vertical-align:top}.fxt .r{text-align:right;white-space:nowrap}.fxt .c{white-space:nowrap;color:#5b6475}.fxt .pos{color:#16794a}.fxt .neg{color:#b4233c}.fxt .fxtot td{font-weight:700;border-top:1px solid #b9bfcc}
+.fxkv{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}.fxkv small{display:block;color:#6b7280;font-size:9.5px;text-transform:uppercase}.fxkv b{font-weight:600}.fxp{color:#9aa1b0;font-weight:400;font-style:italic}.fxe{color:#6b7280;margin:4px 0 0;font-size:10.5px;font-family:system-ui,sans-serif}
+.fxnet{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:6px}.fxnet>div{border:1px solid #c9cdd8;border-radius:5px;padding:4px 6px}.fxnet small{display:block;font-size:9.5px;color:#6b7280}.fxnet b{font-size:12px}.fxnet .fxn{background:#eafaf0;border-color:#9ad8b0}.fxnet .fxn b{font-size:13.5px}
+.fxinfo{display:flex;align-items:center;gap:8px;background:#fff;padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid #e3e6ee}.fxinfo>div{flex:1;font-size:13.5px}.fxinfo small{display:block;color:#6b7280;font-size:12.5px;margin-top:2px}.fxnav{border:1px solid #d5d9e3;background:#fff;border-radius:10px;width:38px;height:44px;font-size:22px;cursor:pointer;color:var(--acc,#2f5bea)}.fxnav:disabled{opacity:.3}
 .bparee span{grid-row:1/3;width:26px;height:26px;border-radius:50%;background:var(--acc,#2f5bea);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
 .bparee small{color:var(--mut,#6b7280);font-size:12.5px}
 .bpcat{margin:8px 0 12px}.bpch{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline;margin-bottom:4px}.bpch small{width:100%;color:var(--mut,#6b7280);font-size:12px}
@@ -2793,9 +2803,51 @@ function bpSchemaHtml(b, k) {
   return `<div class="bpflow">${box("L", "💰", "Lordo", L, "Tutto quello che guadagni: voci fisse + variabili", "g", bodyL)}<i>−</i>${box("C", "🧾", "Contributi", C, "INPS e fondo pensione (circa 10%)", "", bodyC)}<i>=</i>${box("I", "📐", "Imponibile fiscale", ifisc, "La base su cui si calcolano le tasse", "", bodyI)}<i>−</i>${box("T", "📉", "Tasse", T, "IRPEF − detrazioni + addizionali", "", bodyT)}<i>−</i>${box("R", "💳", "Trattenute tue", Tr, "Prestiti, sindacato, parcheggio…", "", bodyTr)}<i>=</i>${box("N", "✅", "Netto", N, "Quello che arriva sul conto", "ok", bodyN)}</div>
   <p class="muted" style="font-size:12px">${b ? "Tocca ogni riquadro e ogni voce per il dettaglio." : "Carica una busta in Stipendio per vedere qui i tuoi importi."}</p>`;
 }
+const BP_AREE = [["1", "Intestazione", "Dati dell'azienda e tuoi: matricola, data di assunzione, qualifica, livello, mese pagato."], ["2", "Presenze", "Ferie spettanti, godute e residue; ore e giorni lavorati e retribuiti."], ["3", "Elementi della retribuzione", "Le voci fisse: paga base, contingenza, scatti, E.D.R. La loro somma è la paga mensile piena."], ["4", "Corpo della busta", "Una riga per voce: codice, descrizione, ore o giorni, importo unitario, competenze (+) e trattenute (−)."], ["5", "Contributi", "Imponibile INPS, aliquote e quota a tuo carico; fondo pensione."], ["6", "Fisco", "Imponibile fiscale, IRPEF lorda, detrazioni, addizionali, conguagli."], ["7", "TFR", "Quanto matura ogni mese e dove va (azienda o fondo)."], ["8", "Netto", "Totale competenze − totale trattenute = netto in busta."]];
 function bpAreeHtml() {
-  const A = [["1", "Intestazione", "Dati dell'azienda e tuoi: matricola, data di assunzione, qualifica, livello, mese pagato."], ["2", "Presenze", "Ferie spettanti, godute e residue; ore e giorni lavorati e retribuiti."], ["3", "Elementi della retribuzione", "Le voci fisse: paga base, contingenza, scatti, E.D.R. La loro somma è la paga mensile piena."], ["4", "Corpo della busta", "Una riga per voce: codice, descrizione, ore o giorni, importo unitario, competenze (+) e trattenute (−)."], ["5", "Contributi", "Imponibile INPS, aliquote e quota a tuo carico; fondo pensione."], ["6", "Fisco", "Imponibile fiscale, IRPEF lorda, detrazioni, addizionali, conguagli."], ["7", "TFR", "Quanto matura ogni mese e dove va (azienda o fondo)."], ["8", "Netto", "Totale competenze − totale trattenute = netto in busta."]];
-  return `<div class="bparee">${A.map(a => `<div><span>${a[0]}</span><b>${a[1]}</b><small>${a[2]}</small></div>`).join("")}</div>`;
+  return `<p class="muted" style="font-size:12px;margin-top:0">Tocca una zona: si apre il facsimile della tua busta con la zona evidenziata.</p><div class="bparee">${BP_AREE.map(a => `<button type="button" data-bpz="${a[0]}"><span>${a[0]}</span><b>${a[1]} <i>›</i></b><small>${a[2]}</small></button>`).join("")}</div>`;
+}
+// ---- facsimile della busta caricata, con la zona scelta evidenziata ----
+function bpFacsimile(z, mese) {
+  if (mese) BP.mese = mese;
+  const { ks, k, b } = bpBusta(); BP.fz = z = String(z || BP.fz || "1");
+  const n2 = v => { const x = bpNum(v); return x == null ? "" : x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  const nq = v => v == null || v === "" ? "" : esc(String(v));
+  const R = (b && b.righe) || [], cat = r => bpVoce(r.n).c, isTfr = r => /\bT\.?F\.?R\b/i.test(r.n);
+  const contr = R.filter(r => ["contributi", "fondo"].includes(cat(r)) && !isTfr(r)), fisc = R.filter(r => cat(r) === "tasse" && !isTfr(r)), tfr = R.filter(isTfr);
+  const corpo = R.filter(r => !contr.includes(r) && !fisc.includes(r) && !tfr.includes(r));
+  const tot = (b && b.totali) || {}, cfg = (SAL && SAL.cfg) || {}, lv = bpLivello(b);
+  const sP = R.reduce((s, r) => s + (bpNum(r.piu) || 0), 0), sM = R.reduce((s, r) => s + (bpNum(r.meno) || 0), 0);
+  const mm = k ? MESI[+k.slice(5) - 1] + " " + k.slice(0, 4) : "";
+  const tab = (L, cols) => L.length ? `<table class="fxt"><tr>${cols.map(c => `<th class="${c[2] || ""}">${c[0]}</th>`).join("")}</tr>${L.map(r => `<tr>${cols.map(c => `<td class="${c[2] || ""}">${c[1](r)}</td>`).join("")}</tr>`).join("")}</table>` : `<p class="fxe">Nessuna voce letta in questa zona.</p>`;
+  const kv = L => `<div class="fxkv">${L.filter(x => x[1] !== "" && x[1] != null).map(x => `<div><small>${x[0]}</small><b>${x[1]}</b></div>`).join("") || `<p class="fxe">Nessun dato letto.</p>`}</div>`;
+  const RT = { ferie: "Ferie", rol: "ROL", perm: "Permessi", fsol: "Festività soppr.", orein: "Ore in più" };
+  const rat = Object.entries((b && b.ratei) || {});
+  const Z = {
+    1: kv([["Azienda", "<span class='fxp'>non salvata</span>"], ["Dipendente", "<span class='fxp'>non salvato</span>"], ["Matricola", "<span class='fxp'>non salvata</span>"], ["Livello", lv ? esc(lv.liv) : (cfg.livello ? esc(String(cfg.livello)) : "—")], ["Contratto", "CCNL Trasporto Aereo"], ["Mese pagato", esc(mm || "—")]]) + `<p class="fxe">Per la tua privacy l'app non conserva nome, matricola e dati dell'azienda.</p>`,
+    2: rat.length ? `<table class="fxt"><tr><th></th><th class="r">Res. AP</th><th class="r">Maturato</th><th class="r">Goduto</th><th class="r">Saldo</th></tr>${rat.map(([x, v]) => `<tr><td>${RT[x] || esc(x)}</td><td class="r">${n2(v.ap)}</td><td class="r">${n2(v.mat)}</td><td class="r">${n2(v.god)}</td><td class="r"><b>${n2(v.saldo)}</b></td></tr>`).join("")}</table>` : `<p class="fxe">Ferie e permessi non letti da questa busta.</p>`,
+    3: b && (b.el || []).length ? `<table class="fxt">${b.el.map(e => `<tr><td>${esc(e.n)}</td><td class="r">${n2(e.v)}</td></tr>`).join("")}<tr class="fxtot"><td>Totale</td><td class="r">${n2(b.el.reduce((s, e) => s + (+e.v || 0), 0))}</td></tr></table>` : `<p class="fxe">Elementi fissi non letti da questa busta.</p>`,
+    4: tab(corpo, [["Cod.", r => nq(r.cod), "c"], ["Descrizione", r => esc(r.n)], ["Q.tà", r => nq(r.q), "r"], ["Unit.", r => nq(bpNum(r.base) != null ? r.base : ""), "r"], ["+", r => n2(r.piu), "r pos"], ["−", r => n2(r.meno), "r neg"]]),
+    5: tab(contr, [["Voce", r => esc(r.n)], ["Imponibile", r => nq(String(r.base || "").replace(/^imponibile\s*/i, "")), "r"], ["Aliq.", r => nq(r.fig), "r"], ["Importo", r => n2(r.meno || r.piu), "r neg"]]),
+    6: kv([["Imponibile fiscale", n2(tot["Imponibile fiscale"])], ["IRPEF lorda", n2(tot["IRPEF lorda"])], ["Detrazioni", n2(tot["Detrazioni"])], ["IRPEF netta", n2(tot["IRPEF netta"])]]) + (fisc.length ? tab(fisc, [["Voce", r => esc(r.n)], ["Importo", r => n2(r.meno || r.piu), "r neg"]]) : ""),
+    7: tfr.length ? tab(tfr, [["Voce", r => esc(r.n)], ["Valore", r => n2(r.piu || r.meno || r.fig) || nq(r.fig), "r"]]) : `<p class="fxe">Nessuna riga del TFR letta: di solito è nel riquadro in fondo (quota del mese e fondo dove va).</p>`,
+    8: `<div class="fxnet"><div><small>Totale competenze</small><b>${n2(sP)}</b></div><div><small>Totale trattenute</small><b>${n2(sM)}</b></div><div class="fxn"><small>Netto in busta</small><b>${b && b.netto ? "€ " + n2(b.netto) : "—"}</b></div></div>`
+  };
+  let ov = $("bpfx"); if (!ov) { ov = document.createElement("div"); ov.id = "bpfx"; ov.className = "bpfx"; document.body.appendChild(ov); }
+  const A = BP_AREE[+z - 1], nZ = +z;
+  ov.innerHTML = `<div class="fxbar"><b>📄 ${b ? "Facsimile · " + esc(mm || "ultima busta") : "Facsimile"}</b>${ks.length > 1 ? `<select id="fxmese">${ks.map(x => `<option value="${x}" ${x === k ? "selected" : ""}>${MESI[+x.slice(5) - 1].slice(0, 3)} ${x.slice(0, 4)}</option>`).join("")}</select>` : ""}<button type="button" class="fxx" aria-label="Chiudi">✕</button></div>
+  <div class="fxscroll">${b ? "" : `<p class="fxwarn">Non hai ancora caricato una busta: carica la busta paga in <b>Stipendio</b> per vedere qui le tue voci. Intanto vedi dove sono le zone.</p>`}
+  <div class="fxpaper">${BP_AREE.map(a => `<section class="fxz ${a[0] === z ? "on" : ""}" data-fxz="${a[0]}"><h4><span>${a[0]}</span>${a[1]}</h4>${Z[a[0]]}</section>`).join("")}</div></div>
+  <div class="fxinfo"><button type="button" class="fxnav" data-fxgo="${nZ - 1}" ${nZ < 2 ? "disabled" : ""}>‹</button><div><b><span>${A[0]}</span> ${A[1]}</b><small>${A[2]}</small></div><button type="button" class="fxnav" data-fxgo="${nZ + 1}" ${nZ > 7 ? "disabled" : ""}>›</button></div>`;
+  document.body.classList.add("fxopen");
+  const close = () => { ov.remove(); document.body.classList.remove("fxopen"); document.removeEventListener("keydown", esc_); };
+  const esc_ = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", esc_);
+  ov.querySelector(".fxx").onclick = close;
+  ov.querySelectorAll("[data-fxz]").forEach(s => s.onclick = () => { if (s.dataset.fxz !== z) { document.removeEventListener("keydown", esc_); bpFacsimile(s.dataset.fxz); } });
+  ov.querySelectorAll("[data-fxgo]").forEach(x => x.onclick = () => { document.removeEventListener("keydown", esc_); bpFacsimile(x.dataset.fxgo); });
+  if ($("fxmese")) $("fxmese").onchange = e => { document.removeEventListener("keydown", esc_); bpFacsimile(z, e.target.value); };
+  const on = ov.querySelector(".fxz.on"); if (on) requestAnimationFrame(() => on.scrollIntoView({ block: "center", behavior: "smooth" }));
 }
 function bpVociHtml(b, k) {
   if (!b || !(b.righe || []).length) return `<p class="muted">Non hai ancora caricato una busta. Vai in <b>Stipendio</b> → "Carica la busta paga": qui vedrai ogni voce spiegata.</p>`;
@@ -2878,6 +2930,7 @@ async function renderBP() {
   out.querySelectorAll("[data-bpq]").forEach(c => c.onclick = () => { BP.q = c.dataset.bpq; q.value = BP.q; $("bpris").innerHTML = bpRisHtml(); $("bpris").scrollIntoView({ behavior: "smooth", block: "start" }); });
   out.querySelectorAll("[data-bps]").forEach(d => d.ontoggle = () => { BP.open[d.dataset.bps] = d.open; });
   out.querySelectorAll("[data-bpb]").forEach(d => d.ontoggle = () => { BP.open["b" + d.dataset.bpb] = d.open; });
+  out.querySelectorAll("[data-bpz]").forEach(x => x.onclick = () => bpFacsimile(x.dataset.bpz));
   if ($("bpmese")) $("bpmese").onchange = e => { BP.mese = e.target.value; renderBP(); };
   $("bpload").onclick = () => $("bpfile").click();
   $("bpfile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const say = t => { const m = $("bpmsg"); if (m) m.innerHTML = `<span class="busy"></span>${esc(t)}`; };
