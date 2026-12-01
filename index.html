@@ -2787,7 +2787,11 @@ async function renderBP() {
 // Cerca nelle griglie caricate. Non tutti si possono scambiare: ognuno lavora su certi sistemi (es. AO, Altea).
 // Le abilitazioni (mie e delle colleghe) le segna l'utente e restano sul telefono.
 const CT = { data: "", fascia: "mattina", ora: "", tol: 0, vedi: "comp" };
-function ctLoad() { try { return Object.assign({ miei: [], sis: ["AO", "Altea"], tag: {}, no: {} }, JSON.parse(localStorage.getItem("turni.cambi") || "{}")); } catch (e) { return { miei: [], sis: ["AO", "Altea"], tag: {}, no: {} }; } }
+const CT_SIS = ["SITA", "Sabre", "Altea", "GoNow", "iFly"];
+function ctLoad() { let o; try { o = Object.assign({ miei: [], sis: CT_SIS.slice(), tag: {}, no: {} }, JSON.parse(localStorage.getItem("turni.cambi") || "{}")); } catch (e) { o = { miei: [], sis: CT_SIS.slice(), tag: {}, no: {} }; }
+  // "AO" non è un sistema: lo tolgo e aggiungo i sistemi CUTE veri
+  if (!o.v2) { o.sis = CT_SIS.concat((o.sis || []).filter(s => s !== "AO" && !CT_SIS.includes(s))); o.miei = (o.miei || []).filter(s => s !== "AO"); for (const n in o.tag) { o.tag[n] = o.tag[n].filter(s => s !== "AO"); if (!o.tag[n].length) delete o.tag[n]; } o.v2 = 1; ctSave(o); }
+  return o; }
 function ctSave(o) { try { localStorage.setItem("turni.cambi", JSON.stringify(o)); } catch (e) {} }
 const ctHm = h => { const x = ((h % 24) + 24) % 24; return String(Math.floor(x)).padStart(2, "0") + ":" + String(Math.round((x % 1) * 60)).padStart(2, "0"); };
 function ctFascia(st) { return st < 11 ? "mattina" : st < 16 ? "pomeriggio" : "sera"; }
@@ -2836,7 +2840,7 @@ function renderCT() {
   box.querySelectorAll("[data-cttol]").forEach(c => c.onclick = () => { CT.tol = +c.dataset.cttol; go(); });
   if ($("ctora")) $("ctora").oninput = e => { CT.ora = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => { go(); const i = $("ctora"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 600); };
   box.querySelectorAll("[data-ctmio]").forEach(c => c.onclick = () => { const s = c.dataset.ctmio, i = o.miei.indexOf(s); if (i >= 0) o.miei.splice(i, 1); else o.miei.push(s); ctSave(o); go(); });
-  $("ctadd").onclick = () => { const s = (prompt("Nome del sistema (es. AO, Altea):") || "").trim(); if (s && !o.sis.includes(s)) { o.sis.push(s); ctSave(o); go(); } };
+  $("ctadd").onclick = () => { const s = (prompt("Nome del sistema (es. SITA, Sabre, Altea, GoNow, iFly):") || "").trim(); if (s && !o.sis.includes(s)) { o.sis.push(s); ctSave(o); go(); } };
   box.querySelectorAll("[data-cttag]").forEach(c => c.onclick = () => { const n = c.dataset.ctn, s = c.dataset.cttag, t = o.tag[n] = o.tag[n] || []; const i = t.indexOf(s); if (i >= 0) t.splice(i, 1); else t.push(s); if (!t.length) delete o.tag[n]; ctSave(o); go(); });
   box.querySelectorAll("[data-ctno]").forEach(c => c.onclick = () => { const n = c.dataset.ctno; if (o.no[n]) delete o.no[n]; else o.no[n] = 1; ctSave(o); go(); });
 }
