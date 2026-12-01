@@ -357,6 +357,10 @@ html.dark .bpbox.g,html.dark .ctmio,html.dark .bpcalc,html.dark details.bpv[open
 html.dark .bpstep span{background:var(--accs)}html.dark #bpris mark{background:#6b5a12;color:#fff}html.dark .bpv .pos,html.dark .bpdet .pos{color:#6fd49a}html.dark .bpv .neg,html.dark .bpdet .neg,html.dark .fptab .neg{color:#ff8f8f}
 html.dark .bpmin tr.me td{background:#143a2b}
 html.dark .localbar{background:#3d3418!important;color:#f3e3a3!important}
+
+.ctab{margin:4px 0}.ctsub{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px 14px;padding-left:8px;border-left:2px solid var(--line)}
+.cted{width:100%;background:var(--bg);border-radius:12px;padding:6px 10px}.cttags{color:var(--acc)!important}
+.ctok{font-size:12px;color:#16834a}.ctwarn{font-size:12px;color:#b26a00}html.dark .ctok{color:#6fd49a}html.dark .ctwarn{color:#f2b766}
 </style>
 <script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");}}catch(e){}</script>
 </head>
@@ -2891,16 +2895,43 @@ function renderFP() {
 }
 
 // ================= CAMBI TURNO: chi ha il turno che mi serve =================
-// Cerca nelle griglie caricate. Non tutti si possono scambiare: ognuno lavora su certi sistemi (es. AO, Altea).
+// Cerca nelle griglie caricate. Non tutti si possono scambiare: ognuno lavora su certi sistemi CUTE
+// (SITA, Sabre, Altea, GoNow, iFly, easyJet) e, dentro un sistema, solo su certe compagnie (abilitazioni).
 // Le abilitazioni (mie e delle colleghe) le segna l'utente e restano sul telefono.
-const CT = { data: "", fascia: "mattina", ora: "", tol: 0, vedi: "comp" };
+// Formato: "Altea" = ha il sistema; "Altea›AZ" = abilitata alla compagnia AZ su Altea.
+const CT = { data: "", fascia: "mattina", ora: "", tol: 0, tutti: false, ed: null };
 const CT_SIS = ["SITA", "Sabre", "Altea", "GoNow", "iFly", "easyJet"];
-function ctLoad() { let o; try { o = Object.assign({ miei: [], sis: CT_SIS.slice(), tag: {}, no: {} }, JSON.parse(localStorage.getItem("turni.cambi") || "{}")); } catch (e) { o = { miei: [], sis: CT_SIS.slice(), tag: {}, no: {} }; }
-  // "AO" non è un sistema: lo tolgo e aggiungo i sistemi CUTE veri
+function ctSave(o) { try { localStorage.setItem("turni.cambi", JSON.stringify(o)); } catch (e) {} }
+function ctLoad() { let o; try { o = Object.assign({ miei: [], sis: CT_SIS.slice(), sub: {}, tag: {}, no: {} }, JSON.parse(localStorage.getItem("turni.cambi") || "{}")); } catch (e) { o = { miei: [], sis: CT_SIS.slice(), sub: {}, tag: {}, no: {} }; }
+  o.sub = o.sub || {};
+  // "AO" non è un sistema: lo tolgo e metto i sistemi CUTE veri
   if (!o.v2) { o.sis = CT_SIS.concat((o.sis || []).filter(s => s !== "AO" && !CT_SIS.includes(s))); o.miei = (o.miei || []).filter(s => s !== "AO"); for (const n in o.tag) { o.tag[n] = o.tag[n].filter(s => s !== "AO"); if (!o.tag[n].length) delete o.tag[n]; } o.v2 = 1; ctSave(o); }
   if (CT_SIS.some(x => !o.sis.includes(x))) { o.sis = CT_SIS.concat(o.sis.filter(x => !CT_SIS.includes(x))); ctSave(o); }
   return o; }
-function ctSave(o) { try { localStorage.setItem("turni.cambi", JSON.stringify(o)); } catch (e) {} }
+const ctSys = t => t.split("›")[0];
+// posso fare il turno di chi ha queste abilitazioni? (servono tutte: sistema e compagnie)
+function ctCopre(chi, T) { return T.every(t => chi.includes(t) || (!t.includes("›") && chi.some(x => ctSys(x) === t))); }
+function ctTagTxt(T) { const g = {}; T.forEach(t => { const [s, c] = t.split("›"); (g[s] = g[s] || []); if (c) g[s].push(c); }); return Object.entries(g).map(([s, c]) => c.length ? `${s} (${c.join(", ")})` : s).join(" · "); }
+// editor abilitazioni: sistemi a chip, e sotto ogni sistema scelto le sue compagnie
+function ctAbilHtml(o, T, pre) {
+  return o.sis.map(s => { const on = T.some(t => ctSys(t) === s), subs = o.sub[s] || [];
+    return `<div class="ctab"><span class="chip ${on ? "sel" : ""}" data-${pre}s="${esc(s)}">${on ? "✓ " : ""}${esc(s)}</span>${on ? `<div class="ctsub">${subs.map(c => `<span class="chip mini ${T.includes(s + "›" + c) ? "sel" : ""}" data-${pre}c="${esc(s + "›" + c)}">${T.includes(s + "›" + c) ? "✓ " : ""}${esc(c)}</span>`).join("")}<button class="mini" type="button" data-${pre}add="${esc(s)}">+ compagnia</button></div>` : ""}</div>`; }).join("");
+}
+function ctAbilToggle(T, s, c) { // s = sistema, c = "Sist›Comp"
+  if (c) { const i = T.indexOf(c); if (i >= 0) T.splice(i, 1); else { T.push(c); if (!T.includes(ctSys(c))) T.push(ctSys(c)); } return T; }
+  if (T.some(t => ctSys(t) === s)) return T.filter(t => ctSys(t) !== s); T.push(s); return T;
+}
+function ctAddComp(o, s) { const c = (prompt(`Nome della compagnia su ${s} (es. la sigla):`) || "").trim().replace(/›/g, ""); if (!c) return null; o.sub[s] = o.sub[s] || []; if (!o.sub[s].includes(c)) o.sub[s].push(c); return s + "›" + c; }
+function ctSetHtml() { const o = ctLoad(); return `<div class="setsec" id="ctset"><b>💻 I miei CUTE e abilitazioni</b><p class="muted" style="font-size:12px;margin:2px 0 6px">Tocca i sistemi che hai. Sotto ogni sistema scegli le compagnie su cui sei abilitata (es. su Altea non tutti hanno tutte le compagnie). Servono in Cambi turno.</p>
+  ${ctAbilHtml(o, o.miei, "cm")}<button class="mini" type="button" id="ctsadd" style="margin-top:6px">+ altro sistema</button>
+  <p class="muted" style="font-size:12px;margin:6px 0 0">${o.miei.length ? "Hai: <b>" + esc(ctTagTxt(o.miei)) + "</b>" : "Nessun sistema scelto."}</p></div>`; }
+function ctMieiBind(root, redo) {
+  root.querySelectorAll("[data-cms]").forEach(c => c.onclick = () => { const o = ctLoad(); o.miei = ctAbilToggle(o.miei, c.dataset.cms); ctSave(o); redo(); });
+  root.querySelectorAll("[data-cmc]").forEach(c => c.onclick = () => { const o = ctLoad(); o.miei = ctAbilToggle(o.miei, null, c.dataset.cmc); ctSave(o); redo(); });
+  root.querySelectorAll("[data-cmadd]").forEach(b => b.onclick = () => { const o = ctLoad(), t = ctAddComp(o, b.dataset.cmadd); if (t && !o.miei.includes(t)) o.miei.push(t); ctSave(o); redo(); });
+  const a = root.querySelector("#ctsadd"); if (a) a.onclick = () => { const x = (prompt("Nome del sistema CUTE:") || "").trim().replace(/›/g, ""); if (!x) return; const o = ctLoad(); if (!o.sis.includes(x)) o.sis.push(x); if (!o.miei.some(t => ctSys(t) === x)) o.miei.push(x); ctSave(o); redo(); };
+}
+function ctSetBind(box) { const s = box.querySelector("#ctset"); if (!s) return; ctMieiBind(s, () => { s.outerHTML = ctSetHtml(); ctSetBind(box); }); }
 const ctHm = h => { const x = ((h % 24) + 24) % 24; return String(Math.floor(x)).padStart(2, "0") + ":" + String(Math.round((x % 1) * 60)).padStart(2, "0"); };
 function ctFascia(st) { return st < 11 ? "mattina" : st < 16 ? "pomeriggio" : "sera"; }
 function ctTrova() {
@@ -2922,41 +2953,50 @@ function ctTrova() {
   out.sort((a, b) => a.c.start - b.c.start || a.n.localeCompare(b.n));
   return { out, mio, me };
 }
-function ctSetHtml() { const o = ctLoad(); return `<div class="setsec" id="ctset"><b>💻 I miei CUTE</b><p class="muted" style="font-size:12px;margin:2px 0 6px">Tocca i sistemi su cui sei abilitata. Servono in Cambi turno per capire con chi puoi cambiare.</p>
-  <div class="chips">${o.sis.map(s => `<span class="chip ${o.miei.includes(s) ? "sel" : ""}" data-ctsm="${esc(s)}">${o.miei.includes(s) ? "✓ " : ""}${esc(s)}</span>`).join("")}<button class="mini" type="button" id="ctsadd">+ altro</button></div>
-  <p class="muted" style="font-size:12px;margin:6px 0 0">${o.miei.length ? "Hai: <b>" + o.miei.map(esc).join(", ") + "</b>" : "Nessun sistema scelto."}</p></div>`; }
-function ctSetBind(box) { const s = box.querySelector("#ctset"); if (!s) return; const redo = () => { s.outerHTML = ctSetHtml(); ctSetBind(box); };
-  s.querySelectorAll("[data-ctsm]").forEach(c => c.onclick = () => { const o = ctLoad(), x = c.dataset.ctsm, i = o.miei.indexOf(x); if (i >= 0) o.miei.splice(i, 1); else o.miei.push(x); ctSave(o); redo(); });
-  s.querySelector("#ctsadd").onclick = () => { const x = (prompt("Nome del sistema CUTE:") || "").trim(); if (!x) return; const o = ctLoad(); if (!o.sis.includes(x)) o.sis.push(x); if (!o.miei.includes(x)) o.miei.push(x); ctSave(o); redo(); }; }
 function renderCT() {
   const box = $("ctpage"); if (!box) return; const o = ctLoad();
-  if (!CT.data) { const t = new Date(Date.now() + 864e5); CT.data = isoDay ? isoDay(t) : t.toISOString().slice(0, 10); }
-  const r = ctTrova();
-  const comp = x => { const t = o.tag[x.n] || []; return o.miei.length ? t.some(s => o.miei.includes(s)) : true; };
+  if (!CT.data) { const t = new Date(Date.now() + 864e5); CT.data = isoDay(t); }
+  const r = ctTrova(), hoMiei = o.miei.length > 0;
   const rows = (r.out || []).filter(x => !o.no[x.n]);
-  const A = rows.filter(x => (o.tag[x.n] || []).length && comp(x)), B = rows.filter(x => !(o.tag[x.n] || []).length), C = rows.filter(x => (o.tag[x.n] || []).length && !comp(x)), X = (r.out || []).filter(x => o.no[x.n]);
-  const row = x => `<div class="ctrow"><div class="ctl"><b>${esc(x.n)}</b><small>${esc(x.code)} · ${ctHm(x.c.start)}–${ctHm(x.c.end)}${x.sec ? " · " + esc(x.sec) : ""}</small></div>
-    <div class="ctt">${o.sis.map(s => `<span class="chip mini ${(o.tag[x.n] || []).includes(s) ? "sel" : ""}" data-cttag="${esc(s)}" data-ctn="${esc(x.n)}">${esc(s)}</span>`).join("")}<span class="chip mini" data-ctno="${esc(x.n)}" title="Non posso cambiare con lei/lui">✕</span></div></div>`;
+  const T = x => o.tag[x.n] || [];
+  const A = [], B = [], C = [];
+  const E = rows.filter(x => x.n === CT.ed);
+  rows.filter(x => x.n !== CT.ed).forEach(x => { const t = T(x); if (!t.length) B.push(x); else if (!hoMiei || ctCopre(o.miei, t)) A.push(x); else C.push(x); });
+  const X = (r.out || []).filter(x => o.no[x.n]);
+  const row = x => { const t = T(x), ed = CT.ed === x.n;
+    const lei = t.length && hoMiei ? (ctCopre(t, o.miei) ? `<span class="ctok">↔ anche lei può fare il tuo</span>` : `<span class="ctwarn">⚠ lei non ha tutte le tue abilitazioni</span>`) : "";
+    return `<div class="ctrow"><div class="ctl"><b>${esc(x.n)}</b><small>${esc(x.code)} · ${ctHm(x.c.start)}–${ctHm(x.c.end)}${x.sec ? " · " + esc(x.sec) : ""}</small>
+      <small class="cttags">${t.length ? "💻 " + esc(ctTagTxt(t)) : "CUTE non segnati"}</small>${lei}</div>
+      <div class="ctt"><button class="mini" data-cted="${esc(x.n)}">${ed ? "Fatto" : t.length ? "✏️ CUTE" : "+ CUTE"}</button><span class="chip mini" data-ctno="${esc(x.n)}" title="Non posso cambiare con lei/lui">✕</span></div>
+      ${ed ? `<div class="cted" data-ctedn="${esc(x.n)}">${ctAbilHtml(o, t, "cx")}</div>` : ""}</div>`; };
   const grp = (t, sub, L, open) => L.length ? `<details class="ctg" ${open ? "open" : ""}><summary><b>${t}</b> <span class="muted">(${L.length})</span>${sub ? `<small>${sub}</small>` : ""}</summary>${L.map(row).join("")}</details>` : "";
   const ff = [["mattina", "🌅 Mattina", "inizio prima delle 11"], ["pomeriggio", "☀️ Pomeriggio", "inizio 11–16"], ["sera", "🌙 Sera/notte", "inizio dalle 16"], ["ora", "🕘 Orario", "un'ora precisa"]];
-  box.innerHTML = `<p class="muted" style="margin-top:0">Scegli il giorno e il turno che ti serve: ti mostro chi ce l'ha nelle griglie caricate. Poi chiedi tu il cambio.</p>
+  box.innerHTML = `<p class="muted" style="margin-top:0">Scegli il giorno e il turno che ti serve: ti mostro chi ce l'ha nelle griglie caricate e con chi puoi cambiare in base ai CUTE.</p>
   <div class="fgrid"><div class="full"><label>Data</label><input type="date" id="ctdata" value="${esc(CT.data)}"></div></div>
   <div class="chips" style="margin:8px 0">${ff.map(f => `<span class="chip ${CT.fascia === f[0] ? "sel" : ""}" data-ctf="${f[0]}" title="${f[2]}">${f[1]}</span>`).join("")}</div>
   ${CT.fascia === "ora" ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="ctora" inputmode="numeric" placeholder="es. 15:00" value="${esc(CT.ora)}" style="width:110px"><span class="muted">tolleranza</span>${[0, 30, 60].map(t => `<span class="chip ${CT.tol === t ? "sel" : ""}" data-cttol="${t}">${t ? "±" + t + " min" : "esatto"}</span>`).join("")}</div>` : ""}
-  <div class="ctsis"><span class="muted"><b>I miei CUTE</b> (tocca quelli che hai):</span>${o.sis.map(s => `<span class="chip ${o.miei.includes(s) ? "sel" : ""}" data-ctmio="${esc(s)}">${o.miei.includes(s) ? "✓ " : ""}${esc(s)}</span>`).join("")}<button class="mini" id="ctadd">+ sistema</button></div>
-  <p class="muted" style="font-size:12px;margin:2px 0 8px">${o.miei.length ? `Ti mostro prima chi lavora su <b>${o.miei.map(esc).join(", ")}</b>. Tocca i sistemi accanto a ogni collega per segnarli: li ricordo io.` : "Segna i sistemi su cui sei abilitata: così separo chi può cambiare con te da chi no."}</p>
+  <details class="ctg" id="ctmiei" ${hoMiei && !CT.mieiOpen ? "" : "open"}><summary><b>💻 I miei CUTE</b> <span class="muted">${hoMiei ? esc(ctTagTxt(o.miei)) : "tocca per sceglierli"}</span></summary><div style="padding-bottom:8px">${ctAbilHtml(o, o.miei, "cm")}<button class="mini" type="button" id="ctsadd" style="margin-top:6px">+ altro sistema</button></div></details>
   ${r.mio ? `<div class="ctmio">Il tuo turno quel giorno: <b>${r.mio.c.kind === "lavoro" ? `${esc(r.mio.code)} · ${ctHm(r.mio.c.start)}–${ctHm(r.mio.c.end)}` : esc(r.mio.c.label || r.mio.code || "—")}</b></div>` : ""}
   ${r.err ? `<p class="muted">${esc(r.err)}</p>` : !(r.out || []).length ? `<p class="muted">Nessuno ha questo turno in questa data.</p>` :
-    grp("✅ Possono cambiare con te", o.miei.length ? "stesso sistema" : "", o.miei.length ? A : A.concat(C), true) + grp("❔ Da verificare", "sistema non ancora segnato", B, !A.length || B.length < 15) + (o.miei.length ? grp("⛔ Altro sistema", "non compatibili con i tuoi", C, false) : "") + grp("✕ Esclusi da te", "tocca ✕ per rimetterli", X, false)}`;
+    grp("✏️ Stai segnando i CUTE di", "tocca Fatto quando hai finito", E, true)
+    + grp("✅ Puoi fare il suo turno", hoMiei ? "ha CUTE e compagnie che hai anche tu" : "segna i tuoi CUTE per filtrare", A, true)
+    + grp("❔ Da verificare", "CUTE non ancora segnati: tocca \"+ CUTE\"", B, !A.length || B.length < 15)
+    + (C.length ? (CT.tutti ? grp("⛔ Non compatibili", "lavora su sistemi o compagnie che non hai", C, true) : `<button class="mini" id="cttutti" style="margin:6px 0">Mostra anche i ${C.length} non compatibili</button>`) : "")
+    + grp("✕ Esclusi da te", "tocca ✕ per rimetterli", X, false)}`;
   const go = () => renderCT();
   $("ctdata").onchange = e => { CT.data = e.target.value; go(); };
   box.querySelectorAll("[data-ctf]").forEach(c => c.onclick = () => { CT.fascia = c.dataset.ctf; go(); });
   box.querySelectorAll("[data-cttol]").forEach(c => c.onclick = () => { CT.tol = +c.dataset.cttol; go(); });
   if ($("ctora")) $("ctora").oninput = e => { CT.ora = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => { go(); const i = $("ctora"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 600); };
-  box.querySelectorAll("[data-ctmio]").forEach(c => c.onclick = () => { const s = c.dataset.ctmio, i = o.miei.indexOf(s); if (i >= 0) o.miei.splice(i, 1); else o.miei.push(s); ctSave(o); go(); });
-  $("ctadd").onclick = () => { const s = (prompt("Nome del sistema (es. SITA, Sabre, Altea, GoNow, iFly, easyJet):") || "").trim(); if (s && !o.sis.includes(s)) { o.sis.push(s); ctSave(o); go(); } };
-  box.querySelectorAll("[data-cttag]").forEach(c => c.onclick = () => { const n = c.dataset.ctn, s = c.dataset.cttag, t = o.tag[n] = o.tag[n] || []; const i = t.indexOf(s); if (i >= 0) t.splice(i, 1); else t.push(s); if (!t.length) delete o.tag[n]; ctSave(o); go(); });
-  box.querySelectorAll("[data-ctno]").forEach(c => c.onclick = () => { const n = c.dataset.ctno; if (o.no[n]) delete o.no[n]; else o.no[n] = 1; ctSave(o); go(); });
+  const mi = $("ctmiei"); mi.ontoggle = () => { CT.mieiOpen = mi.open; };
+  ctMieiBind(mi, () => { CT.mieiOpen = true; go(); });
+  if ($("cttutti")) $("cttutti").onclick = () => { CT.tutti = true; go(); };
+  box.querySelectorAll("[data-cted]").forEach(b => b.onclick = () => { CT.ed = CT.ed === b.dataset.cted ? null : b.dataset.cted; go(); });
+  box.querySelectorAll("[data-ctedn]").forEach(ed => { const n = ed.dataset.ctedn, save = t => { const o2 = ctLoad(); if (t.length) o2.tag[n] = t; else delete o2.tag[n]; ctSave(o2); go(); };
+    ed.querySelectorAll("[data-cxs]").forEach(c => c.onclick = () => save(ctAbilToggle((ctLoad().tag[n] || []).slice(), c.dataset.cxs)));
+    ed.querySelectorAll("[data-cxc]").forEach(c => c.onclick = () => save(ctAbilToggle((ctLoad().tag[n] || []).slice(), null, c.dataset.cxc)));
+    ed.querySelectorAll("[data-cxadd]").forEach(b => b.onclick = () => { const o2 = ctLoad(), t = ctAddComp(o2, b.dataset.cxadd); if (!t) return; const T2 = (o2.tag[n] || []).slice(); if (!T2.includes(t)) T2.push(t); o2.tag[n] = T2; ctSave(o2); go(); }); });
+  box.querySelectorAll("[data-ctno]").forEach(c => c.onclick = () => { const n = c.dataset.ctno; const o2 = ctLoad(); if (o2.no[n]) delete o2.no[n]; else o2.no[n] = 1; ctSave(o2); go(); });
 }
 
 // ================= COLORI: tema e palette personalizzata (salvati solo sul telefono) =================
