@@ -367,6 +367,7 @@ html.dark .localbar{background:#3d3418!important;color:#f3e3a3!important}
 .crth img{width:100%;height:100%;object-fit:cover}.crth .mini{position:absolute;top:2px;right:2px;padding:0 6px}
 .crit{border-top:1px solid var(--line);padding:8px 0}.crh{display:flex;justify-content:space-between;gap:8px}.crh>span{display:flex;flex-direction:column}.crh small{font-size:12.5px}
 .crzoom{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}.crzoom img{max-width:100%;max-height:85vh;border-radius:8px}
+.cltab td,.cltab th{padding:5px 8px;font-size:13.5px;white-space:nowrap}
 </style>
 <script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");}}catch(e){}</script>
 </head>
@@ -397,6 +398,7 @@ html.dark .localbar{background:#3d3418!important;color:#f3e3a3!important}
   <section id="t-stats" class="card hidden"><h3>📊 Statistiche</h3><div id="statpage"></div></section>
   <section id="t-bp" class="card hidden"><h3>💶 Busta paga</h3><div id="bppage"></div></section>
   <section id="t-fp" class="card hidden"><h3>🏖️ Ferie e permessi</h3><div id="fppage"></div></section>
+  <section id="t-cl" class="card hidden"><h3>👥 Colleghi con cui posso cambiare i turni</h3><div id="clpage"></div></section>
   <section id="t-ct" class="card hidden"><h3>🔁 Cambi turno</h3><div id="ctpage"></div></section>
   <div class="card" id="upcard">
     <h2>📥 La mia griglia dei turni</h2>
@@ -1132,6 +1134,7 @@ function showTab(t) {
   if (t === "stats") setTimeout(renderStat, 0);
   if (t === "bp") setTimeout(() => { try { renderBP(); } catch (e) { console.warn(e); } }, 0);
   if (t === "fp") setTimeout(() => { try { renderFP(); } catch (e) { console.warn(e); } }, 0);
+  if (t === "cl") setTimeout(() => { try { renderCL(); } catch (e) { console.warn(e); } }, 0);
   if (t === "ct") setTimeout(() => { try { renderCT(); } catch (e) { console.warn(e); } }, 0);
   if (t === "usc") { let k = "ag"; try { k = localStorage.getItem("turni.sub") || "ag"; } catch (e) {} if (!["ag", "cmp", "sim", "imp"].includes(k)) k = "ag"; setMode("uscite", true); const tb = document.querySelector(`.subtabs .tab[data-t="${k}"]`) || document.querySelector('.subtabs .tab[data-t="ag"]'); if (tb) { tb.click(); return; } t = "ag"; }
   if (["ag", "cmp", "sim", "cc", "imp"].includes(t)) { try { localStorage.setItem("turni.sub", t); } catch (e) {} }
@@ -1139,16 +1142,16 @@ function showTab(t) {
   if (document.body.dataset.tab !== t) setTimeout(() => window.scrollTo({ top: 0 }), 0);
   document.body.dataset.tab = t; { const tb = document.querySelector(`.tab[data-t="${t}"]`); if (tb && tb.dataset.grp && !document.body.classList.contains("m-" + tb.dataset.grp)) setMode(tb.dataset.grp, true); }
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.t === t)); { const u = document.querySelector('.tab[data-t="usc"]'); if (u) u.classList.toggle("on", ["ag", "cmp", "sim", "imp"].includes(t)); }
-  ["ag", "me", "cmp", "sim", "st", "cc", "imp", "sal", "car", "stats", "inv", "pan", "bp", "ct", "fp"].forEach(k => { const el = $("t-" + k); if (el) el.classList.toggle("hidden", k !== t); });
-  try { const up = $("upcard"); if (up) up.classList.toggle("hidden", !["me", "car"].includes(t)); const tt = { home: "", me: "Turni", st: "Statini", sal: "Stipendio", ag: "Uscite · Agenda", cmp: "Uscite · Confronta", sim: "Uscite · Incroci", imp: "Uscite · Impegni", cc: "Gruppi", car: "Carica", stats: "Statistiche", bp: "Busta paga", ct: "Cambi turno", fp: "Ferie e permessi", inv: "Inviti e persone" }; const tl = $("tbtitle"); if (tl) tl.textContent = tt[t] || ""; if (t === "home") { homeTiles(); oggiRender(); } } catch (e) {}
+  ["ag", "me", "cmp", "sim", "st", "cc", "imp", "sal", "car", "stats", "inv", "pan", "bp", "ct", "fp", "cl"].forEach(k => { const el = $("t-" + k); if (el) el.classList.toggle("hidden", k !== t); });
+  try { const up = $("upcard"); if (up) up.classList.toggle("hidden", !["me", "car"].includes(t)); const tt = { home: "", me: "Turni", st: "Statini", sal: "Stipendio", ag: "Uscite · Agenda", cmp: "Uscite · Confronta", sim: "Uscite · Incroci", imp: "Uscite · Impegni", cc: "Gruppi", car: "Carica", stats: "Statistiche", bp: "Busta paga", ct: "Cambi turno", cl: "Colleghi per i cambi", fp: "Ferie e permessi", inv: "Inviti e persone" }; const tl = $("tbtitle"); if (tl) tl.textContent = tt[t] || ""; if (t === "home") { homeTiles(); oggiRender(); } } catch (e) {}
 }
-const IC = { colori:"M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.5 0-1-.8-1.3-.8-2.2 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.5-4-8.8-9-8.8zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01", fp:"M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v7a2 2 0 0 0 4 0", bp:"M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4", ct:"M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7", me:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", st:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2", sal:"M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10", usc:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", cc:"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75", car:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12", stats:"M18 20V10M12 20V4M6 20v-6", ntf:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", fb:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", set:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6", inv:"M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14", account:"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", lavoro:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", uscite:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", notifiche:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", sicurezza:"M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4", backup:"M12 3C7 3 3 4.3 3 6s4 3 9 3 9-1.3 9-3-4-3-9-3zM3 6v6c0 1.7 4 3 9 3s9-1.3 9-3V6M3 12v6c0 1.7 4 3 9 3s9-1.3 9-3v-6" };
+const IC = { cl:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6", colori:"M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.5 0-1-.8-1.3-.8-2.2 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.5-4-8.8-9-8.8zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01", fp:"M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v7a2 2 0 0 0 4 0", bp:"M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4", ct:"M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7", me:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", st:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2", sal:"M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10", usc:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", cc:"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75", car:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12", stats:"M18 20V10M12 20V4M6 20v-6", ntf:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", fb:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", set:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6", inv:"M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14", account:"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", lavoro:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", uscite:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", notifiche:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", sicurezza:"M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4", backup:"M12 3C7 3 3 4.3 3 6s4 3 9 3 9-1.3 9-3-4-3-9-3zM3 6v6c0 1.7 4 3 9 3s9-1.3 9-3V6M3 12v6c0 1.7 4 3 9 3s9-1.3 9-3v-6" };
 const icoSvg = (k, z) => `<svg viewBox="0 0 24 24" width="${z || 22}" height="${z || 22}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[k] || ""}"/></svg>`;
 const chevSvg = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>`;
 function homeTiles() {
   const vis = k => { const tb = document.querySelector(`.tab[data-t="${k}"]`); return !tb || tb.style.display !== "none"; };
   const nt = typeof ntfOn === "function" && ntfOn();
-  const G = [["Il mio lavoro", [["me", "Turni", "Oggi e griglia del mese"], ["st", "Statini", "Voli, diario, condivisione"], ["sal", "Stipendio", "Busta e obiettivo"], ["bp", "Busta paga", "Guida alle voci e al contratto"], ["fp", "Ferie e permessi", "Quante te ne restano"], ["ct", "Cambi turno", "Chi ha il turno che ti serve"], ["car", "Carica", "Griglie, foto, variazioni"], ["stats", "Statistiche", "I tuoi numeri"]]],
+  const G = [["Il mio lavoro", [["me", "Turni", "Oggi e griglia del mese"], ["st", "Statini", "Voli, diario, condivisione"], ["sal", "Stipendio", "Busta e obiettivo"], ["bp", "Busta paga", "Guida alle voci e al contratto"], ["fp", "Ferie e permessi", "Quante te ne restano"], ["ct", "Cambi turno", "Chi ha il turno che ti serve"], ["cl", "Colleghi per i cambi", "Con chi puoi cambiare i turni"], ["car", "Carica", "Griglie, foto, variazioni"], ["stats", "Statistiche", "I tuoi numeri"]]],
     ["Insieme alle colleghe", [["usc", "Uscite", "Agenda, incroci, impegni"], ["cc", "Gruppi", "Colleghi e inviti"], ...(window.__isOwner ? [["inv", "Inviti", "Codici, richieste e persone"]] : [])]],
     ["App", [["ntf", "Notifiche", nt ? "Attive su questo telefono" : "Toccala per attivarle"], ["fb", window.__isOwner ? "Suggerimenti" : "Suggerimenti", window.__isOwner ? "Cosa dicono i tester" : "Scrivi cosa ne pensi o cosa vorresti"], ["set", "Impostazioni", "Account, lavoro, sicurezza"]]]];
   const box = $("tiles"); if (!box) return;
@@ -2988,7 +2991,7 @@ function renderCT() {
   <div class="chips" style="margin:8px 0">${ff.map(f => `<span class="chip ${CT.fascia === f[0] ? "sel" : ""}" data-ctf="${f[0]}" title="${f[2]}">${f[1]}</span>`).join("")}</div>
   ${CT.fascia === "ora" ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="ctora" inputmode="numeric" placeholder="es. 15:00" value="${esc(CT.ora)}" style="width:110px"><span class="muted">tolleranza</span>${[0, 30, 60].map(t => `<span class="chip ${CT.tol === t ? "sel" : ""}" data-cttol="${t}">${t ? "±" + t + " min" : "esatto"}</span>`).join("")}</div>` : ""}
   <details class="ctg" id="ctmiei" ${hoMiei && !CT.mieiOpen ? "" : "open"}><summary><b>💻 I miei CUTE</b> <span class="muted">${hoMiei ? esc(ctTagTxt(o.miei)) : "tocca per sceglierli"}</span></summary><div style="padding-bottom:8px">${ctAbilHtml(o, o.miei, "cm")}<button class="mini" type="button" id="ctsadd" style="margin-top:6px">+ altro sistema</button></div></details>
-  <details class="ctg" id="ctlista" ${!o.lista.length || CT.listaOpen ? "open" : ""}><summary><b>👥 Le mie colleghe per i cambi</b> <span class="muted">(${o.lista.length})</span><small>Compaiono solo loro. Le aggiungi tu, una per una.</small></summary><div id="ctlbox" style="padding-bottom:8px">${ctListaHtml(o)}</div></details>
+  <details class="ctg" id="ctlista" ${!o.lista.length || CT.listaOpen ? "open" : ""}><summary><b>👥 Colleghi con cui posso cambiare i turni</b> <span class="muted">(${o.lista.length})</span><small>Compaiono solo loro. Le aggiungi tu, una per una.</small></summary><div id="ctlbox" style="padding-bottom:8px">${ctListaHtml(o)}</div></details>
   ${r.mio ? `<div class="ctmio">Il tuo turno quel giorno: <b>${r.mio.c.kind === "lavoro" ? `${esc(r.mio.code)} · ${ctHm(r.mio.c.start)}–${ctHm(r.mio.c.end)}` : esc(r.mio.c.label || r.mio.code || "—")}</b></div>` : ""}
   ${!o.lista.length ? `<p class="muted">Aggiungi nella lista qui sopra le colleghe con cui puoi cambiare: solo loro compariranno nella ricerca.</p>` : r.err ? `<p class="muted">${esc(r.err)}</p>` : !rows.length ? `<p class="muted">Nessuna delle tue colleghe in lista ha questo turno in questa data.</p>` :
     grp("✅ Puoi fare il suo turno", hoMiei ? "ha CUTE e compagnie che hai anche tu" : "segna i tuoi CUTE per filtrare", A, true)
@@ -3096,6 +3099,29 @@ function crRender(K) {
   $("crok").onclick = () => { crCollect(K); if (!f.data) { alert(fe ? "Metti la data di inizio delle ferie." : "Metti la data del cambio."); return; } const L = crLoad(); (f._rm || []).forEach(stFotoDel); delete f._rm;
     if (!f.id) { f.id = "cr" + Date.now().toString(36); f.creato = Date.now(); L.push(f); } else { const i = L.findIndex(r => r.id === f.id); if (i >= 0) L[i] = f; else L.push(f); }
     crSave(L); CR[K].form = null; crRender(K); };
+}
+
+
+// ---- pagina "Colleghi con cui posso cambiare i turni" (stessa lista di Cambi turno) ----
+function clTurno(n, iso) { const c = crCodeOf(iso, n); if (!c) return "—"; const d = decode(c); return d.kind === "lavoro" && d.start != null ? `${esc(c)} <small class="muted">${ctHm(d.start)}–${ctHm(d.end)}</small>` : esc(d.label || c); }
+function renderCL() {
+  const box = $("clpage"); if (!box) return; const o = ctLoad(), go = () => renderCL();
+  const oggi = isoDay(new Date()), dom = isoDay(new Date(Date.now() + 864e5));
+  box.innerHTML = `<p class="muted" style="margin-top:0">La tua lista personale: le aggiungi tu, una per una, e restano solo sul telefono. In <b>Cambi turno</b> la ricerca mostra solo loro.</p>
+  ${ctListaHtml(o)}
+  ${o.lista.length ? `<div class="sec">📅 I loro turni</div><div style="overflow-x:auto"><table class="htab cltab"><tr><th>Collega</th><th>Oggi</th><th>Domani</th></tr>${o.lista.map(n => `<tr><td>${esc(n)}</td><td>${clTurno(n, oggi)}</td><td>${clTurno(n, dom)}</td></tr>`).join("")}</table></div>
+  <p class="muted" style="font-size:12px">Dalle griglie caricate. Per un'altra data usa Cambi turno.</p>` : ""}
+  <div class="stbtn"><button class="btn ghost" id="clgo">🔁 Vai a Cambi turno</button></div>`;
+  $("clgo").onclick = () => showTab("ct");
+  const q = $("ctq"); q.oninput = () => { CT.q = q.value; const t = document.createElement("div"); t.innerHTML = ctListaHtml(ctLoad()); box.querySelector(".ctsug").replaceWith(t.querySelector(".ctsug")); bindSug(); };
+  const bindSug = () => box.querySelectorAll("[data-ctadd]").forEach(c => c.onclick = () => { const o2 = ctLoad(); if (!o2.lista.includes(c.dataset.ctadd)) o2.lista.push(c.dataset.ctadd); ctSave(o2); CT.q = ""; go(); const i = $("ctq"); if (i) i.focus(); });
+  bindSug();
+  box.querySelectorAll("[data-ctdel]").forEach(c => c.onclick = () => { const n = c.dataset.ctdel; if (!confirm("Togliere " + n + " dalla tua lista?")) return; const o2 = ctLoad(); o2.lista = o2.lista.filter(x => x !== n); delete o2.tag[n]; ctSave(o2); go(); });
+  box.querySelectorAll("[data-cted]").forEach(b => b.onclick = () => { CT.ed = CT.ed === b.dataset.cted ? null : b.dataset.cted; go(); });
+  box.querySelectorAll("[data-ctedn]").forEach(ed => { const n = ed.dataset.ctedn, save = t => { const o2 = ctLoad(); if (t.length) o2.tag[n] = t; else delete o2.tag[n]; ctSave(o2); go(); };
+    ed.querySelectorAll("[data-cxs]").forEach(c => c.onclick = () => save(ctAbilToggle((ctLoad().tag[n] || []).slice(), c.dataset.cxs)));
+    ed.querySelectorAll("[data-cxc]").forEach(c => c.onclick = () => save(ctAbilToggle((ctLoad().tag[n] || []).slice(), null, c.dataset.cxc)));
+    ed.querySelectorAll("[data-cxadd]").forEach(b => b.onclick = () => { const o2 = ctLoad(), t = ctAddComp(o2, b.dataset.cxadd); if (!t) return; const T2 = (o2.tag[n] || []).slice(); if (!T2.includes(t)) T2.push(t); o2.tag[n] = T2; ctSave(o2); go(); }); });
 }
 
 // ================= COLORI: tema e palette personalizzata (salvati solo sul telefono) =================
