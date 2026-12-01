@@ -2339,16 +2339,22 @@ function statinoOggiHtml() { try { const t0 = hDay(), oggi = HOFF === 0, s0 = ST
   if (!vs.length) return ""; const hm = `${String(t0.getHours()).padStart(2, "0")}:${String(t0.getMinutes()).padStart(2, "0")}`;
   return `<div class="hgrp"><span>${oggi ? "Il tuo statino di oggi" : "Il tuo statino · " + esc(hDayLab(t0))}</span><div class="hlist">${vs.map(v => { const past = oggi ? String(v.alle || v.dalle || v.partenza) < hm : false; return `<div class="hrow" style="cursor:default;min-height:0;${past ? "opacity:.5" : ""}"><span class="hx"><b style="font-size:15px">${actLine(v, s0)}</b></span></div>`; }).join("")}${s0.pausa ? `<div class="hrow" style="cursor:default;min-height:0"><span class="hx"><span>${pausaLine(s0)}</span></span></div>` : ""}</div></div>`; } catch (e) { return ""; } }
 function collOggiHtml() { try {
-  const t0 = hDay(), oggi = HOFF === 0, live = new Map(oggi ? stNowList().filter(x => !x.me).map(x => [x.nome, x]) : []);
+  const t0 = hDay(), oggi = HOFF === 0, iso = isoDay(t0), live = new Map(oggi ? stNowList().filter(x => !x.me).map(x => [x.nome, x]) : []);
   const m = S.months.find(x => x.year === t0.getFullYear() && x.month === t0.getMonth() + 1), key = m && m.key, di = t0.getDate() - 1;
-  const rows = ccMutual().map(x => { const nm = x.d.nome; let c = null; if (m) { const n = findIn(m, nm); if (n) c = codesOf(m, n)[di] || null; }
-    const lv = live.get(nm), mod = !!(x.d.mods && key && (x.d.mods[key] || []).includes(di)); return { nm, c, lv, mod, sh: x.sh }; }).filter(r => r.c && r.c.kind !== "ignoto" && r.c.kind !== "vuoto");
-  const rk = r => r.lv ? 0 : r.c.kind === "lavoro" ? 1 : 2; rows.sort((a, b) => rk(a) - rk(b) || a.nm.localeCompare(b.nm));
-  const first = nm => nm.split(/[ ,]+/).filter(Boolean).slice(-1)[0] || nm;
-  const sub = r => { if (r.c.kind !== "lavoro") return ""; const a = r.lv && (r.lv.cur || r.lv.next); return a ? esc([a.attivita, a.volo].filter(Boolean).join(" ") + (a.gate ? " · gate " + a.gate : "") + (r.lv.T ? " · " + r.lv.T : "")) : ""; };
-  const body = rows.length ? rows.map(r => `<div class="hrow" style="cursor:default;min-height:58px"><span class="hx"><b style="font-size:16px">${esc(first(r.nm).charAt(0).toUpperCase() + first(r.nm).slice(1).toLowerCase())}${r.lv ? ` <span style="color:#2e9d62;font-size:12px">● in turno</span>` : ""}${r.mod ? ` <span style="color:#E8A317;font-size:12px">variazione</span>` : ""}</b><span>${dayLine(r.c)}${sub(r) ? " · " + sub(r) : ""}</span></span></div>`).join("")
-    : `<div class="hrow" style="cursor:default"><span class="hx"><span>${oggi ? "Nessun collega dei tuoi gruppi ha condiviso il turno di oggi." : "Nessun collega dei tuoi gruppi ha un turno condiviso per " + esc(hDayLab(t0, true).toLowerCase()) + "."}</span></span></div>`;
-  return `<div class="hgrp" id="hcoll"><span>${oggi ? "I colleghi oggi" : "I colleghi · " + esc(hDayLab(t0))}</span><div class="hlist">${body}</div></div>`; } catch (e) { return ""; } }
+  // stesse persone della pagina Gruppi: chi condivide dall'app + chi hai aggiunto tu ai gruppi (turni caricati da te)
+  const mut = ccMutual(), guests = [...new Set(Object.values(GUEST || {}).flat())].filter(n => n && !mut.some(x => matchName(n, x.d.nome) && matchName(x.d.nome, n)) && !(P.name && matchName(n, P.name) && matchName(P.name, n)));
+  const all = mut.map(x => ({ nm: x.d.nome, d: x.d })).concat(guests.map(n => ({ nm: n, d: { nome: n }, guest: true })));
+  const rows = all.map(x => { const inf = dayInfoFor(x.nm, t0, x.d.statini && x.d.statini[iso]); const lv = live.get(x.nm), mod = !!(x.d.mods && key && (x.d.mods[key] || []).includes(di)); return { nm: x.nm, c: inf.c, lv, mod, guest: x.guest }; });
+  const first = nm => { const w = String(nm).split(/[ ,]+/).filter(Boolean); const f = w.length > 1 && /,/.test(nm) ? w[w.length - 1] : w[0] || nm; return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase(); };
+  const work = rows.filter(r => r.c && r.c.kind === "lavoro").sort((a, b) => (a.lv ? 0 : 1) - (b.lv ? 0 : 1) || a.c.start - b.c.start || a.nm.localeCompare(b.nm));
+  const off = rows.filter(r => !(r.c && r.c.kind === "lavoro"));
+  const sub = r => { const a = r.lv && (r.lv.cur || r.lv.next); return a ? esc([a.attivita, a.volo].filter(Boolean).join(" ") + (a.gate ? " · gate " + a.gate : "") + (r.lv.T ? " · " + r.lv.T : "")) : r.guest ? "turni caricati da te" : ""; };
+  const offTxt = r => !r.c ? "turni non disponibili" : r.c.kind === "riposo" ? "riposo" : r.c.kind === "ferie" ? "ferie" : r.c.kind === "ignoto" || r.c.kind === "vuoto" ? "turno non noto" : r.c.label || "—";
+  let body = work.map(r => `<div class="hrow" style="cursor:default;min-height:58px"><span class="hx"><b style="font-size:16px">${esc(first(r.nm))}${r.lv ? ` <span style="color:#2e9d62;font-size:12px">● in turno</span>` : ""}${r.mod ? ` <span style="color:#E8A317;font-size:12px">variazione</span>` : ""}</b><span>${dayLine(r.c)}${sub(r) ? " · " + sub(r) : ""}</span></span></div>`).join("");
+  if (!rows.length) body = `<div class="hrow" style="cursor:default"><span class="hx"><span>Nessun collega nei tuoi gruppi: creane uno in Gruppi.</span></span></div>`;
+  else if (!work.length) body = `<div class="hrow" style="cursor:default"><span class="hx"><span>Nessuno dei tuoi gruppi è in turno ${oggi ? "oggi" : "in questo giorno"}.</span></span></div>`;
+  if (off.length) body += `<div class="hrow" style="cursor:default;min-height:0"><span class="hx"><span class="muted" style="font-size:13.5px">Non in turno: ${off.map(r => `${esc(first(r.nm))} (${esc(offTxt(r))})`).join(", ")}</span></span></div>`;
+  return `<div class="hgrp" id="hcoll"><span>${oggi ? "I colleghi oggi" : "I colleghi · " + esc(hDayLab(t0))}</span><div class="hlist">${body}</div></div>`; } catch (e) { console.warn(e); return ""; } }
 function ticketBind() {
   document.querySelectorAll("[data-hd]").forEach(x => x.onclick = e => { e.preventDefault(); const n = +x.dataset.hd; HOFF = n === 0 ? 0 : HOFF + n; oggiRender(); });
   const hd = $("hdate"); if (hd) hd.onchange = () => { if (!hd.value) return; const t = new Date(), a = new Date(t.getFullYear(), t.getMonth(), t.getDate()), b = new Date(hd.value + "T00:00"); HOFF = Math.round((b - a) / 864e5); oggiRender(); };
