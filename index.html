@@ -284,9 +284,9 @@ body[data-tab=home] .topbar{display:none}
 
 .hello{display:flex;align-items:center;justify-content:space-between;padding:6px 4px 14px}.hello small{display:block;font-size:14px;color:var(--mut)}.hello b{display:block;font-size:28px;font-weight:700;letter-spacing:-.5px;line-height:1.1}
 .hello .av{width:46px;height:46px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:16px}
-.tkt{position:relative;filter:drop-shadow(0 8px 16px rgba(14,90,138,.16));margin-bottom:20px}
+.tkt{position:relative;filter:drop-shadow(0 8px 16px rgba(0,0,0,.12));margin-bottom:20px}
 .tkt .tt{background:var(--card);border-radius:22px 22px 0 0;overflow:hidden}
-.tkt .th{background:#0E5A8A;color:#fff;padding:13px 22px;display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}.tkt .th i{font-style:normal;font:500 14px "DM Mono",monospace;color:#BFE0F5}
+.tkt .th{background:var(--acc);color:var(--accink,#fff);padding:13px 22px;display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}.tkt .th i{font-style:normal;font:500 14px "DM Mono",monospace;color:var(--accink,#fff);opacity:.78}
 .tkt .tb{padding:22px 22px 24px;display:flex;flex-direction:column;gap:18px}
 .tkt .tr{display:flex;align-items:center;justify-content:space-between}.tkt .tr div{display:flex;flex-direction:column;gap:2px}.tkt .tr div:last-child{align-items:flex-end}
 .tkt .tr small{font-size:13px;color:var(--mut);font-weight:600}.tkt .tr strong{font-size:40px;font-weight:800;letter-spacing:-1.5px;line-height:1;font-variant-numeric:tabular-nums}
@@ -368,6 +368,7 @@ html.dark .localbar{background:#3d3418!important;color:#f3e3a3!important}
 .crit{border-top:1px solid var(--line);padding:8px 0}.crh{display:flex;justify-content:space-between;gap:8px}.crh>span{display:flex;flex-direction:column}.crh small{font-size:12.5px}
 .crzoom{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}.crzoom img{max-width:100%;max-height:85vh;border-radius:8px}
 .cltab td,.cltab th{padding:5px 8px;font-size:13.5px;white-space:nowrap}
+.btn:not(.ghost),.chip.sel,.tab.on{color:var(--accink,#fff)}
 </style>
 <script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");}}catch(e){}</script>
 </head>
@@ -3143,7 +3144,7 @@ function palLum(h) { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 1
 function palGet() { try { return Object.assign({ preset: "classico", custom: {} }, JSON.parse(localStorage.getItem(PAL_K) || "{}")); } catch (e) { return { preset: "classico", custom: {} }; } }
 function palResolve(o) {
   const pre = (PAL_PRE[o.preset] || PAL_PRE.classico)[1], v = Object.assign({}, pre, o.custom || {}); const dark = !!(pre.dark || (v["--bg"] && palLum(v["--bg"]) < 0.35)); delete v.dark;
-  if (v["--acc"]) { const [h, s] = palHex2hsl(v["--acc"]); v["--accs"] = palHsl(h, Math.min(s, 55), dark ? 20 : 93); }
+  if (v["--acc"]) { const [h, s] = palHex2hsl(v["--acc"]); v["--accs"] = palHsl(h, Math.min(s, 55), dark ? 20 : 93); v["--accink"] = palLum(v["--acc"]) > 0.62 ? "#14202B" : "#ffffff"; }
   [["--work", "--workink"], ["--rest", "--restink"], ["--fer", "--ferink"], ["--ass", "--assink"]].forEach(([bg, ink]) => { if (v[bg]) { const [h, s] = palHex2hsl(v[bg]); v[ink] = palHsl(h, Math.max(40, Math.min(s, 70)), palLum(v[bg]) < 0.4 ? 82 : 30); } });
   if (v["--ink"] && !v["--mut"]) { const [h, s, l] = palHex2hsl(v["--ink"]); v["--mut"] = palHsl(h, Math.min(s, 20), l > 50 ? 68 : 42); }
   if (v["--card"] && !v["--line"]) { const [h, s, l] = palHex2hsl(v["--card"]); v["--line"] = palHsl(h, Math.min(s, 25), l > 50 ? l - 9 : l + 10); }
