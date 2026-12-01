@@ -361,6 +361,7 @@ html.dark .localbar{background:#3d3418!important;color:#f3e3a3!important}
 .ctab{margin:4px 0}.ctsub{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px 14px;padding-left:8px;border-left:2px solid var(--line)}
 .cted{width:100%;background:var(--bg);border-radius:12px;padding:6px 10px}.cttags{color:var(--acc)!important}
 .ctok{font-size:12px;color:#16834a}.ctwarn{font-size:12px;color:#b26a00}html.dark .ctok{color:#6fd49a}html.dark .ctwarn{color:#f2b766}
+.ctli{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;border-top:1px solid var(--line);padding:6px 0}.ctli>span:first-child{display:flex;flex-direction:column}.ctli small{font-size:12px}.ctsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>
 <script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");}}catch(e){}</script>
 </head>
@@ -2902,8 +2903,8 @@ function renderFP() {
 const CT = { data: "", fascia: "mattina", ora: "", tol: 0, tutti: false, ed: null };
 const CT_SIS = ["SITA", "Sabre", "Altea", "GoNow", "iFly", "easyJet"];
 function ctSave(o) { try { localStorage.setItem("turni.cambi", JSON.stringify(o)); } catch (e) {} }
-function ctLoad() { let o; try { o = Object.assign({ miei: [], sis: CT_SIS.slice(), sub: {}, tag: {}, no: {} }, JSON.parse(localStorage.getItem("turni.cambi") || "{}")); } catch (e) { o = { miei: [], sis: CT_SIS.slice(), sub: {}, tag: {}, no: {} }; }
-  o.sub = o.sub || {};
+function ctLoad() { let o; try { o = Object.assign({ miei: [], sis: CT_SIS.slice(), sub: {}, tag: {}, no: {}, lista: [] }, JSON.parse(localStorage.getItem("turni.cambi") || "{}")); } catch (e) { o = { miei: [], sis: CT_SIS.slice(), sub: {}, tag: {}, no: {}, lista: [] }; }
+  o.sub = o.sub || {}; o.lista = o.lista || [];
   // "AO" non è un sistema: lo tolgo e metto i sistemi CUTE veri
   if (!o.v2) { o.sis = CT_SIS.concat((o.sis || []).filter(s => s !== "AO" && !CT_SIS.includes(s))); o.miei = (o.miei || []).filter(s => s !== "AO"); for (const n in o.tag) { o.tag[n] = o.tag[n].filter(s => s !== "AO"); if (!o.tag[n].length) delete o.tag[n]; } o.v2 = 1; ctSave(o); }
   if (CT_SIS.some(x => !o.sis.includes(x))) { o.sis = CT_SIS.concat(o.sis.filter(x => !CT_SIS.includes(x))); ctSave(o); }
@@ -2932,6 +2933,13 @@ function ctMieiBind(root, redo) {
   const a = root.querySelector("#ctsadd"); if (a) a.onclick = () => { const x = (prompt("Nome del sistema CUTE:") || "").trim().replace(/›/g, ""); if (!x) return; const o = ctLoad(); if (!o.sis.includes(x)) o.sis.push(x); if (!o.miei.some(t => ctSys(t) === x)) o.miei.push(x); ctSave(o); redo(); };
 }
 function ctSetBind(box) { const s = box.querySelector("#ctset"); if (!s) return; ctMieiBind(s, () => { s.outerHTML = ctSetHtml(); ctSetBind(box); }); }
+function ctNomi() { const set = new Set(); S.months.forEach(m => m.people && m.people.forEach((v, n) => set.add(n))); const me = P.name ? bpNorm(P.name) : ""; return [...set].filter(n => !me || bpNorm(n).split(" ").filter(Boolean).sort().join(" ") !== me.split(" ").filter(Boolean).sort().join(" ")).sort((a, b) => a.localeCompare(b)); }
+function ctListaHtml(o) {
+  const q = bpNorm(CT.q || "").trim(); const sug = q.length >= 2 ? ctNomi().filter(n => !o.lista.includes(n) && q.split(" ").every(w => bpNorm(n).includes(w))).slice(0, 8) : [];
+  return `<div class="ctlist">${o.lista.length ? o.lista.map(n => `<div class="ctli"><span><b>${esc(n)}</b><small class="cttags">${(o.tag[n] || []).length ? "💻 " + esc(ctTagTxt(o.tag[n])) : "CUTE non segnati"}</small></span><span class="ctt"><button class="mini" data-cted="${esc(n)}">${CT.ed === n ? "Fatto" : (o.tag[n] || []).length ? "✏️ CUTE" : "+ CUTE"}</button><button class="mini" data-ctdel="${esc(n)}" title="Togli dalla lista">✕</button></span>${CT.ed === n ? `<div class="cted" data-ctedn="${esc(n)}">${ctAbilHtml(o, o.tag[n] || [], "cx")}</div>` : ""}</div>`).join("") : `<p class="muted" style="font-size:13px;margin:4px 0">Nessuna collega in lista.</p>`}
+  <input id="ctq" type="search" placeholder="➕ Aggiungi: scrivi il cognome…" value="${esc(CT.q || "")}" autocomplete="off" style="margin-top:6px">
+  <div class="ctsug">${sug.map(n => `<span class="chip" data-ctadd="${esc(n)}">+ ${esc(n)}</span>`).join("")}${q.length >= 2 && !sug.length ? `<span class="muted" style="font-size:12px">Nessun nome trovato nelle griglie caricate.</span>` : ""}</div></div>`;
+}
 const ctHm = h => { const x = ((h % 24) + 24) % 24; return String(Math.floor(x)).padStart(2, "0") + ":" + String(Math.round((x % 1) * 60)).padStart(2, "0"); };
 function ctFascia(st) { return st < 11 ? "mattina" : st < 16 ? "pomeriggio" : "sera"; }
 function ctTrova() {
@@ -2957,32 +2965,29 @@ function renderCT() {
   const box = $("ctpage"); if (!box) return; const o = ctLoad();
   if (!CT.data) { const t = new Date(Date.now() + 864e5); CT.data = isoDay(t); }
   const r = ctTrova(), hoMiei = o.miei.length > 0;
-  const rows = (r.out || []).filter(x => !o.no[x.n]);
+  const rows = (r.out || []).filter(x => o.lista.includes(x.n));
   const T = x => o.tag[x.n] || [];
   const A = [], B = [], C = [];
-  const E = rows.filter(x => x.n === CT.ed);
-  rows.filter(x => x.n !== CT.ed).forEach(x => { const t = T(x); if (!t.length) B.push(x); else if (!hoMiei || ctCopre(o.miei, t)) A.push(x); else C.push(x); });
-  const X = (r.out || []).filter(x => o.no[x.n]);
-  const row = x => { const t = T(x), ed = CT.ed === x.n;
+  rows.forEach(x => { const t = T(x); if (!t.length) B.push(x); else if (!hoMiei || ctCopre(o.miei, t)) A.push(x); else C.push(x); });
+  const row = x => { const t = T(x), ed = false;
     const lei = t.length && hoMiei ? (ctCopre(t, o.miei) ? `<span class="ctok">↔ anche lei può fare il tuo</span>` : `<span class="ctwarn">⚠ lei non ha tutte le tue abilitazioni</span>`) : "";
     return `<div class="ctrow"><div class="ctl"><b>${esc(x.n)}</b><small>${esc(x.code)} · ${ctHm(x.c.start)}–${ctHm(x.c.end)}${x.sec ? " · " + esc(x.sec) : ""}</small>
       <small class="cttags">${t.length ? "💻 " + esc(ctTagTxt(t)) : "CUTE non segnati"}</small>${lei}</div>
-      <div class="ctt"><button class="mini" data-cted="${esc(x.n)}">${ed ? "Fatto" : t.length ? "✏️ CUTE" : "+ CUTE"}</button><span class="chip mini" data-ctno="${esc(x.n)}" title="Non posso cambiare con lei/lui">✕</span></div>
+      <div class="ctt"><button class="mini" data-cted="${esc(x.n)}">${ed ? "Fatto" : t.length ? "✏️ CUTE" : "+ CUTE"}</button></div>
       ${ed ? `<div class="cted" data-ctedn="${esc(x.n)}">${ctAbilHtml(o, t, "cx")}</div>` : ""}</div>`; };
   const grp = (t, sub, L, open) => L.length ? `<details class="ctg" ${open ? "open" : ""}><summary><b>${t}</b> <span class="muted">(${L.length})</span>${sub ? `<small>${sub}</small>` : ""}</summary>${L.map(row).join("")}</details>` : "";
   const ff = [["mattina", "🌅 Mattina", "inizio prima delle 11"], ["pomeriggio", "☀️ Pomeriggio", "inizio 11–16"], ["sera", "🌙 Sera/notte", "inizio dalle 16"], ["ora", "🕘 Orario", "un'ora precisa"]];
-  box.innerHTML = `<p class="muted" style="margin-top:0">Scegli il giorno e il turno che ti serve: ti mostro chi ce l'ha nelle griglie caricate e con chi puoi cambiare in base ai CUTE.</p>
+  box.innerHTML = `<p class="muted" style="margin-top:0">Scegli il giorno e il turno che ti serve: ti mostro chi ce l'ha <b>solo tra le colleghe che hai messo nella tua lista</b>, controllando i CUTE.</p>
   <div class="fgrid"><div class="full"><label>Data</label><input type="date" id="ctdata" value="${esc(CT.data)}"></div></div>
   <div class="chips" style="margin:8px 0">${ff.map(f => `<span class="chip ${CT.fascia === f[0] ? "sel" : ""}" data-ctf="${f[0]}" title="${f[2]}">${f[1]}</span>`).join("")}</div>
   ${CT.fascia === "ora" ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="ctora" inputmode="numeric" placeholder="es. 15:00" value="${esc(CT.ora)}" style="width:110px"><span class="muted">tolleranza</span>${[0, 30, 60].map(t => `<span class="chip ${CT.tol === t ? "sel" : ""}" data-cttol="${t}">${t ? "±" + t + " min" : "esatto"}</span>`).join("")}</div>` : ""}
   <details class="ctg" id="ctmiei" ${hoMiei && !CT.mieiOpen ? "" : "open"}><summary><b>💻 I miei CUTE</b> <span class="muted">${hoMiei ? esc(ctTagTxt(o.miei)) : "tocca per sceglierli"}</span></summary><div style="padding-bottom:8px">${ctAbilHtml(o, o.miei, "cm")}<button class="mini" type="button" id="ctsadd" style="margin-top:6px">+ altro sistema</button></div></details>
+  <details class="ctg" id="ctlista" ${!o.lista.length || CT.listaOpen ? "open" : ""}><summary><b>👥 Le mie colleghe per i cambi</b> <span class="muted">(${o.lista.length})</span><small>Compaiono solo loro. Le aggiungi tu, una per una.</small></summary><div id="ctlbox" style="padding-bottom:8px">${ctListaHtml(o)}</div></details>
   ${r.mio ? `<div class="ctmio">Il tuo turno quel giorno: <b>${r.mio.c.kind === "lavoro" ? `${esc(r.mio.code)} · ${ctHm(r.mio.c.start)}–${ctHm(r.mio.c.end)}` : esc(r.mio.c.label || r.mio.code || "—")}</b></div>` : ""}
-  ${r.err ? `<p class="muted">${esc(r.err)}</p>` : !(r.out || []).length ? `<p class="muted">Nessuno ha questo turno in questa data.</p>` :
-    grp("✏️ Stai segnando i CUTE di", "tocca Fatto quando hai finito", E, true)
-    + grp("✅ Puoi fare il suo turno", hoMiei ? "ha CUTE e compagnie che hai anche tu" : "segna i tuoi CUTE per filtrare", A, true)
+  ${!o.lista.length ? `<p class="muted">Aggiungi nella lista qui sopra le colleghe con cui puoi cambiare: solo loro compariranno nella ricerca.</p>` : r.err ? `<p class="muted">${esc(r.err)}</p>` : !rows.length ? `<p class="muted">Nessuna delle tue colleghe in lista ha questo turno in questa data.</p>` :
+    grp("✅ Puoi fare il suo turno", hoMiei ? "ha CUTE e compagnie che hai anche tu" : "segna i tuoi CUTE per filtrare", A, true)
     + grp("❔ Da verificare", "CUTE non ancora segnati: tocca \"+ CUTE\"", B, !A.length || B.length < 15)
-    + (C.length ? (CT.tutti ? grp("⛔ Non compatibili", "lavora su sistemi o compagnie che non hai", C, true) : `<button class="mini" id="cttutti" style="margin:6px 0">Mostra anche i ${C.length} non compatibili</button>`) : "")
-    + grp("✕ Esclusi da te", "tocca ✕ per rimetterli", X, false)}`;
+    + (C.length ? (CT.tutti ? grp("⛔ Non compatibili", "lavora su sistemi o compagnie che non hai", C, true) : `<button class="mini" id="cttutti" style="margin:6px 0">Mostra anche ${C.length === 1 ? "1 non compatibile" : "i " + C.length + " non compatibili"}</button>`) : "")}`;
   const go = () => renderCT();
   $("ctdata").onchange = e => { CT.data = e.target.value; go(); };
   box.querySelectorAll("[data-ctf]").forEach(c => c.onclick = () => { CT.fascia = c.dataset.ctf; go(); });
@@ -2991,12 +2996,16 @@ function renderCT() {
   const mi = $("ctmiei"); mi.ontoggle = () => { CT.mieiOpen = mi.open; };
   ctMieiBind(mi, () => { CT.mieiOpen = true; go(); });
   if ($("cttutti")) $("cttutti").onclick = () => { CT.tutti = true; go(); };
-  box.querySelectorAll("[data-cted]").forEach(b => b.onclick = () => { CT.ed = CT.ed === b.dataset.cted ? null : b.dataset.cted; go(); });
+  box.querySelectorAll("[data-cted]").forEach(b => b.onclick = () => { const fromList = !!b.closest("#ctlista"); CT.ed = CT.ed === b.dataset.cted && fromList ? null : b.dataset.cted; CT.listaOpen = true; go(); if (!fromList) { const e = box.querySelector(`[data-ctedn="${CSS.escape(CT.ed)}"]`); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); } });
   box.querySelectorAll("[data-ctedn]").forEach(ed => { const n = ed.dataset.ctedn, save = t => { const o2 = ctLoad(); if (t.length) o2.tag[n] = t; else delete o2.tag[n]; ctSave(o2); go(); };
     ed.querySelectorAll("[data-cxs]").forEach(c => c.onclick = () => save(ctAbilToggle((ctLoad().tag[n] || []).slice(), c.dataset.cxs)));
     ed.querySelectorAll("[data-cxc]").forEach(c => c.onclick = () => save(ctAbilToggle((ctLoad().tag[n] || []).slice(), null, c.dataset.cxc)));
     ed.querySelectorAll("[data-cxadd]").forEach(b => b.onclick = () => { const o2 = ctLoad(), t = ctAddComp(o2, b.dataset.cxadd); if (!t) return; const T2 = (o2.tag[n] || []).slice(); if (!T2.includes(t)) T2.push(t); o2.tag[n] = T2; ctSave(o2); go(); }); });
-  box.querySelectorAll("[data-ctno]").forEach(c => c.onclick = () => { const n = c.dataset.ctno; const o2 = ctLoad(); if (o2.no[n]) delete o2.no[n]; else o2.no[n] = 1; ctSave(o2); go(); });
+  const li = $("ctlista"); li.ontoggle = () => { CT.listaOpen = li.open; };
+  const q = $("ctq"); q.oninput = () => { CT.q = q.value; const t = document.createElement("div"); t.innerHTML = ctListaHtml(ctLoad()); $("ctlbox").querySelector(".ctsug").replaceWith(t.querySelector(".ctsug")); bindSug(); };
+  const bindSug = () => box.querySelectorAll("[data-ctadd]").forEach(c => c.onclick = () => { const o2 = ctLoad(); if (!o2.lista.includes(c.dataset.ctadd)) o2.lista.push(c.dataset.ctadd); ctSave(o2); CT.q = ""; CT.listaOpen = true; go(); const i = $("ctq"); if (i) i.focus(); });
+  bindSug();
+  box.querySelectorAll("[data-ctdel]").forEach(c => c.onclick = () => { const n = c.dataset.ctdel; if (!confirm("Togliere " + n + " dalla tua lista?")) return; const o2 = ctLoad(); o2.lista = o2.lista.filter(x => x !== n); delete o2.tag[n]; ctSave(o2); CT.listaOpen = true; go(); });
 }
 
 // ================= COLORI: tema e palette personalizzata (salvati solo sul telefono) =================
