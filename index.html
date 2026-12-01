@@ -2922,6 +2922,12 @@ function ctTrova() {
   out.sort((a, b) => a.c.start - b.c.start || a.n.localeCompare(b.n));
   return { out, mio, me };
 }
+function ctSetHtml() { const o = ctLoad(); return `<div class="setsec" id="ctset"><b>💻 I miei CUTE</b><p class="muted" style="font-size:12px;margin:2px 0 6px">Tocca i sistemi su cui sei abilitata. Servono in Cambi turno per capire con chi puoi cambiare.</p>
+  <div class="chips">${o.sis.map(s => `<span class="chip ${o.miei.includes(s) ? "sel" : ""}" data-ctsm="${esc(s)}">${o.miei.includes(s) ? "✓ " : ""}${esc(s)}</span>`).join("")}<button class="mini" type="button" id="ctsadd">+ altro</button></div>
+  <p class="muted" style="font-size:12px;margin:6px 0 0">${o.miei.length ? "Hai: <b>" + o.miei.map(esc).join(", ") + "</b>" : "Nessun sistema scelto."}</p></div>`; }
+function ctSetBind(box) { const s = box.querySelector("#ctset"); if (!s) return; const redo = () => { s.outerHTML = ctSetHtml(); ctSetBind(box); };
+  s.querySelectorAll("[data-ctsm]").forEach(c => c.onclick = () => { const o = ctLoad(), x = c.dataset.ctsm, i = o.miei.indexOf(x); if (i >= 0) o.miei.splice(i, 1); else o.miei.push(x); ctSave(o); redo(); });
+  s.querySelector("#ctsadd").onclick = () => { const x = (prompt("Nome del sistema CUTE:") || "").trim(); if (!x) return; const o = ctLoad(); if (!o.sis.includes(x)) o.sis.push(x); if (!o.miei.includes(x)) o.miei.push(x); ctSave(o); redo(); }; }
 function renderCT() {
   const box = $("ctpage"); if (!box) return; const o = ctLoad();
   if (!CT.data) { const t = new Date(Date.now() + 864e5); CT.data = isoDay ? isoDay(t) : t.toISOString().slice(0, 10); }
@@ -2937,7 +2943,7 @@ function renderCT() {
   <div class="fgrid"><div class="full"><label>Data</label><input type="date" id="ctdata" value="${esc(CT.data)}"></div></div>
   <div class="chips" style="margin:8px 0">${ff.map(f => `<span class="chip ${CT.fascia === f[0] ? "sel" : ""}" data-ctf="${f[0]}" title="${f[2]}">${f[1]}</span>`).join("")}</div>
   ${CT.fascia === "ora" ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="ctora" inputmode="numeric" placeholder="es. 15:00" value="${esc(CT.ora)}" style="width:110px"><span class="muted">tolleranza</span>${[0, 30, 60].map(t => `<span class="chip ${CT.tol === t ? "sel" : ""}" data-cttol="${t}">${t ? "±" + t + " min" : "esatto"}</span>`).join("")}</div>` : ""}
-  <div class="ctsis"><span class="muted">I miei sistemi:</span>${o.sis.map(s => `<span class="chip ${o.miei.includes(s) ? "sel" : ""}" data-ctmio="${esc(s)}">${esc(s)}</span>`).join("")}<button class="mini" id="ctadd">+ sistema</button></div>
+  <div class="ctsis"><span class="muted"><b>I miei CUTE</b> (tocca quelli che hai):</span>${o.sis.map(s => `<span class="chip ${o.miei.includes(s) ? "sel" : ""}" data-ctmio="${esc(s)}">${o.miei.includes(s) ? "✓ " : ""}${esc(s)}</span>`).join("")}<button class="mini" id="ctadd">+ sistema</button></div>
   <p class="muted" style="font-size:12px;margin:2px 0 8px">${o.miei.length ? `Ti mostro prima chi lavora su <b>${o.miei.map(esc).join(", ")}</b>. Tocca i sistemi accanto a ogni collega per segnarli: li ricordo io.` : "Segna i sistemi su cui sei abilitata: così separo chi può cambiare con te da chi no."}</p>
   ${r.mio ? `<div class="ctmio">Il tuo turno quel giorno: <b>${r.mio.c.kind === "lavoro" ? `${esc(r.mio.code)} · ${ctHm(r.mio.c.start)}–${ctHm(r.mio.c.end)}` : esc(r.mio.c.label || r.mio.code || "—")}</b></div>` : ""}
   ${r.err ? `<p class="muted">${esc(r.err)}</p>` : !(r.out || []).length ? `<p class="muted">Nessuno ha questo turno in questa data.</p>` :
@@ -3284,7 +3290,7 @@ function openSettings(startSec) {
     <div class="setsec"><b>🏖️ Rotazione ferie</b><div class="row"><span class="muted">Il periodo cambia ogni</span><input id="sfo" inputmode="numeric" value="${esc(String(SET.ferieOgni || 1))}" style="width:60px"><span class="muted">anni</span></div>
       <p class="muted" style="font-size:12px">I periodi si impostano in Turni → 🏖️ Ferie e rotazione ferie.</p></div>
       <div class="setsec"><b>🔤 Come si leggono i tuoi codici</b><div id="sxcod">${codiciHtml(SX.codici)}</div></div>
-      ${contHtml()}`,
+      ${ctSetHtml()}${contHtml()}`,
     uscite: () => `<div class="setsec"><b>🍽️ Le mie regole per uscire</b><p class="muted" style="font-size:12px">Valgono per le proposte di uscite.</p>${usciteHtml(SX.uscite, SX.margine)}</div>${pagaSec()}`,
     colori: () => `<div id="palbox">${palHtml()}</div>`,
     sicurezza: () => lkPanelHtml(),
@@ -3312,7 +3318,7 @@ function openSettings(startSec) {
     const editable = sec === "lavoro" || sec === "uscite";
     box.innerHTML = `<div class="ovbox"><div class="shead"><button class="mini" id="sback">‹ Impostazioni</button><b>${TIT[sec]}</b></div>${body()()}
       ${editable ? `<div class="stbtn" style="margin-top:12px"><button class="btn" id="setok">Salva</button><button class="btn ghost" id="sback2">Indietro</button></div>` : ""}</div>`;
-    if (sec === "colori") palBind(box); if (sec === "sicurezza") lkPanelBind(box); if (sec === "backup") bkBind(box); if (sec === "lavoro") contBind(box);
+    if (sec === "colori") palBind(box); if (sec === "sicurezza") lkPanelBind(box); if (sec === "backup") bkBind(box); if (sec === "lavoro") { contBind(box); ctSetBind(box); }
     colX = bindSX();
     if (sec === "account") {
       if ($("sacnm")) $("sacnm").onclick = () => { box.innerHTML = ""; P.editing = true; try { renderProf(); } catch (e) {} try { showTab("home"); } catch (e) {} };
