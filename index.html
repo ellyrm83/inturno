@@ -345,7 +345,20 @@ details.bpv>summary{list-style:none;cursor:pointer}details.bpv[open]{background:
 .fph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.fpbig{font-size:24px;font-weight:800}.fpbig small{font-size:12px;font-weight:500;color:var(--mut,#6b7280)}
 .fprow{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:3px 0}.fprow.tot{border-top:1px solid var(--line,#e3e6ee);margin-top:3px;padding-top:6px}
 .fptab td,.fptab th{padding:4px 6px;font-size:13px;white-space:nowrap}.fptab .neg{color:#b42318}
+
+.palpre{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:6px}
+.palp{border:2px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;cursor:pointer;font:inherit}
+.palp.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--accs)}.palp span{display:flex;gap:3px}.palp i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.08)}.palp b{font-size:13px}
+.palrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.palrow>span{flex:1;display:flex;flex-direction:column}.palrow small{color:var(--mut);font-size:12px}
+.palrow input[type=color]{width:48px;height:34px;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--card)}
+.palprev{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.palcal{display:flex;gap:4px;width:100%}.palcal span{flex:1;text-align:center;border-radius:8px;padding:8px 0;font-weight:700;font-size:13px}
+html.dark input,html.dark select,html.dark textarea{background:var(--card);color:var(--ink);border-color:var(--line)}
+html.dark .bpbox.g,html.dark .ctmio,html.dark .bpcalc,html.dark details.bpv[open]{background:var(--accs)}html.dark .bpbox.ok{background:#143a2b;border-color:#2f6b4f}
+html.dark .bpstep span{background:var(--accs)}html.dark #bpris mark{background:#6b5a12;color:#fff}html.dark .bpv .pos,html.dark .bpdet .pos{color:#6fd49a}html.dark .bpv .neg,html.dark .bpdet .neg,html.dark .fptab .neg{color:#ff8f8f}
+html.dark .bpmin tr.me td{background:#143a2b}
+html.dark .localbar{background:#3d3418!important;color:#f3e3a3!important}
 </style>
+<script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");}}catch(e){}</script>
 </head>
 <body class="locked">
 <div id="gate" class="wrap"><h1>InTurno</h1><div class="card" id="gatebox"><p><span class="busy"></span>Verifica accesso…</p></div></div>
@@ -1119,7 +1132,7 @@ function showTab(t) {
   ["ag", "me", "cmp", "sim", "st", "cc", "imp", "sal", "car", "stats", "inv", "pan", "bp", "ct", "fp"].forEach(k => { const el = $("t-" + k); if (el) el.classList.toggle("hidden", k !== t); });
   try { const up = $("upcard"); if (up) up.classList.toggle("hidden", !["me", "car"].includes(t)); const tt = { home: "", me: "Turni", st: "Statini", sal: "Stipendio", ag: "Uscite · Agenda", cmp: "Uscite · Confronta", sim: "Uscite · Incroci", imp: "Uscite · Impegni", cc: "Gruppi", car: "Carica", stats: "Statistiche", bp: "Busta paga", ct: "Cambi turno", fp: "Ferie e permessi", inv: "Inviti e persone" }; const tl = $("tbtitle"); if (tl) tl.textContent = tt[t] || ""; if (t === "home") { homeTiles(); oggiRender(); } } catch (e) {}
 }
-const IC = { fp:"M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v7a2 2 0 0 0 4 0", bp:"M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4", ct:"M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7", me:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", st:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2", sal:"M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10", usc:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", cc:"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75", car:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12", stats:"M18 20V10M12 20V4M6 20v-6", ntf:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", fb:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", set:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6", inv:"M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14", account:"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", lavoro:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", uscite:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", notifiche:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", sicurezza:"M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4", backup:"M12 3C7 3 3 4.3 3 6s4 3 9 3 9-1.3 9-3-4-3-9-3zM3 6v6c0 1.7 4 3 9 3s9-1.3 9-3V6M3 12v6c0 1.7 4 3 9 3s9-1.3 9-3v-6" };
+const IC = { colori:"M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.5 0-1-.8-1.3-.8-2.2 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.5-4-8.8-9-8.8zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01", fp:"M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v7a2 2 0 0 0 4 0", bp:"M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4", ct:"M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7", me:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", st:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2", sal:"M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10", usc:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", cc:"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75", car:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12", stats:"M18 20V10M12 20V4M6 20v-6", ntf:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", fb:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", set:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6", inv:"M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14", account:"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", lavoro:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2", uscite:"M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", notifiche:"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0", sicurezza:"M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4", backup:"M12 3C7 3 3 4.3 3 6s4 3 9 3 9-1.3 9-3-4-3-9-3zM3 6v6c0 1.7 4 3 9 3s9-1.3 9-3V6M3 12v6c0 1.7 4 3 9 3s9-1.3 9-3v-6" };
 const icoSvg = (k, z) => `<svg viewBox="0 0 24 24" width="${z || 22}" height="${z || 22}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[k] || ""}"/></svg>`;
 const chevSvg = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>`;
 function homeTiles() {
@@ -2940,6 +2953,58 @@ function renderCT() {
   box.querySelectorAll("[data-ctno]").forEach(c => c.onclick = () => { const n = c.dataset.ctno; if (o.no[n]) delete o.no[n]; else o.no[n] = 1; ctSave(o); go(); });
 }
 
+// ================= COLORI: tema e palette personalizzata (salvati solo sul telefono) =================
+const PAL_K = "inturno.palette";
+const PAL_VARS = [["--acc", "Colore principale", "bottoni, titoli, scelte"], ["--bg", "Sfondo", "dietro alle schede"], ["--card", "Schede", "riquadri e pagine"], ["--ink", "Testo", ""], ["--work", "Giorni di lavoro", "calendario"], ["--rest", "Riposi", "calendario"], ["--fer", "Ferie", "calendario"], ["--ass", "Assenze", "malattia, permessi, 104"]];
+const PAL_PRE = {
+  classico: ["Classico", {}],
+  rosa: ["Rosa", { "--acc": "#C2416F", "--bg": "#FBF3F6", "--work": "#FBE3EC", "--rest": "#DDF2E6", "--fer": "#FFE3C9", "--ass": "#EADFFF" }],
+  lavanda: ["Lavanda", { "--acc": "#6A55C9", "--bg": "#F5F3FB", "--work": "#E8E2FF", "--rest": "#DDF2E6", "--fer": "#FFE6CF", "--ass": "#FFE0EC" }],
+  menta: ["Menta", { "--acc": "#1F8A6B", "--bg": "#F1F7F4", "--work": "#DFF3EA", "--rest": "#E3EEFF", "--fer": "#FFE8CC", "--ass": "#EEE3FF" }],
+  tramonto: ["Tramonto", { "--acc": "#C8551F", "--bg": "#FBF5EF", "--work": "#FFE9D6", "--rest": "#DDF0E4", "--fer": "#FFF0B8", "--ass": "#E9E2FF" }],
+  mare: ["Mare", { "--acc": "#0B7A99", "--bg": "#EFF6F8", "--work": "#D9F0F7", "--rest": "#DDF2E6", "--fer": "#FFE6D1", "--ass": "#E9E2FF" }],
+  notte: ["Notte (scuro)", { "--bg": "#0F151C", "--card": "#18212B", "--ink": "#E6EDF3", "--mut": "#9AA8B6", "--line": "#2A3644", "--acc": "#5FB0E8", "--work": "#1D3550", "--rest": "#143A2B", "--fer": "#4A2E17", "--ass": "#2F2650", "--off": "#262A33", "--offink": "#C3C0CC", "--hi": "#3D3418", "--pink": "#4A2233", "--mint": "#173D30", "--sky": "#1B3148", "--peach": "#46301E", "--lav": "#2D2650", "--sun": "#40381A", dark: 1 }]
+};
+function palHex2hsl(h) { const n = parseInt(h.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let s = 0, hu = 0;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); hu = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hu /= 6; } return [hu * 360, s * 100, l * 100]; }
+function palHsl(h, s, l) { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return "#" + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join(""); }
+function palLum(h) { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
+function palGet() { try { return Object.assign({ preset: "classico", custom: {} }, JSON.parse(localStorage.getItem(PAL_K) || "{}")); } catch (e) { return { preset: "classico", custom: {} }; } }
+function palResolve(o) {
+  const pre = (PAL_PRE[o.preset] || PAL_PRE.classico)[1], v = Object.assign({}, pre, o.custom || {}); const dark = !!(pre.dark || (v["--bg"] && palLum(v["--bg"]) < 0.35)); delete v.dark;
+  if (v["--acc"]) { const [h, s] = palHex2hsl(v["--acc"]); v["--accs"] = palHsl(h, Math.min(s, 55), dark ? 20 : 93); }
+  [["--work", "--workink"], ["--rest", "--restink"], ["--fer", "--ferink"], ["--ass", "--assink"]].forEach(([bg, ink]) => { if (v[bg]) { const [h, s] = palHex2hsl(v[bg]); v[ink] = palHsl(h, Math.max(40, Math.min(s, 70)), palLum(v[bg]) < 0.4 ? 82 : 30); } });
+  if (v["--ink"] && !v["--mut"]) { const [h, s, l] = palHex2hsl(v["--ink"]); v["--mut"] = palHsl(h, Math.min(s, 20), l > 50 ? 68 : 42); }
+  if (v["--card"] && !v["--line"]) { const [h, s, l] = palHex2hsl(v["--card"]); v["--line"] = palHsl(h, Math.min(s, 25), l > 50 ? l - 9 : l + 10); }
+  return { v, dark };
+}
+function palApply(o) {
+  o = o || palGet(); const de = document.documentElement, { v, dark } = palResolve(o);
+  (palApply.set || Object.keys(palGet().v || {})).forEach(k => de.style.removeProperty(k)); palApply.set = Object.keys(v); for (const k in v) de.style.setProperty(k, v[k]);
+  de.classList.toggle("dark", dark);
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v["--acc"] || "#0E5A8A";
+  const cs = document.querySelector('meta[name="color-scheme"]'); if (cs) cs.content = dark ? "dark" : "light";
+  try { localStorage.setItem(PAL_K, JSON.stringify(Object.assign({}, o, { v, dark }))); } catch (e) {}
+}
+function palCur(k) { return getComputedStyle(document.documentElement).getPropertyValue(k).trim() || "#000000"; }
+function palHtml() {
+  const o = palGet();
+  return `<div class="setsec"><b>🎨 Temi pronti</b><div class="palpre">${Object.entries(PAL_PRE).map(([k, [n, v]]) => { const c = Object.assign({ "--acc": "#0E5A8A", "--bg": "#F3F5F8", "--work": "#e6f0fc", "--rest": "#cdeedd", "--fer": "#ffe0c4" }, v);
+      return `<button class="palp ${o.preset === k && !Object.keys(o.custom || {}).length ? "sel" : ""}" data-palp="${k}" style="background:${c["--bg"]}"><span>${["--acc", "--work", "--rest", "--fer"].map(x => `<i style="background:${c[x]}"></i>`).join("")}</span><b style="color:${v.dark ? "#E6EDF3" : "#14202B"}">${n}</b></button>`; }).join("")}</div></div>
+    <div class="setsec"><b>🖌️ I tuoi colori</b><p class="muted" style="font-size:12px;margin:2px 0 6px">Tocca un colore per cambiarlo. Il testo sopra i colori del calendario si adatta da solo.</p>
+      ${PAL_VARS.map(([k, n, d]) => `<label class="palrow"><span><b>${n}</b>${d ? `<small>${d}</small>` : ""}</span><input type="color" data-palv="${k}" value="${palCur(k).slice(0, 7)}">${(o.custom || {})[k] ? `<button class="mini" data-palr="${k}" title="Torna al colore del tema">↺</button>` : ""}</label>`).join("")}</div>
+    <div class="setsec"><b>👀 Anteprima</b><div class="palprev"><div class="palcal">${[["work", "F30"], ["rest", "R1"], ["fer", "FER"], ["ass", "MAL"], ["work", "D10"], ["rest", "R2"], ["work", "E18"]].map(([c, t]) => `<span style="background:var(--${c});color:var(--${c}ink)">${t}</span>`).join("")}</div><button class="btn" type="button">Bottone</button> <span class="chip sel">Scelta</span> <span class="muted">testo secondario</span></div></div>
+    <div class="stbtn"><button class="btn ghost" id="palreset">Torna ai colori originali</button></div>`;
+}
+function palBind(box) {
+  const redraw = () => { const s = box.querySelector("#palbox"); if (s) { s.innerHTML = palHtml(); palBind(box); } };
+  box.querySelectorAll("[data-palp]").forEach(b => b.onclick = () => { palApply({ preset: b.dataset.palp, custom: {} }); redraw(); });
+  box.querySelectorAll("[data-palv]").forEach(i => i.oninput = () => { const o = palGet(); o.custom = Object.assign({}, o.custom, { [i.dataset.palv]: i.value }); palApply(o); });
+  box.querySelectorAll("[data-palv]").forEach(i => i.onchange = redraw);
+  box.querySelectorAll("[data-palr]").forEach(b => b.onclick = e => { e.preventDefault(); const o = palGet(); delete o.custom[b.dataset.palr]; palApply(o); redraw(); });
+  const r = box.querySelector("#palreset"); if (r) r.onclick = () => { palApply({ preset: "classico", custom: {} }); redraw(); };
+}
+
 // ================= ORGANIZZA USCITA =================
 const OUT = {
   colazione: { what: "la colazione", label: "☕ Colazione", win: [7.5, 10.5], need: 1.5 },
@@ -3181,6 +3246,7 @@ function openSettings(startSec) {
   try { if (ST.user && ST.user.email) ST.user.email().then(e => { email = e || ""; if (sec === "account") draw(); }, () => {}); } catch (e) {}
   const SECS = [
     ["account", "👤", "Account e profilo", "Nome, configurazione guidata, uscita", "#7a68d4"],
+    ["colori", "🎨", "Colori e aspetto", "Temi pronti e palette personalizzata", "#c05fa8"],
     ["lavoro", "🕘", "Lavoro e turni", "Notturno, buoni pasto, rotazioni, codici", "#3a9bd5"],
     ["uscite", "🎉", "Uscite e tempo libero", "Regole per uscire, periodo dopo la paga", "#e0709a"],
     ["notifiche", "🔔", "Notifiche", "Avvisi, anche ad app chiusa", "#d9822b"],
@@ -3220,6 +3286,7 @@ function openSettings(startSec) {
       <div class="setsec"><b>🔤 Come si leggono i tuoi codici</b><div id="sxcod">${codiciHtml(SX.codici)}</div></div>
       ${contHtml()}`,
     uscite: () => `<div class="setsec"><b>🍽️ Le mie regole per uscire</b><p class="muted" style="font-size:12px">Valgono per le proposte di uscite.</p>${usciteHtml(SX.uscite, SX.margine)}</div>${pagaSec()}`,
+    colori: () => `<div id="palbox">${palHtml()}</div>`,
     sicurezza: () => lkPanelHtml(),
     backup: () => bkHtml()
   })[sec];
@@ -3245,7 +3312,7 @@ function openSettings(startSec) {
     const editable = sec === "lavoro" || sec === "uscite";
     box.innerHTML = `<div class="ovbox"><div class="shead"><button class="mini" id="sback">‹ Impostazioni</button><b>${TIT[sec]}</b></div>${body()()}
       ${editable ? `<div class="stbtn" style="margin-top:12px"><button class="btn" id="setok">Salva</button><button class="btn ghost" id="sback2">Indietro</button></div>` : ""}</div>`;
-    if (sec === "sicurezza") lkPanelBind(box); if (sec === "backup") bkBind(box); if (sec === "lavoro") contBind(box);
+    if (sec === "colori") palBind(box); if (sec === "sicurezza") lkPanelBind(box); if (sec === "backup") bkBind(box); if (sec === "lavoro") contBind(box);
     colX = bindSX();
     if (sec === "account") {
       if ($("sacnm")) $("sacnm").onclick = () => { box.innerHTML = ""; P.editing = true; try { renderProf(); } catch (e) {} try { showTab("home"); } catch (e) {} };
