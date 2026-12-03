@@ -393,7 +393,7 @@ html.dark .phero{opacity:.7}
 .cell.mr{position:relative}html.xmas .cell.mr::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:18px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2026%22%20fill%3D%22none%22%20stroke%3D%22%23B3262E%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10%204.5h4v2.6h-4z%22%20fill%3D%22%23F2C94C%22%20stroke%3D%22%239A7B1F%22/%3E%3Cpath%20d%3D%22M12%204.5c-1.6-3%202.6-3.6%201.4-1%22%20stroke%3D%22%239A7B1F%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2216%22%20r%3D%228.6%22%20fill%3D%22%23FBE2E0%22/%3E%3Cpath%20d%3D%22M7.6%2012.6l2.9%201.1M16.4%2012.6l-2.9%201.1%22/%3E%3Ccircle%20cx%3D%229.4%22%20cy%3D%2215%22%20r%3D%22.9%22%20fill%3D%22%23B3262E%22/%3E%3Ccircle%20cx%3D%2214.6%22%20cy%3D%2215%22%20r%3D%22.9%22%20fill%3D%22%23B3262E%22/%3E%3Cpath%20d%3D%22M8.8%2020.2c2-2.4%204.4-2.4%206.4%200%22/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none}
 .xmr{display:none}html.xmas .xmr{display:flex;align-items:center;gap:12px;margin:12px 16px 0;padding:10px 12px;border-radius:14px;background:var(--accs);color:var(--acc)}.xmr span{display:flex;flex-direction:column;font-size:13.5px;color:var(--ink)}.xmr b{color:var(--acc);font-size:15px}.xsm{flex:none}
 </style>
-<script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");if(_p.xmas)document.documentElement.classList.add("xmas");}}catch(e){}</script>
+<script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");if(_p.xmas)document.documentElement.classList.add("xmas");}var _d=new Date(),_m=_d.getMonth()+1,_k=_m===12?String(_d.getFullYear()):(_m===1&&_d.getDate()<=6?String(_d.getFullYear()-1):"");if(_k&&!(_p&&_p.xmasNo===_k))document.documentElement.classList.add("xmas");}catch(e){}</script>
 </head>
 <body class="locked">
 <div id="gate" class="wrap"><h1>InTurno</h1><div class="card" id="gatebox"><p><span class="busy"></span>Verifica accesso…</p></div></div>
@@ -3262,8 +3262,10 @@ function palHex2hsl(h) { const n = parseInt(h.slice(1), 16), r = (n >> 16 & 255)
 function palHsl(h, s, l) { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return "#" + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join(""); }
 function palLum(h) { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
 function palGet() { try { return Object.assign({ preset: "classico", custom: {} }, JSON.parse(localStorage.getItem(PAL_K) || "{}")); } catch (e) { return { preset: "classico", custom: {} }; } }
+function palXmasKey(d) { d = d || new Date(); const m = d.getMonth() + 1; return m === 12 ? String(d.getFullYear()) : m === 1 && d.getDate() <= 6 ? String(d.getFullYear() - 1) : ""; }
+function palEff(o) { const k = palXmasKey(); return k && o.xmasNo !== k ? { preset: "natale", custom: {} } : o; }
 function palResolve(o) {
-  const pre = (PAL_PRE[o.preset] || PAL_PRE.classico)[1], v = Object.assign({}, pre, o.custom || {}); const dark = !!(pre.dark || (v["--bg"] && palLum(v["--bg"]) < 0.35)); delete v.dark; delete v.xmas;
+  o = palEff(o); const pre = (PAL_PRE[o.preset] || PAL_PRE.classico)[1], v = Object.assign({}, pre, o.custom || {}); const dark = !!(pre.dark || (v["--bg"] && palLum(v["--bg"]) < 0.35)); delete v.dark; delete v.xmas;
   if (v["--acc"]) { const [h, s] = palHex2hsl(v["--acc"]); v["--accs"] = palHsl(h, Math.min(s, 55), dark ? 20 : 93); v["--accink"] = palLum(v["--acc"]) > 0.62 ? "#14202B" : "#ffffff"; }
   [["--work", "--workink"], ["--rest", "--restink"], ["--fer", "--ferink"], ["--ass", "--assink"]].forEach(([bg, ink]) => { if (v[bg]) { const [h, s] = palHex2hsl(v[bg]); v[ink] = palHsl(h, Math.max(40, Math.min(s, 70)), palLum(v[bg]) < 0.4 ? 82 : 30); } });
   if (v["--ink"] && !v["--mut"]) { const [h, s, l] = palHex2hsl(v["--ink"]); v["--mut"] = palHsl(h, Math.min(s, 20), l > 50 ? 68 : 42); }
@@ -3278,10 +3280,11 @@ function palApply(o) {
   const cs = document.querySelector('meta[name="color-scheme"]'); if (cs) cs.content = dark ? "dark" : "light";
   try { localStorage.setItem(PAL_K, JSON.stringify(Object.assign({}, o, { v, dark, xmas }))); } catch (e) {}
 }
+try { palApply(); } catch (e) {}
 function palCur(k) { return getComputedStyle(document.documentElement).getPropertyValue(k).trim() || "#000000"; }
 function palHtml() {
-  const o = palGet();
-  return `<div class="setsec"><b>🎨 Temi pronti</b><div class="palpre">${Object.entries(PAL_PRE).map(([k, [n, v]]) => { const c = Object.assign({ "--acc": "#0E5A8A", "--bg": "#F3F5F8", "--work": "#e6f0fc", "--rest": "#cdeedd", "--fer": "#ffe0c4" }, v);
+  const o = palEff(palGet()), xk = palXmasKey();
+  return `<div class="setsec"><b>🎨 Temi pronti</b>${xk ? `<p class="muted" style="font-size:12px;margin:2px 0 4px">🎄 Dal 1° dicembre al 6 gennaio il tema Natale si attiva da solo. Se scegli un altro tema resta il tuo fino alla fine delle feste; poi torna il tema di sempre.</p>` : ""}<div class="palpre">${Object.entries(PAL_PRE).map(([k, [n, v]]) => { const c = Object.assign({ "--acc": "#0E5A8A", "--bg": "#F3F5F8", "--work": "#e6f0fc", "--rest": "#cdeedd", "--fer": "#ffe0c4" }, v);
       return `<button class="palp ${o.preset === k && !Object.keys(o.custom || {}).length ? "sel" : ""}" data-palp="${k}" style="background:${c["--bg"]}"><span>${["--acc", "--work", "--rest", "--fer"].map(x => `<i style="background:${c[x]}"></i>`).join("")}</span><b style="color:${v.dark ? "#E6EDF3" : "#14202B"}">${n}</b></button>`; }).join("")}</div></div>
     <div class="setsec"><b>🖌️ I tuoi colori</b><p class="muted" style="font-size:12px;margin:2px 0 6px">Tocca un colore per cambiarlo. Il testo sopra i colori del calendario si adatta da solo.</p>
       ${PAL_VARS.map(([k, n, d]) => `<label class="palrow"><span><b>${n}</b>${d ? `<small>${d}</small>` : ""}</span><input type="color" data-palv="${k}" value="${palCur(k).slice(0, 7)}">${(o.custom || {})[k] ? `<button class="mini" data-palr="${k}" title="Torna al colore del tema">↺</button>` : ""}</label>`).join("")}</div>
@@ -3290,11 +3293,11 @@ function palHtml() {
 }
 function palBind(box) {
   const redraw = () => { const s = box.querySelector("#palbox"); if (s) { s.innerHTML = palHtml(); palBind(box); } };
-  box.querySelectorAll("[data-palp]").forEach(b => b.onclick = () => { palApply({ preset: b.dataset.palp, custom: {} }); redraw(); });
-  box.querySelectorAll("[data-palv]").forEach(i => i.oninput = () => { const o = palGet(); o.custom = Object.assign({}, o.custom, { [i.dataset.palv]: i.value }); palApply(o); });
+  box.querySelectorAll("[data-palp]").forEach(b => b.onclick = () => { const k = palXmasKey(), n = { preset: b.dataset.palp, custom: {} }; if (k && b.dataset.palp !== "natale") n.xmasNo = k; palApply(n); redraw(); });
+  box.querySelectorAll("[data-palv]").forEach(i => i.oninput = () => { const o = palGet(), k = palXmasKey(); if (k && o.xmasNo !== k) { o.xmasNo = k; o.preset = "natale"; } o.custom = Object.assign({}, o.custom, { [i.dataset.palv]: i.value }); palApply(o); });
   box.querySelectorAll("[data-palv]").forEach(i => i.onchange = redraw);
   box.querySelectorAll("[data-palr]").forEach(b => b.onclick = e => { e.preventDefault(); const o = palGet(); delete o.custom[b.dataset.palr]; palApply(o); redraw(); });
-  const r = box.querySelector("#palreset"); if (r) r.onclick = () => { palApply({ preset: "classico", custom: {} }); redraw(); };
+  const r = box.querySelector("#palreset"); if (r) r.onclick = () => { const k = palXmasKey(), n = { preset: "classico", custom: {} }; if (k) n.xmasNo = k; palApply(n); redraw(); };
 }
 
 // ================= ORGANIZZA USCITA =================
