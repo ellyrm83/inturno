@@ -79,15 +79,16 @@ export default {
     }
     if (path === "/unsub") { const l = (await leggi(uid)).filter(x => x.endpoint !== body.endpoint); await env.SUBS.put(chiave(uid), JSON.stringify(l)); return out({ ok: true }); }
     if (path === "/send") {
-      const to = [...new Set(Array.isArray(body.to) ? body.to : [])].filter(u => typeof u === "string" && u && u !== uid).slice(0, 50); if (!to.length) return out({ ok: true, inviati: 0 });
+      const to = body.prova === true ? [uid] : [...new Set(Array.isArray(body.to) ? body.to : [])].filter(u => typeof u === "string" && u && u !== uid).slice(0, 50); if (!to.length) return out({ ok: true, inviati: 0 });
+      if (!env.VAPID_JWK) return out({ errore: "manca VAPID_JWK" }, 500);
       const ora = "r:" + uid + ":" + Math.floor(Date.now() / 3600e3), n = parseInt((await env.SUBS.get(ora)) || "0", 10);
       if (n >= 60) return out({ errore: "troppi avvisi, riprova più tardi" }, 429);
       await env.SUBS.put(ora, String(n + 1), { expirationTtl: 7200 });
-      const m0 = body.msg, msg = m0 && typeof m0.t === "string" ? { t: m0.t.slice(0, 60), b: String(m0.b || "").slice(0, 120) } : null; let inviati = 0;
-      for (const u of to) { const l = await leggi(u), vivi = [];
-        for (const s of l) { let st = 0; try { st = await invia(s, env, msg); } catch (e) { st = 0; } if (st === 404 || st === 410) continue; vivi.push(s); if (st >= 200 && st < 300) inviati++; }
+      const m0 = body.msg, msg = m0 && typeof m0.t === "string" ? { t: m0.t.slice(0, 60), b: String(m0.b || "").slice(0, 120) } : null; let inviati = 0, iscritti = 0, ultimo = "";
+      for (const u of to) { const l = await leggi(u), vivi = []; iscritti += l.length;
+        for (const s of l) { let st = 0; try { st = await invia(s, env, msg); } catch (e) { st = 0; ultimo = String(e && e.message || e).slice(0, 80); } if (st && (st < 200 || st >= 300)) ultimo = "stato " + st; if (st === 404 || st === 410) continue; vivi.push(s); if (st >= 200 && st < 300) inviati++; }
         if (vivi.length !== l.length) await env.SUBS.put(chiave(u), JSON.stringify(vivi)); }
-      return out({ ok: true, inviati });
+      return out(body.prova === true ? { ok: true, inviati, iscritti, ultimo } : { ok: true, inviati });
     }
     return out({ errore: "percorso sconosciuto" }, 404);
   },
