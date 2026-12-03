@@ -399,6 +399,24 @@ html.xmas .hgname{color:#2E7D4F}
 html.xmas .tkt{--acc:#2E7D4F;--accs:#DCEFE1;--accink:#fff}html.xmas .tkt .th{padding-top:22px}
 .xwrap{display:none}html.xmas .xwrap{display:flex;justify-content:center;margin:-34px 0 -14px;position:relative;z-index:3;pointer-events:none}.xwr{width:78px;height:auto;filter:drop-shadow(0 3px 4px rgba(0,0,0,.12))}
 .xwb{display:none}html.xmas .xwb{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:#FBF6F0;flex:none;margin:-6px 2px -6px 0;box-shadow:0 2px 6px rgba(0,0,0,.18)}html.xmas .xwb .pico{display:block!important;opacity:1}
+
+#hbach .board{position:relative;border-radius:18px;padding:14px 12px 12px;border:7px solid #9B6B43;box-shadow:inset 0 2px 8px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.12);
+background:radial-gradient(circle at 20% 30%,rgba(255,255,255,.22) 0 1.2px,transparent 1.7px) 0 0/9px 9px,radial-gradient(circle at 70% 60%,rgba(90,55,25,.28) 0 1.1px,transparent 1.6px) 0 0/7px 7px,#C9A36F}
+html.xmas #hbach .board{border-color:#2E7D4F}
+.bagr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.bagn{background:#FBF6F0;border-radius:8px;padding:2px 10px;font-size:13px;color:#4a3420}
+.banotes{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:10px}
+.banote{position:relative;background:var(--c);color:#2a2a2a;border-radius:3px;padding:14px 12px 8px;transform:rotate(var(--r));box-shadow:0 3px 6px rgba(0,0,0,.22);font-size:14.5px}
+.bapin{position:absolute;top:-6px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8a8a,#B3262E 60%,#7a1018);box-shadow:0 2px 3px rgba(0,0,0,.35)}
+.banh{display:flex;align-items:baseline;gap:8px}.banh b{font-size:14px}.banh small{color:#6b5a48;font-size:12px}.bax{margin-left:auto;appearance:none;border:0;background:transparent;color:#7a6a5a;font-size:13px;cursor:pointer;padding:0 2px}
+.bat{margin:4px 0 6px;white-space:pre-wrap;line-height:1.35;font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive,system-ui}
+.bavolo{display:inline-block;font-size:12px;font-weight:700;background:rgba(255,255,255,.6);border-radius:6px;padding:1px 6px;margin-top:4px}
+.batag{font-family:system-ui;font-size:12.5px;font-weight:700;color:#0E5A8A;background:rgba(255,255,255,.65);border-radius:6px;padding:0 5px}.batag.me{color:#fff;background:#B3262E}
+.barep{appearance:none;border:0;background:transparent;font:inherit;font-size:12.5px;color:#5a4a3a;cursor:pointer;padding:0}
+.bareps{border-top:1px dashed rgba(0,0,0,.2);margin-top:6px;padding-top:6px;display:flex;flex-direction:column;gap:6px}.bar{font-size:13.5px}.bar small{color:#6b5a48}
+.barow{display:flex;gap:6px}.barow input{flex:1;min-width:0;background:rgba(255,255,255,.75);border:1px solid rgba(0,0,0,.15);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
+.bacomp{background:#FBF6F0;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 5px rgba(0,0,0,.15)}
+.bacomp textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:15px;resize:vertical;background:#fff;color:#14202B}
+.baq,.baopt{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.bamsg{background:rgba(255,255,255,.8);border-radius:10px;padding:8px 10px;margin:0 0 10px;font-size:13.5px;color:#4a3420}
 </style>
 <script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");if(_p.xmas)document.documentElement.classList.add("xmas");}var _d=new Date(),_m=_d.getMonth()+1,_k=_m===12?String(_d.getFullYear()):(_m===1&&_d.getDate()<=6?String(_d.getFullYear()-1):"");if(_k&&!(_p&&_p.xmasNo===_k))document.documentElement.classList.add("xmas");}catch(e){}</script>
 </head>
@@ -2422,7 +2440,7 @@ function ticketBind() {
     tk.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { HOFF += dx < 0 ? 1 : -1; oggiRender(); } }, { passive: true }); }
   document.querySelectorAll("[data-tk]").forEach(x => x.onclick = () => { const k = x.dataset.tk; if (k === "car") return document.querySelector('.tab[data-t="car"]').click();
   if (k === "who") { const h = $("hcoll"); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); return; } document.querySelector('.tab[data-t="st"]').click(); if (k === "foto") $("stfile").click(); else $("stman").click(); }); const b = $("oggibk"); if (b) b.onclick = () => { openSettings("backup"); }; }
-function oggiRender() { const o = $("oggi"); if (!o) return; try { const hh = oggiHtml() + propInHtml(); o.innerHTML = hh; const ho = $("home-oggi"); if (ho) ho.innerHTML = ticketHtml() + statinoOggiHtml() + propInHtml() + collOggiHtml() + homeExtra(); const hl = $("home-hello"); if (hl) hl.innerHTML = helloHtml(); ticketBind(); propListen(); } catch (e) { o.innerHTML = ""; console.warn(e); }
+function oggiRender() { const o = $("oggi"); if (!o) return; try { const ae = document.activeElement; if (ae && ae.closest && ae.closest("#hbach") && /INPUT|TEXTAREA/.test(ae.tagName)) return; } catch (e) {} try { const hh = oggiHtml() + propInHtml(); o.innerHTML = hh; const ho = $("home-oggi"); if (ho) ho.innerHTML = ticketHtml() + statinoOggiHtml() + baHtml() + propInHtml() + collOggiHtml() + homeExtra(); try { baListen(); baRender(); } catch (e) { console.warn("bacheca", e); } const hl = $("home-hello"); if (hl) hl.innerHTML = helloHtml(); ticketBind(); propListen(); } catch (e) { o.innerHTML = ""; console.warn(e); }
   const b = $("oggibk"); if (b) b.onclick = () => { openSettings("backup"); setTimeout(() => { const s = $("bksec"); if (s) s.scrollIntoView({ behavior: "smooth", block: "center" }); }, 100); }; }
 setInterval(() => { if (["me", "home"].includes(document.body.dataset.tab) && !document.hidden) oggiRender(); }, 120000);
 
@@ -3249,6 +3267,79 @@ function renderCL() {
     ed.querySelectorAll("[data-cxs]").forEach(c => c.onclick = () => save(ctAbilToggle((ctLoad().tag[n] || []).slice(), c.dataset.cxs)));
     ed.querySelectorAll("[data-cxc]").forEach(c => c.onclick = () => save(ctAbilToggle((ctLoad().tag[n] || []).slice(), null, c.dataset.cxc)));
     ed.querySelectorAll("[data-cxadd]").forEach(b => b.onclick = () => { const o2 = ctLoad(), t = ctAddComp(o2, b.dataset.cxadd); if (!t) return; const T2 = (o2.tag[n] || []).slice(); if (!T2.includes(t)) T2.push(t); o2.tag[n] = T2; ctSave(o2); go(); }); });
+}
+
+// ================= BACHECA DEL GRUPPO (per giorno) =================
+// Bigliettini appesi alla bacheca di un gruppo per un giorno: li leggono e li scrivono solo i membri del gruppo.
+// Firestore: gruppi/{gid}/bacheca/{id} = { da, nome, testo, giorno, tag[], volo, rif, creato }
+const BA = { g: null, key: "", unsub: [], posts: new Map(), err: null, open: {}, draft: {}, tag: [], volo: "", rif: null, tagUnsub: null };
+const BA_QUICK = [["📍", "Ci vediamo "], ["🛄", "Sono al banco "], ["☕", "Pausa alle "], ["🚪", "Sono al gate "], ["✈️", "Volo tranquillo, "]];
+function baGroups() { try { return (CC.mine || []).filter(g => CC.groups.has(g)); } catch (e) { return []; } }
+function baIso() { return isoDay(hDay()); }
+function baListen() {
+  if (!ST.db || !ST.uid) return; const gs = baGroups(), iso = baIso(), key = iso + "|" + gs.join(",");
+  if (!BA.tagUnsub && gs.length) baTagListen(gs);
+  if (key === BA.key) return; BA.key = key; BA.unsub.forEach(u => { try { u(); } catch (e) {} }); BA.unsub = []; BA.err = null;
+  gs.forEach(g => { try { BA.unsub.push(ST.db.collection("gruppi/" + g + "/bacheca").where("giorno", "==", iso).onSnapshot(snap => {
+      BA.posts.set(g + "|" + iso, (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.creato || 0) - (b.creato || 0))); BA.err = null; baRender(); },
+    e => { BA.err = e && e.code || "errore"; baRender(); })); } catch (e) { BA.err = "errore"; } });
+}
+// notifica quando qualcuno ti tagga
+function baTagListen(gs) {
+  BA.tagUnsub = gs.map(g => { try { return ST.db.collection("gruppi/" + g + "/bacheca").where("tag", "array-contains", ST.uid).onSnapshot(snap => {
+    const seen = NTF.seen.ba || (NTF.seen.ba = {}); let ch = false; const now = Date.now();
+    (snap.docs || []).forEach(d => { const x = d.data(); if (seen[d.id] || x.da === ST.uid) return; seen[d.id] = 1; ch = true;
+      if (now - (x.creato || 0) < 2 * 864e5) ntfSend(`📌 ${nome1(x.nome || "Un collega")} ti ha taggato`, `${(CC.groups.get(g) || {}).nome || "Gruppo"}: ${String(x.testo || "").slice(0, 140)}`, "ba-" + d.id); });
+    if (ch) { const ks = Object.keys(seen); if (ks.length > 500) ks.slice(0, ks.length - 500).forEach(k => delete seen[k]); ntfSave(); } }, () => {}); } catch (e) { return null; } }).filter(Boolean);
+}
+function baOra(t) { const d = new Date(t || 0); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+function baMembers(g) { try { return groupMembers(g).map(x => ({ u: x.u, n: nome1(x.d.nome || "") })).filter(x => x.n); } catch (e) { return []; } }
+function baTesto(x, g) { let h = esc(x.testo || ""); const M = baMembers(g); (x.tag || []).forEach(u => { const m = M.find(y => y.u === u) || (u === ST.uid ? { n: nome1(P.name || "te") } : null); if (m) h += ` <span class="batag ${u === ST.uid ? "me" : ""}">@${esc(m.n)}</span>`; }); return h; }
+function baNote(x, g, all, i) {
+  const rep = all.filter(r => r.rif === x.id), mine = x.da === ST.uid, rot = [-1.6, 1.2, -.6, 1.8, -1.1, .7][i % 6], col = ["#FFF3A8", "#FFD9E1", "#D7F0DD", "#D6E8FF", "#FFE3C2"][i % 5], op = BA.open[x.id];
+  return `<div class="banote" style="--r:${rot}deg;--c:${col}"><i class="bapin"></i>
+    <div class="banh"><b>${esc(nome1(x.nome || "—"))}</b><small>${baOra(x.creato)}</small>${mine ? `<button class="bax" data-badel="${g}|${x.id}" title="Togli">✕</button>` : ""}</div>
+    ${x.volo ? `<div class="bavolo">✈️ ${esc(x.volo)}</div>` : ""}<div class="bat">${baTesto(x, g)}</div>
+    <button class="barep" data-baop="${x.id}">💬 ${rep.length ? rep.length + (rep.length === 1 ? " risposta" : " risposte") : "Rispondi"}</button>
+    ${op ? `<div class="bareps">${rep.map(r => `<div class="bar"><b>${esc(nome1(r.nome || ""))}</b> <small>${baOra(r.creato)}</small>${r.da === ST.uid ? ` <button class="bax" data-badel="${g}|${r.id}">✕</button>` : ""}<div>${baTesto(r, g)}</div></div>`).join("")}
+      <div class="barow"><input data-barin="${x.id}" maxlength="300" placeholder="Rispondi…" value="${esc(BA.draft["r" + x.id] || "")}"><button class="mini" data-basend="${x.id}">Invia</button></div></div>` : ""}</div>`;
+}
+function baHtml() { return `<div class="hgrp" id="hbach"></div>`; }
+function baRender() {
+  const box = $("hbach"); if (!box) return; const t0 = hDay(), oggi = HOFF === 0, iso = isoDay(t0), gs = baGroups();
+  const tit = `<span>📌 Bacheca ${oggi ? "di oggi" : "· " + esc(hDayLab(t0))}</span>`;
+  if (!ST.db || !ST.uid) { box.innerHTML = tit + `<div class="board"><p class="bamsg">La bacheca si usa quando l'app è collegata a Firebase.</p></div>`; return; }
+  if (!gs.length) { box.innerHTML = tit + `<div class="board"><p class="bamsg">Entra in un gruppo (o creane uno in Gruppi) per usare la bacheca condivisa.</p></div>`; return; }
+  if (!BA.g || !gs.includes(BA.g)) BA.g = gs[0];
+  const g = BA.g, all = BA.posts.get(g + "|" + iso) || [], main = all.filter(x => !x.rif), M = baMembers(g);
+  const s0 = ST.list.find(e => e.data === iso), voli = s0 ? [...new Set((s0.voli || []).map(v => v && v.volo).filter(Boolean))] : [];
+  const err = BA.err ? `<p class="bamsg">${/permission|invalid_argument/i.test(BA.err) ? (window.__isOwner ? "La bacheca si attiva quando pubblichi le nuove regole Firebase (le abbiamo tenute per la fase finale)." : "La bacheca non è ancora attiva: arriverà con il prossimo aggiornamento.") : "Bacheca non raggiungibile ora: riprova tra poco."}</p>` : "";
+  box.innerHTML = tit + `<div class="board">
+    ${gs.length > 1 ? `<div class="bagr">${gs.map(x => `<span class="chip mini ${x === g ? "sel" : ""}" data-bag="${x}">${esc(CC.groups.get(x).nome)}</span>`).join("")}</div>` : `<div class="bagr"><b class="bagn">${esc(CC.groups.get(g).nome)}</b></div>`}
+    ${err}<div class="banotes">${main.length ? main.map((x, i) => baNote(x, g, all, i)).join("") : err ? "" : `<p class="bamsg">Ancora nessun bigliettino ${oggi ? "oggi" : "in questo giorno"}. Scrivi tu il primo!</p>`}</div>
+    <div class="bacomp">
+      <div class="baq">${BA_QUICK.map(([e, t]) => `<span class="chip mini" data-baq="${esc(t)}">${e} ${esc(t.trim())}</span>`).join("")}</div>
+      <textarea id="batxt" maxlength="500" rows="2" placeholder="Scrivi sulla bacheca: dove ci vediamo, a che banco sei, com'è andato il volo…">${esc(BA.draft[g] || "")}</textarea>
+      ${voli.length ? `<div class="baopt"><span class="muted">✈️ Volo:</span>${voli.map(v => `<span class="chip mini ${BA.volo === v ? "sel" : ""}" data-bavo="${esc(v)}">${esc(v)}</span>`).join("")}</div>` : ""}
+      ${M.length ? `<div class="baopt"><span class="muted">🏷️ Tagga:</span>${M.map(m => `<span class="chip mini ${BA.tag.includes(m.u) ? "sel" : ""}" data-batg="${m.u}">@${esc(m.n)}</span>`).join("")}</div>` : ""}
+      <button class="btn" id="bago">📌 Appendi alla bacheca</button></div></div>`;
+  box.querySelectorAll("[data-bag]").forEach(c => c.onclick = () => { BA.g = c.dataset.bag; BA.tag = []; BA.volo = ""; baRender(); });
+  const ta = $("batxt"); ta.oninput = () => { BA.draft[g] = ta.value; };
+  box.querySelectorAll("[data-baq]").forEach(c => c.onclick = () => { ta.value = (ta.value ? ta.value.replace(/\s*$/, " ") : "") + c.dataset.baq; BA.draft[g] = ta.value; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+  box.querySelectorAll("[data-bavo]").forEach(c => c.onclick = () => { BA.volo = BA.volo === c.dataset.bavo ? "" : c.dataset.bavo; baRender(); });
+  box.querySelectorAll("[data-batg]").forEach(c => c.onclick = () => { const u = c.dataset.batg, i = BA.tag.indexOf(u); if (i >= 0) BA.tag.splice(i, 1); else BA.tag.push(u); baRender(); });
+  box.querySelectorAll("[data-baop]").forEach(b => b.onclick = () => { BA.open[b.dataset.baop] = !BA.open[b.dataset.baop]; baRender(); });
+  box.querySelectorAll("[data-barin]").forEach(i => i.oninput = () => { BA.draft["r" + i.dataset.barin] = i.value; });
+  box.querySelectorAll("[data-basend]").forEach(b => b.onclick = () => { const id = b.dataset.basend, t = (BA.draft["r" + id] || "").trim(); if (!t) return; const par = all.find(x => x.id === id);
+    baPost(g, iso, t, [], "", id).then(ok => { if (ok) { BA.draft["r" + id] = ""; if (par && par.da !== ST.uid) pushPing([par.da], "bacheca:" + id, Date.now(), { t: "💬 " + nome1(P.name || "Un collega") + " ha risposto", b: t.slice(0, 120) }); } }); });
+  box.querySelectorAll("[data-badel]").forEach(b => b.onclick = async () => { if (!confirm("Togliere questo bigliettino dalla bacheca?")) return; const [gg, id] = b.dataset.badel.split("|"); try { await ST.db.collection("gruppi/" + gg + "/bacheca").doc(id).delete(); } catch (e) { alert("Non sono riuscita a toglierlo."); } });
+  $("bago").onclick = async () => { const t = (ta.value || "").trim(); if (!t) { ta.focus(); return; } const tag = BA.tag.slice(), volo = BA.volo;
+    const id = await baPost(g, iso, t, tag, volo, ""); if (!id) return; BA.draft[g] = ""; BA.tag = []; BA.volo = ""; baRender();
+    if (tag.length) pushPing(tag, "bacheca:" + id, id, { t: `📌 ${nome1(P.name || "Un collega")} ti ha taggato`, b: `${CC.groups.get(g).nome}: ${t.slice(0, 120)}` }); };
+}
+async function baPost(g, giorno, testo, tag, volo, rif) {
+  try { const r = await ST.db.collection("gruppi/" + g + "/bacheca").add({ da: ST.uid, nome: String(P.name || "").slice(0, 60), testo: testo.slice(0, 500), giorno, tag: tag.slice(0, 20), volo: String(volo || "").slice(0, 12), rif: rif || "", creato: Date.now() }); return r.id; }
+  catch (e) { alert(/permission|invalid_argument/i.test(e && e.code || "") ? "La bacheca non è ancora attiva (servono le nuove regole Firebase)." : "Non sono riuscita ad appendere il bigliettino: riprova."); return null; }
 }
 
 // ================= COLORI: tema e palette personalizzata (salvati solo sul telefono) =================

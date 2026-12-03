@@ -89,6 +89,23 @@ service cloud.firestore {
         allow create, update: if approved() && me() == uid && memberOfGroup();
         allow delete: if signed() && (me() == uid || isOwner());
       }
+
+      // bacheca del gruppo: bigliettini per giorno, li leggono e scrivono solo i membri del gruppo
+      match /bacheca/{pid} {
+        function memberHere() { return me() in get(/databases/$(database)/documents/gruppi/$(gid)).data.get('membri', []); }
+        allow read: if approved() && memberHere();
+        allow create: if approved() && memberHere()
+          && request.resource.data.keys().hasOnly(['da', 'nome', 'testo', 'giorno', 'tag', 'volo', 'rif', 'creato'])
+          && request.resource.data.da == me()
+          && request.resource.data.testo is string && request.resource.data.testo.size() >= 1 && request.resource.data.testo.size() <= 500
+          && request.resource.data.giorno is string && request.resource.data.giorno.size() == 10
+          && request.resource.data.tag is list && request.resource.data.tag.size() <= 20
+          && request.resource.data.get('nome', '') is string && request.resource.data.get('nome', '').size() <= 60
+          && request.resource.data.get('volo', '') is string && request.resource.data.get('volo', '').size() <= 12
+          && request.resource.data.get('rif', '') is string && request.resource.data.get('rif', '').size() <= 40
+          && request.resource.data.creato is number;
+        allow delete: if signed() && (resource.data.da == me() || isOwner());
+      }
     }
 
     // dati personali: solo la persona stessa
