@@ -1620,6 +1620,27 @@ function notifData(g, map) {
     const ch = ntfDiff("tu|" + g, t); ch.forEach(u => { const nm = ((map.get(u) || {}).nome) || "Qualcuno"; ntfSend("🗓️ Turni aggiornati", `${nm} ha aggiornato i turni in "${gn}".`, "tu-" + u); });
   }
 }
+
+// ---------- Stesso volo con un collega: avviso a entrambi ----------
+function voliMatch() {
+  try {
+    if (!ST || !ST.uid || !ST.list || !CC.gdata.size) return;
+    const today = isoDay(new Date()), nv = v => String((v && v.volo) || "").toUpperCase().replace(/\s+/g, "");
+    const mine = new Map(); ST.list.filter(e => e.data && e.data >= today).forEach(e => (e.voli || []).forEach(v => { const k = nv(v); if (k) mine.set(e.data + "|" + k, v); }));
+    if (!mine.size) return;
+    const seen = NTF.seen.vv || (NTF.seen.vv = {}); let ch = false;
+    for (const [g, map] of CC.gdata) for (const [u, d] of map) { if (u === ST.uid || !d || !d.statini) continue;
+      for (const [day, st] of Object.entries(d.statini)) { if (day < today) continue;
+        for (const v of (st.voli || [])) { const k = nv(v), mv = k && mine.get(day + "|" + k); if (!mv) continue; const key = u + "|" + day + "|" + k; if (seen[key]) continue;
+          seen[key] = 1; ch = true; const nm = nome1(d.nome || "Un collega"), when = new Date(day + "T12:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
+          const body = `Tu e ${nm} avete lo stesso volo ${v.volo || mv.volo}${v.partenza || mv.partenza ? " delle " + (v.partenza || mv.partenza) : ""} (${when}).`;
+          ntfSend("✈️ Stesso volo", body, "vv-" + key);
+          const me = nome1(P.name || "Un collega"); pushPing([u], "volo:" + key, key, { t: "✈️ Stesso volo", b: `Tu e ${me} avete lo stesso volo ${mv.volo || v.volo}${mv.partenza || v.partenza ? " delle " + (mv.partenza || v.partenza) : ""} (${when}).` });
+        } } }
+    if (ch) { const ks = Object.keys(seen); if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(k => delete seen[k]); ntfSave(); }
+  } catch (e) { console.warn("voliMatch", e); }
+}
+setInterval(voliMatch, 20000);
 function notifOwner() {
   if (NTF.owner || !ST.db || !window.__isOwner) return; NTF.owner = true;
   ST.db.collection("richieste").onSnapshot(s => { const items = s.docs.map(d => [d.id, String(d.data().stato || "")]); const nu = ntfDiff("req", items);
@@ -4180,7 +4201,7 @@ async function publishMine() {
     if (!CC.groups.has(g)) continue;
     const ref = ST.db.doc("gruppi/" + g + "/dati/" + ST.uid);
     const want = CC.shareG[g] || ST.list.some(e => e.data >= from && sharesTo(e, g));
-    if (want) { const js = JSON.stringify(myPayload(g)); if (CC.last[g] === js) continue; try { await ref.set(Object.assign(JSON.parse(js), { aggiornato: new Date().toISOString() })); CC.last[g] = js; if (Date.now() - (PUSHQ.st || 0) > 60000) pushPing(((CC.groups.get(g) || {}).membri || []), "dati:" + g, js.length + ":" + js.split("").reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 0)); } catch (e) { console.warn("pubblicazione", g, e); } }
+    if (want) { const js = JSON.stringify(myPayload(g)); if (CC.last[g] === js) continue; try { await ref.set(Object.assign(JSON.parse(js), { aggiornato: new Date().toISOString() })); CC.last[g] = js; setTimeout(voliMatch, 800); if (Date.now() - (PUSHQ.st || 0) > 60000) pushPing(((CC.groups.get(g) || {}).membri || []), "dati:" + g, js.length + ":" + js.split("").reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 0)); } catch (e) { console.warn("pubblicazione", g, e); } }
     else if (CC.last[g] !== "off") { try { await ref.delete(); CC.last[g] = "off"; } catch (e) { console.warn("ritiro", g, e); } }
   }
 }
@@ -4193,7 +4214,7 @@ function watchGroupData() {
     let sig = "";
     const un = ST.db.collection("gruppi/" + g + "/dati").onSnapshot(snap => {
       const ds = snap.docs.filter(d => d.id !== ST.uid); const s2 = JSON.stringify(ds.map(d => [d.id, d.data()])); if (s2 === sig) return; sig = s2;
-      CC.gdata.set(g, new Map(ds.map(d => [d.id, d.data()]))); ccChanged(); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {}
+      CC.gdata.set(g, new Map(ds.map(d => [d.id, d.data()]))); ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {}
     }, () => {});
     CC.gsubs.set(g, un);
   }
