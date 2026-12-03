@@ -2382,7 +2382,7 @@ function collOggiHtml() { try {
   const gTag = nm => { try { return gOf(nm).filter(g => CC.groups.has(g)).map(g => `<span class="hgtag" style="background:${gColor(g)}">${esc(CC.groups.get(g).nome)}</span>`).join(""); } catch (e) { return ""; } };
   const mut = ccMutual(), guests = [...new Set(myG.flatMap(g => GUEST[g] || []))].filter(n => n && !mut.some(x => matchName(n, x.d.nome) && matchName(x.d.nome, n)) && !(P.name && matchName(n, P.name) && matchName(P.name, n)));
   const all = mut.map(x => ({ nm: x.d.nome, d: x.d })).concat(guests.map(n => ({ nm: n, d: { nome: n }, guest: true })));
-  const rows = all.map(x => { const inf = dayInfoFor(x.nm, t0, x.d.statini && x.d.statini[iso]); const lv = live.get(x.nm), mod = !!(x.d.mods && key && (x.d.mods[key] || []).includes(di)); return { nm: x.nm, c: inf.c, lv, mod, guest: x.guest }; });
+  const rows = all.map(x => { const inf = dayInfoFor(x.nm, t0, x.d.statini && x.d.statini[iso]); const lv = live.get(x.nm), mod = !!(x.d.mods && key && (x.d.mods[key] || []).includes(di)); return { nm: x.nm, c: inf.c, lv, mod: mod || !!(inf.c && inf.c.fromStat), guest: x.guest }; });
   const first = nm => { const w = String(nm).split(/[ ,]+/).filter(Boolean); const f = w.length > 1 && /,/.test(nm) ? w[w.length - 1] : w[0] || nm; return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase(); };
   const work = rows.filter(r => r.c && r.c.kind === "lavoro").sort((a, b) => (a.lv ? 0 : 1) - (b.lv ? 0 : 1) || a.c.start - b.c.start || a.nm.localeCompare(b.nm));
   const off = rows.filter(r => !(r.c && r.c.kind === "lavoro"));
@@ -4249,6 +4249,9 @@ function dayInfoFor(name, date, stat) {
   const key = String(date.getFullYear()) + String(date.getMonth() + 1).padStart(2, "0");
   const m = S.months.find(x => x.key === key); let c = null;
   if (m) { const n = findIn(m, name); if (n) c = codesOf(m, n)[date.getDate() - 1]; }
+  // lo statino inserito dal collega vale più del turno in griglia: se gli orari sono diversi, il turno è quello dello statino
+  try { if (stat && /^\d{1,2}:\d{2}$/.test(stat.inizio || "") && /^\d{1,2}:\d{2}$/.test(stat.fine || "")) { const x = decode("@" + stat.inizio + "-" + stat.fine);
+    if (x && x.kind === "lavoro" && !(c && c.kind === "lavoro" && Math.abs(c.start - x.start) < .09 && Math.abs(c.end - x.end) < .09)) { x.fromStat = true; c = x; } } } catch (e) {}
   return { c, st: stat };
 }
 const GTIPI = { lavoro: "💼", famiglia: "🏡", amici: "🎉" };
