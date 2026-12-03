@@ -388,6 +388,7 @@ html.dark .phero{opacity:.7}
 .hdl input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
 .hgtag{display:inline-block;font-size:11px;font-weight:600;color:#14202B;border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:2px}
 .hgname{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin:12px 4px 6px}.hgname i{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.18)}.hgname+.hlist{margin-top:0}
+.vcon{display:inline-block;margin-top:3px;font-size:12.5px;font-weight:600;color:var(--acc);background:var(--accs);border-radius:8px;padding:2px 8px;width:fit-content}
 </style>
 <script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");}}catch(e){}</script>
 </head>
@@ -2368,9 +2369,13 @@ function ticketHtml() {
     <div class="ts">${stat}${nx ? `<div style="font-size:14px">▶ ${actLine(nx, s0)}</div>` : ""}<div class="bt"><button class="p" data-tk="foto">Statino da foto</button><button data-tk="man" style="flex:.8">A mano</button><button data-tk="who">Chi c'è</button></div></div></div>`;
 }
 
+// chi dei miei gruppi fa lo stesso volo in quel giorno (dagli statini condivisi)
+function voliCon(day, volo) { const k = String(volo || "").toUpperCase().replace(/\s+/g, ""); if (!k) return []; const out = new Set();
+  try { for (const [g, map] of CC.gdata) for (const [u, d] of map) { if (u === ST.uid || !d || !d.statini || !d.statini[day]) continue; if ((d.statini[day].voli || []).some(v => String(v && v.volo || "").toUpperCase().replace(/\s+/g, "") === k)) out.add(nome1(d.nome || "")); } } catch (e) {}
+  return [...out].filter(Boolean); }
 function statinoOggiHtml() { try { const t0 = hDay(), oggi = HOFF === 0, s0 = ST.list.find(e => e.data === isoDay(t0)); const vs = s0 ? (s0.voli || []).filter(v => v && (v.dalle || v.partenza)).sort((a, b) => String(a.dalle || a.partenza).localeCompare(String(b.dalle || b.partenza))) : [];
   if (!vs.length) return ""; const hm = `${String(t0.getHours()).padStart(2, "0")}:${String(t0.getMinutes()).padStart(2, "0")}`;
-  return `<div class="hgrp"><span>${oggi ? "Il tuo statino di oggi" : "Il tuo statino · " + esc(hDayLab(t0))}</span><div class="hlist">${vs.map(v => { const past = oggi ? String(v.alle || v.dalle || v.partenza) < hm : false; return `<div class="hrow" style="cursor:default;min-height:0;${past ? "opacity:.5" : ""}"><span class="hx"><b style="font-size:15px">${actLine(v, s0)}</b></span></div>`; }).join("")}${s0.pausa ? `<div class="hrow" style="cursor:default;min-height:0"><span class="hx"><span>${pausaLine(s0)}</span></span></div>` : ""}</div></div>`; } catch (e) { return ""; } }
+  return `<div class="hgrp"><span>${oggi ? "Il tuo statino di oggi" : "Il tuo statino · " + esc(hDayLab(t0))}</span><div class="hlist">${vs.map(v => { const past = oggi ? String(v.alle || v.dalle || v.partenza) < hm : false; const con = voliCon(isoDay(t0), v.volo); return `<div class="hrow" style="cursor:default;min-height:0;${past ? "opacity:.5" : ""}"><span class="hx"><b style="font-size:15px">${actLine(v, s0)}</b>${con.length ? `<span class="vcon">👥 con ${esc(con.join(", "))}</span>` : ""}</span></div>`; }).join("")}${s0.pausa ? `<div class="hrow" style="cursor:default;min-height:0"><span class="hx"><span>${pausaLine(s0)}</span></span></div>` : ""}</div></div>`; } catch (e) { return ""; } }
 function collOggiHtml() { try {
   const t0 = hDay(), oggi = HOFF === 0, iso = isoDay(t0), live = new Map(oggi ? stNowList().filter(x => !x.me).map(x => [x.nome, x]) : []);
   const m = S.months.find(x => x.year === t0.getFullYear() && x.month === t0.getMonth() + 1), key = m && m.key, di = t0.getDate() - 1;
