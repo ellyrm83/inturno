@@ -6063,15 +6063,20 @@ function salAnno(Y) {
 function salAliqBlock(m) {
   const C = SAL.cfg; if (!C.on || C.pin) return ""; const Y = m ? m.year : new Date().getFullYear(); if (Y !== 2026) return "";
   const A = salAnno(Y); if (!A.vere && !A.stim) return "";
-  const R = A.tot, next = SOGLIE26.find(s => s.v > R), prev = SOGLIE26.filter(s => s.v <= R).pop();
-  const ph = nz(C.pagaOra) * (1 + (nz(C.percStr) || 25) / 100) * (1 - nz(C.inps) / 100), ore = next && ph ? Math.ceil((next.v - R) / ph) : null;
-  const near = next && next.v - R < 2500, pc = Math.min(100, R / 50000 * 100);
+  const R = A.tot, pc = Math.min(100, R / 50000 * 100);
+  // scaglione IRPEF vero (23% fino a 28.000, 33% fino a 50.000, poi 43%): l'allarme scatta solo vicino a un cambio di aliquota
+  const scag = R <= 28000 ? { pc: 23, next: 28000, np: 33 } : R <= 50000 ? { pc: 33, next: 50000, np: 43 } : { pc: 43 }, manca = scag.next ? scag.next - R : 0, near = scag.next && manca < 1500;
+  // cuneo fiscale (L.207/2024): sotto 20.000 € somma esente in busta, da 20.000 a 40.000 € detrazione
+  const cun = R <= 8500 ? R * 0.071 : R <= 15000 ? R * 0.053 : R <= 20000 ? R * 0.048 : R <= 32000 ? 1000 : R <= 40000 ? 1000 * (40000 - R) / 8000 : 0;
+  const cunTxt = R <= 20000 ? `ti arriva come <b>somma esente in busta</b> (circa ${eur0(cun)} nell'anno). Se superi i 20.000 € non perdi niente di colpo: diventa una detrazione di 1.000 € sulle tasse.` : R <= 32000 ? `è una <b>detrazione di 1.000 €</b> sulle tasse dell'anno.` : R <= 40000 ? `è una detrazione che cala man mano: circa ${eur0(cun)} per te.` : "sopra i 40.000 € non spetta più.";
   const capUsed = Math.min(1500, A.sost), capWarn = A.sost > 1200;
-  return `<details class="more salal ${near ? "warn" : ""}" ${near ? "open" : ""}><summary>${near ? "🚨 Allarme aliquota" : "📊 Aliquota"} ${Y}: reddito previsto <b>${eur0(R)}</b></summary>
-    <div class="albar"><span style="width:${pc}%"></span>${SOGLIE26.map(s => `<i style="left:${s.v / 50000 * 100}%" title="${s.t}"></i>`).join("")}</div>
-    <div class="alleg">${SOGLIE26.map(s => `<span style="left:${s.v / 50000 * 100}%">${s.v / 1000}k</span>`).join("")}</div>
-    <p style="font-size:13px;margin:8px 0">${next ? `${near ? "⚠️ " : ""}Mancano <b>${eur0(next.v - R)}</b> alla soglia dei <b>${next.t}</b>${ore ? ` (per darti un'idea: è quanto pagherebbero circa ${ore} ore di straordinario)` : ""}: ${esc(next.d)}.` : "Hai superato tutte le soglie principali."}<br><span class="muted" style="font-size:12px">Il reddito dell'anno conta tutto quello che è tassato in busta, anche ferie, malattia e permessi 104, non solo gli straordinari. Per i mesi senza busta uso la stima dai turni${nz(C.mensilita) ? "" : "; tredicesima e quattordicesima le conto solo se scegli qui sotto quante mensilità ricevi"}.</span>${prev ? `<br><span class="muted">Già superata: ${prev.t} — ${esc(prev.d)}.</span>` : ""}</p>
-    <p style="font-size:13px;margin:6px 0">🌙 Tassa al 15% su notturni, festivi e turni (2026): usati circa <b>${eur0(capUsed)}</b> su <b>1.500 €</b>${capWarn ? " — <b>quasi finiti</b>: oltre, queste maggiorazioni tornano a tassazione normale" : ""}.</p>
+  return `<details class="more salal ${near || capWarn ? "warn" : ""}" ${near || capWarn ? "open" : ""}><summary>${near ? "🚨 Attenzione aliquota" : "📊 Reddito e tasse"} ${Y}: reddito previsto <b>${eur0(R)}</b></summary>
+    <div class="albar"><span style="width:${pc}%"></span>${[28000, 50000].map(v => `<i style="left:${v / 50000 * 100}%"></i>`).join("")}</div>
+    <div class="alleg">${[28000, 50000].map(v => `<span style="left:${v / 50000 * 100}%">${v / 1000}k</span>`).join("")}</div>
+    <p style="font-size:13px;margin:8px 0">🧾 <b>Aliquota IRPEF: ${scag.pc}%</b>${scag.next ? (near ? ` — ⚠️ mancano solo <b>${eur0(manca)}</b> ai ${eur0(scag.next)}: oltre, ogni euro in più è tassato al ${scag.np}%.` : ` — sei lontana dal ${scag.np}% (si passa oltre ${eur0(scag.next)}, mancano ${eur0(manca)}).`) : "."}</p>
+    <p style="font-size:13px;margin:6px 0">✂️ <b>Taglio del cuneo fiscale:</b> ${cunTxt}</p>
+    <p style="font-size:13px;margin:6px 0">🌙 <b>Tassa al 15%</b> su notturni, festivi e turni (2026): usati circa <b>${eur0(capUsed)}</b> su <b>1.500 €</b>${capWarn ? " — <b>quasi finiti</b>: oltre, queste maggiorazioni tornano a tassazione normale" : ""}.</p>
+    <p class="muted" style="font-size:12px;margin:4px 0">Il reddito dell'anno conta tutto quello che è tassato in busta: anche ferie, malattia e permessi 104, non solo gli straordinari.</p>
     <div class="muted" style="font-size:12px">Calcolato su ${A.vere} ${A.vere === 1 ? "busta vera" : "buste vere"}, ${A.stim} ${A.stim === 1 ? "mese stimato" : "mesi stimati"} dai turni${A.media ? ` e ${A.media} ${A.media === 1 ? "mese" : "mesi"} di media` : ""}${A.extra ? `, più ${eur0(A.extra)} di mensilità aggiuntive` : ""}.
       Mensilità nell'anno: ${[12, 13, 14].map(n => `<button type="button" class="chip ${(nz(C.mensilita) || 0) === n ? "sel" : ""}" data-mens="${n}">${n}</button>`).join(" ")}${!nz(C.mensilita) ? " ← tocca quante ne ricevi" : ""}</div>
     ${!nz(C.percStr) ? `<div class="stbtn" style="margin-top:6px"><button class="mini" id="alccnl">Usa le maggiorazioni straordinario del CCNL Handlers (25% · 30% · 45%)</button></div>` : ""}
