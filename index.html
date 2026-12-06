@@ -420,6 +420,7 @@ html.xmas #hbach .board{border-color:#2E7D4F}
 .salwarn{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13.5px;background:var(--accs)}.salwarn.err{background:#FDE8E8;color:#8E1C24}
 .faqi{border-top:1px solid var(--line);padding:2px 0}.faqi>summary{cursor:pointer;padding:10px 2px;font-weight:600;font-size:15px;list-style:none;display:flex;gap:8px}.faqi>summary::-webkit-details-marker{display:none}.faqi[open]>summary{color:var(--acc)}.faqc{flex:none}.faqa{padding:0 4px 10px 28px;font-size:14px;line-height:1.45}
 .dlask{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9999}.dlbox{background:var(--card,#fff);border-radius:16px;padding:18px;max-width:300px;text-align:center;display:flex;flex-direction:column;gap:8px}
+#salkpi{display:block}.salkt{display:flex;flex-direction:column;gap:2px}.salkr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dotted color-mix(in srgb,var(--ink) 18%,transparent)}.salkr span{display:flex;flex-direction:column;font-size:14px}.salkr small{font-size:11px;opacity:.7}.salkr b{white-space:nowrap;font-size:16px}.salkr.neg b{color:var(--acc)}.salkr.sub{font-weight:600}.salkr.pos b{color:#2e7d4f}.salkr.tot{border-bottom:0;border-top:2px solid color-mix(in srgb,var(--ink) 30%,transparent);margin-top:2px}.salkr.tot b{font-size:20px}
 </style>
 <script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");if(_p.xmas)document.documentElement.classList.add("xmas");}var _d=new Date(),_m=_d.getMonth()+1,_k=_m===12?String(_d.getFullYear()):(_m===1&&_d.getDate()<=6?String(_d.getFullYear()-1):"");if(_k&&!(_p&&_p.xmasNo===_k))document.documentElement.classList.add("xmas");}catch(e){}</script>
 </head>
@@ -5346,6 +5347,13 @@ function salNettoBusta(m) { try { const b = (SAL.buste || {})[m.year + "-" + Str
 // parte netta di paga base e competenze (stessa proporzione tra lordo e netto, prima delle trattenute personali)
 // paga base netta = paga base meno la sua parte di contributi e tasse e meno le spese fisse (parcheggio, cessione del quinto…): quello che resta davvero
 function salNette(a) { const tr = (a.tratt || []).reduce((s, t) => s + t.val, 0), r = a.lordo > 0 ? (a.netto + tr) / a.lordo : 0, comp = (a.lordo - a.fisso) * r; return { base: a.netto - comp, comp, tr }; }
+// schema chiaro del netto: paga base netta, spese fisse, paga base senza spese fisse, competenze, totale
+function salKpiHtml(a, busta) { const N = salNette(a), bt = N.base + N.tr, cm = a.compM ? MESI_L[a.compM.month - 1] : "", r = (l, v, cl, sub) => `<div class="salkr ${cl || ""}"><span>${l}${sub ? `<small>${sub}</small>` : ""}</span><b>${v}</b></div>`;
+  return `<div class="salkt">${r(`Paga base di ${esc(busta)} netta`, eur0(bt), "", "tolti contributi e tasse")}
+    ${N.tr ? r("− Spese fisse", "− " + eur0(N.tr), "neg", (a.tratt || []).map(t => esc(t.n) + " " + eur0(t.val)).join(" · ")) + r("= Paga base netta senza le spese fisse", eur0(N.base), "sub") : ""}
+    ${r(`+ Competenze maturate`, "+ " + eur0(N.comp), "pos", `turni di ${esc(cm)}: notti, festivi, allunghi, straordinari, mancati… (nette)`)}
+    ${r("= Totale retribuzione netta", eur0(a.netto), "tot", "quello che arriva sul conto")}</div>
+    <p class="muted" style="font-size:11px;margin:6px 0 0">La paga base netta senza le spese fisse è al netto di contributi e tasse <b>e anche delle spese fisse</b> che hai in busta (parcheggio, cessione del quinto…), così il totale è quello che ti resta davvero.</p>`; }
 function salCompoTxt(a) { const ex = a.lordo - a.fisso, tr = (a.tratt || []).reduce((s, t) => s + t.val, 0), N = salNette(a);
   return `Netto: paga base <b>${eur0(N.base)}</b>${tr ? ` (già tolte le spese fisse: ${(a.tratt || []).map(t => esc(t.n) + " " + eur0(t.val)).join(", ")})` : ""} + competenze <b>${eur0(N.comp)}</b> = <b>${eur0(a.netto)}</b>.<br><span style="font-size:12px">In lordo: paga base ${eur0(a.fisso)} + competenze ${eur0(ex)} = ${eur0(a.lordo)}; contributi e tasse ${eur0(a.lordo - a.netto - tr)}.</span>`; }
 function salCompoTxtOld(a) { const ex = a.lordo - a.fisso, tr = (a.tratt || []).reduce((s, t) => s + t.val, 0);
@@ -5513,7 +5521,7 @@ function renderSal() {
       <div class="salbig"><span class="muted">Busta di ${esc(busta)} · netto stimato</span><div class="muted" style="font-size:13px">${pagaTxt}</div><div class="salnum" id="salnet">${eur0(all.netto)}</div>
         <div class="muted" style="font-size:13px;margin-top:4px" id="salcomp">${salCompoTxt(all)}</div>
         <div class="salbar" id="salbar">${salBar(all, fino, ob)}</div>
-        <div class="salkpi"><span><b id="salk1">${eur0(salNette(all).base)}</b><br>paga base di ${esc(busta)} (netta, senza spese fisse)</span><span><b id="salk2">+ ${eur0(salNette(all).comp)}</b><br>competenze di ${esc(all.compM ? MESI_L[all.compM.month - 1] : "")} (nette)</span><span><b id="salk3">${eur0(all.netto)}</b><br>netto in busta</span></div>
+        <div class="salkpi" id="salkpi">${salKpiHtml(all, busta)}</div>
         <div class="muted" style="font-size:13px;margin-top:6px" id="salwork">${salLavTxt(fino)}</div>
         ${salFineHtml(m)}
         <div class="muted" style="font-size:13px;margin-top:6px" id="salbuo">${salCompTxt(all)}</div>
@@ -5540,7 +5548,7 @@ function renderSal() {
   out.innerHTML = h;
   // eventi
   if ($("salp")) { $("salp").onclick = () => { SALM = ms[ms.indexOf(m) - 1].key; renderSal(); }; $("saln").onclick = () => { SALM = ms[ms.indexOf(m) + 1].key; renderSal(); }; }
-  const live = SALLIVE = !m ? null : () => { const a = salMese(m), ob2 = nz((SAL.mesi[m.key] || {}).obiettivo); f = salMese(m, { fino: (() => { const t = new Date(); t.setHours(23, 59, 59, 0); return t; })(), ora: salOra() }); $("salwork").innerHTML = salLavTxt(f); $("salobt").innerHTML = salObBlock(a, m) + salAliqBlock(m); $("salbar").innerHTML = salBar(a, f, ob2); salTabLabel(); $("salnet").textContent = eur0(a.netto); if ($("salcomp")) $("salcomp").innerHTML = salCompoTxt(a); $("salk1").textContent = eur0(salNette(a).base); $("salk2").textContent = "+ " + eur0(salNette(a).comp); $("salk3").textContent = eur0(a.netto);
+  const live = SALLIVE = !m ? null : () => { const a = salMese(m), ob2 = nz((SAL.mesi[m.key] || {}).obiettivo); f = salMese(m, { fino: (() => { const t = new Date(); t.setHours(23, 59, 59, 0); return t; })(), ora: salOra() }); $("salwork").innerHTML = salLavTxt(f); $("salobt").innerHTML = salObBlock(a, m) + salAliqBlock(m); $("salbar").innerHTML = salBar(a, f, ob2); salTabLabel(); $("salnet").textContent = eur0(a.netto); if ($("salcomp")) $("salcomp").innerHTML = salCompoTxt(a); if ($("salkpi")) $("salkpi").innerHTML = salKpiHtml(a, MESI_L[m.month - 1]);
     $("salbuo").innerHTML = salCompTxt(a); };
   out.querySelectorAll("input").forEach(i => { i.addEventListener("focus", () => SALT = true); i.addEventListener("blur", () => { SALT = false; }); });
   if ($("salfineok")) $("salfineok").onclick = async () => { const v = $("salfinet").value; if (!v) return; const t = new Date(), nm = findIn(m, P.name), i = t.getDate() - 1, c0 = nm && codesOf(m, nm)[i]; if (!c0 || c0.kind !== "lavoro") return;
