@@ -139,3 +139,11 @@ test("prospetto: paga fissa dalla busta in essere, non dalle buste passate", () 
   api.SAL.buste["2026-12"] = { el: [{ n: "Paga base", v: 1745 }, { n: "Scatti", v: 60 }] };
   vicino(api.salMese(dic).fisso, 1805, "caricata la busta di dicembre, si aggiorna");
 });
+
+test("non si parte mai da zero: busta letta male e trattenute non fisse", () => {
+  const api = nuovo(), dic = mese(2026, 12, {}); aggiungi(api, dic);
+  api.SAL.buste = { "2026-11": { el: [{ n: "Scatti", v: 420 }] } }; // solo gli scatti letti
+  vicino(api.salMese(dic).fisso, 1650, "torna alla paga scritta nei dati");
+  api.SAL.cfg.tratt = [{ n: "Trattenuta malattia", v: "900", da: "busta" }, { n: "Cessione del quinto", v: "100", da: "busta" }];
+  const r = api.salMese(dic); vicino(r.tratt.reduce((s, t) => s + t.val, 0), 100, "solo la cessione è fissa");
+});

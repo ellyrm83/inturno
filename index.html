@@ -5177,6 +5177,8 @@ function salProssimoAccredito(mesi, C, oggi) {
   for (const m of mesi || []) { const d = salPagaData(m, C); if (d < t0) continue; if (!best || d < best.d) best = { m, d, giorni: Math.round((d - t0) / 86400000) }; }
   return best;
 }
+function salCompoTxt(a) { const ex = a.lordo - a.fisso, tr = (a.tratt || []).reduce((s, t) => s + t.val, 0);
+  return `Paga base <b>${eur0(a.fisso)}</b> + competenze <b>${eur0(ex)}</b> = lordo <b>${eur0(a.lordo)}</b> → netto <b>${eur0(a.netto)}</b>${tr ? ` (già tolte ${eur0(tr)} di trattenute personali)` : ""}`; }
 function salCompTxt(a) { const C = SAL.cfg, cm = a.compM ? MESI_L[a.compM.month - 1] : "";
   return `<b>Competenze dei turni di ${esc(cm)}</b>: 🍽️ ${a.buoni} buoni pasto${nz(C.buonoVal) ? " = " + eur(a.buoniVal) : ""} · 🌙 ${hfx(a.nott + a.ordNott + a.strNott)} h notturne${a.dom ? " · ☀️ " + hfx(a.dom) + " h di domenica" : ""}${a.fest ? " · 🎉 " + hfx(a.fest) + " h festive" : ""}${a.ordH ? " · ➕ " + hfx(a.ordH) + " h allungo" : ""}${a.strH ? " · ⏱ " + hfx(a.strH) + " h straordinario" : ""}${a.mrH ? " · 🔁 " + hfx(a.mrH) + " h mancati riposo" : ""}<br>Turni di ${esc(a.bustaM ? MESI_L[a.bustaM.month - 1] : "")}: ${a.giorni} giorni lavorativi${a.assenze ? ` (di cui ${a.assenze} di malattia, ferie o permesso)` : ""} · ${hfx(a.ore)} h`; }
 function salPrevM(m) { const py = m.month === 1 ? m.year - 1 : m.year, pmn = m.month === 1 ? 12 : m.month - 1; return salMonths().find(x => x.year === py && x.month === pmn) || null; }
@@ -5271,10 +5273,15 @@ function salFissoBusta(m) {
 // paga fissa dalla tabella dei minimi per livello (se non c'è ancora una busta con la paga base)
 function salFissoLivello(C) { try { const L = String(C.livello || "").toUpperCase().replace(/^LIV\.?\s*|°/g, "").trim(); const r = (typeof BP_MINIMI !== "undefined" ? BP_MINIMI.righe : []).find(x => x[0] === L); return r ? r[1] : 0; } catch (e) { return 0; } }
 // prospetto: si parte dalla busta in essere (quella del mese, se caricata, altrimenti la più recente prima); quando arriva la nuova busta, si aggiorna da sola
-function salFisso(C, m) { const b = salFissoBusta(m); if (b) return b.v; const c = nz(C.fisso); if (c > 400) return c; const l = salFissoLivello(C); return l || c; }
+// non si parte mai da zero: se dalla busta esce un valore troppo basso (voce letta male) si usa il valore più alto tra busta, valore scritto e minimo del livello
+function salFisso(C, m) { const b = salFissoBusta(m), c = nz(C.fisso), l = salFissoLivello(C); let v = b ? b.v : 0;
+  if (l && v < l * 0.8) v = Math.max(v, c > 400 ? c : 0, l); else if (!v || v < 1000) v = Math.max(v, c > 400 ? c : 0) || l || c;
+  return v; }
+const TRATT_FISSE = /CESSION|QUINTO|PRESTIT|DELEG|SINDAC|\bSIND|QUOTA|PARCHEG|MENSA|ASSICUR|POLIZZ|ABBONAM|PIGNOR|FINANZIAM|MUTUO|CRAL|CIRCOLO/i;
+function salTrattOk(t) { return t && (t.man || TRATT_FISSE.test(t.n || "")); }
 function salNet(lordo, sostBase, esente, month, M, frac) {
   const C = SAL.cfg, PC = k => nz(C[k]) / 100;
-  const tratt = (C.tratt || []).map(t => ({ n: t.n || "Trattenuta", val: t.tipo === "perc" ? lordo * nz(t.v) / 100 : nz(t.v) * (frac == null ? 1 : frac) })), tTot = tratt.reduce((a, t) => a + t.val, 0) + nz(M && M.altreTratt);
+  const tratt = (C.tratt || []).filter(salTrattOk).map(t => ({ n: t.n || "Trattenuta", val: t.tipo === "perc" ? lordo * nz(t.v) / 100 : nz(t.v) * (frac == null ? 1 : frac) })), tTot = tratt.reduce((a, t) => a + t.val, 0) + nz(M && M.altreTratt);
   if (C.mode !== "dettagliato") return { netto: (lordo - esente) * (nz(C.nettoPerc) || 72) / 100 + esente - tTot, D: null, tratt };
   const tax = lordo - esente, inps = Math.round(tax) * PC("inps"), fondo = nz(C.fondoBase) * PC("fondoPerc");
   const sb = sostBase * (1 - PC("inps")), sost = sb * PC("sost");
@@ -5331,6 +5338,7 @@ function renderSal() {
     const warnPrev = all.prevM ? "" : `<p class="muted" style="font-size:13px;margin:0 0 8px;padding:8px;border:1px solid var(--line,#8886);border-radius:8px">⚠️ Manca il calendario di ${esc(MESI_L[(m.month + 10) % 12])}: le competenze della busta di ${esc(busta)} vengono da quei turni. Per ora allunghi, straordinari e mancati risultano a zero e notturni, festivi e buoni pasto li stimo dai turni di ${esc(busta)}. Caricalo dalla pagina Carica.</p>`;
     h += nxTxt + warnPrev + `<div class="salnav"><button class="mini" id="salp" ${idx <= 0 ? "disabled" : ""}>◀</button><b>${esc(MESI_L[m.month - 1])} ${m.year}</b><button class="mini" id="saln" ${idx >= ms.length - 1 ? "disabled" : ""}>▶</button></div>
       <div class="salbig"><span class="muted">Busta di ${esc(busta)} · netto stimato</span><div class="muted" style="font-size:13px">${pagaTxt}</div><div class="salnum" id="salnet">${eur0(all.netto)}</div>
+        <div class="muted" style="font-size:13px;margin-top:4px" id="salcomp">${salCompoTxt(all)}</div>
         <div class="salbar" id="salbar">${salBar(all, fino, ob)}</div>
         <div class="salkpi"><span><b id="salk1">${eur0(prev.netto)}</b><br>previsto dalla griglia</span><span><b id="salk2">${eur0(fino.netto)}</b><br>maturato a oggi</span><span><b id="salk3">${eur0(all.netto)}</b><br>con gli extra</span></div>
         <div class="muted" style="font-size:13px;margin-top:6px" id="salwork">${salLavTxt(fino)}</div>
@@ -5357,7 +5365,7 @@ function renderSal() {
   out.innerHTML = h;
   // eventi
   if ($("salp")) { $("salp").onclick = () => { SALM = ms[ms.indexOf(m) - 1].key; renderSal(); }; $("saln").onclick = () => { SALM = ms[ms.indexOf(m) + 1].key; renderSal(); }; }
-  const live = SALLIVE = !m ? null : () => { const a = salMese(m), ob2 = nz((SAL.mesi[m.key] || {}).obiettivo); f = salMese(m, { fino: (() => { const t = new Date(); t.setHours(23, 59, 59, 0); return t; })(), ora: salOra() }); $("salwork").innerHTML = salLavTxt(f); $("salobt").innerHTML = salObBlock(a, m) + salAliqBlock(m); $("salbar").innerHTML = salBar(a, f, ob2); salTabLabel(); $("salnet").textContent = eur0(a.netto); $("salk1").textContent = eur0(salMese(m, { noExtra: true }).netto); $("salk2").textContent = eur0(f.netto); $("salk3").textContent = eur0(a.netto);
+  const live = SALLIVE = !m ? null : () => { const a = salMese(m), ob2 = nz((SAL.mesi[m.key] || {}).obiettivo); f = salMese(m, { fino: (() => { const t = new Date(); t.setHours(23, 59, 59, 0); return t; })(), ora: salOra() }); $("salwork").innerHTML = salLavTxt(f); $("salobt").innerHTML = salObBlock(a, m) + salAliqBlock(m); $("salbar").innerHTML = salBar(a, f, ob2); salTabLabel(); $("salnet").textContent = eur0(a.netto); if ($("salcomp")) $("salcomp").innerHTML = salCompoTxt(a); $("salk1").textContent = eur0(salMese(m, { noExtra: true }).netto); $("salk2").textContent = eur0(f.netto); $("salk3").textContent = eur0(a.netto);
     $("salbuo").innerHTML = salCompTxt(a); };
   out.querySelectorAll("input").forEach(i => { i.addEventListener("focus", () => SALT = true); i.addEventListener("blur", () => { SALT = false; }); });
   if ($("salfineok")) $("salfineok").onclick = async () => { const v = $("salfinet").value; if (!v) return; const t = new Date(), nm = findIn(m, P.name), i = t.getDate() - 1, c0 = nm && codesOf(m, nm)[i]; if (!c0 || c0.kind !== "lavoro") return;
