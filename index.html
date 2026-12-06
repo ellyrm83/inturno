@@ -1777,8 +1777,11 @@ function impBusta(d, out) {
   const newest = Object.keys(SAL.buste || {}).filter(k => /^\d{4}-\d{2}$/.test(k)).sort().pop(), vecchia = !!(mk0 && newest && mk0 < newest), C0 = vecchia ? JSON.parse(JSON.stringify(C)) : null;
   const V = Object.assign({}, d.voci || {}); if (+V.parttime > 0 && +V.parttime < 100 && +V.fisso > 0 && !V.fissoEffettivo) V.fisso = Math.round(V.fisso * V.parttime) / 100; delete V.parttime; delete V.fissoEffettivo; const NP = V.nettoPerc; delete V.nettoPerc;
   for (const [k, v] of Object.entries(V)) { if (v == null || v === "") continue; C[k] = typeof v === "number" ? it(v) : String(v); n++; }
-  C.voci = C.voci || []; for (const c of d.competenze || []) { if (!c || !c.n) continue; const x = { n: c.n, v: it(c.v), tipo: ["mese", "giorno", "ora"].includes(c.tipo) ? c.tipo : "mese", tass: ["normale", "sost", "esente"].includes(c.tass) ? c.tass : "normale" }; const k = C.voci.findIndex(y => (y.n || "").toUpperCase() === c.n.toUpperCase()); if (k >= 0) C.voci[k] = x; else C.voci.push(x); n++; }
-  C.tratt = C.tratt || []; for (const c of d.tratt || []) { if (!c || !c.n) continue; const x = { n: c.n, v: it(c.v), tipo: "fisso" }; const k = C.tratt.findIndex(y => (y.n || "").toUpperCase() === c.n.toUpperCase()); if (k >= 0) C.tratt[k] = x; else C.tratt.push(x); n++; }
+  // la busta più recente comanda: le voci fisse prese dalle buste di prima vengono sostituite da quelle di questa busta (restano solo quelle aggiunte a mano)
+  if (Array.isArray(d.competenze)) C.voci = (C.voci || []).filter(v => v.man);
+  if (Array.isArray(d.tratt)) C.tratt = (C.tratt || []).filter(v => v.man);
+  C.voci = C.voci || []; for (const c of d.competenze || []) { if (!c || !c.n) continue; const x = { n: c.n, v: it(c.v), tipo: ["mese", "giorno", "ora"].includes(c.tipo) ? c.tipo : "mese", tass: ["normale", "sost", "esente"].includes(c.tass) ? c.tass : "normale", da: "busta" }; const k = C.voci.findIndex(y => (y.n || "").toUpperCase() === c.n.toUpperCase()); if (k >= 0) C.voci[k] = x; else C.voci.push(x); n++; }
+  C.tratt = C.tratt || []; for (const c of d.tratt || []) { if (!c || !c.n) continue; const x = { n: c.n, v: it(c.v), tipo: "fisso", da: "busta" }; const k = C.tratt.findIndex(y => (y.n || "").toUpperCase() === c.n.toUpperCase()); if (k >= 0) C.tratt[k] = x; else C.tratt.push(x); n++; }
   // netto ≈ % del lordo come lo usa il calcolo: (lordo − esenti) × % + esenti − trattenute personali
   const tT = (d.tratt || []).reduce((a, t) => a + (+t.v || 0), 0), es = (d.competenze || []).filter(c => c.tass === "esente" && c.tipo === "mese").reduce((a, c) => a + (+c.v || 0), 0);
   if (d.fonte === "zu" && NP) { C.nettoPerc = it(NP); n++; }
@@ -5250,7 +5253,8 @@ function salFissoBusta(m) {
   for (let i = ks2.length - 1; i >= 0; i--) { const el = (B[ks2[i]].el || []).filter(e => e && +e.v > 0); const t = el.reduce((a, e) => a + (+e.v || 0), 0); if (t > 400) return { v: Math.round(t * 100) / 100, k: ks2[i] }; }
   return null;
 }
-function salFisso(C, m) { const c = nz(C.fisso); if (c > 400) return c; const b = salFissoBusta(m); return b ? b.v : c; }
+// prospetto: si parte dalla busta in essere (quella del mese, se caricata, altrimenti la più recente prima); quando arriva la nuova busta, si aggiorna da sola
+function salFisso(C, m) { const b = salFissoBusta(m); if (b) return b.v; return nz(C.fisso); }
 function salNet(lordo, sostBase, esente, month, M, frac) {
   const C = SAL.cfg, PC = k => nz(C[k]) / 100;
   const tratt = (C.tratt || []).map(t => ({ n: t.n || "Trattenuta", val: t.tipo === "perc" ? lordo * nz(t.v) / 100 : nz(t.v) * (frac == null ? 1 : frac) })), tTot = tratt.reduce((a, t) => a + t.val, 0) + nz(M && M.altreTratt);
@@ -5326,7 +5330,7 @@ function renderSal() {
       <details class="more"><summary>📄 Dettaglio delle voci</summary><div class="saldet">${salDet(all, MM)}</div>
         <div class="fgrid"><div><label>Altre competenze del mese</label><input data-mm="altreComp" inputmode="decimal" value="${esc(MM.altreComp || "")}" placeholder="0"></div><div><label>Altre trattenute del mese</label><input data-mm="altreTratt" inputmode="decimal" value="${esc(MM.altreTratt || "")}" placeholder="0"></div></div></details>`;
   }
-  { const fb = salFissoBusta(); if (!(nz(C.fisso) > 400)) h += fb ? `<div class="salwarn">ℹ️ Paga fissa presa dall'ultima busta (${esc(MESI_L[+fb.k.slice(5) - 1])} ${fb.k.slice(0, 4)}): <b>${eur(fb.v)}</b> lordi (paga base, contingenza, scatti). Si aggiorna da sola con ogni nuova busta.</div>` : `<div class="salwarn err">⚠️ Manca la <b>retribuzione mensile fissa</b>: per questo lo stipendio stimato è troppo basso. Carica l'ultima busta paga oppure scrivila in ⚙️ Dati della busta paga → Retribuzione mensile lorda.</div>`; }
+  { const fb = salFissoBusta(m || null); if (fb || !(nz(C.fisso) > 400)) h += fb ? `<div class="salwarn">ℹ️ Paga fissa presa dall'ultima busta (${esc(MESI_L[+fb.k.slice(5) - 1])} ${fb.k.slice(0, 4)}): <b>${eur(fb.v)}</b> lordi (paga base, contingenza, scatti). Le buste degli anni passati restano nell'archivio delle voci ma non entrano nel calcolo. Quando carichi la busta nuova, il prospetto si aggiorna da solo.</div>` : `<div class="salwarn err">⚠️ Manca la <b>retribuzione mensile fissa</b>: per questo lo stipendio stimato è troppo basso. Carica l'ultima busta paga oppure scrivila in ⚙️ Dati della busta paga → Retribuzione mensile lorda.</div>`; }
   h += salBusteHtml();
   h += `<details class="more" id="salcfg"><summary>⚙️ Dati della busta paga</summary>${salCfgHtml()}</details>
     <details class="more"><summary>🔐 PIN e copia di sicurezza</summary>
@@ -5435,16 +5439,16 @@ function salCfgBind(out) {
   out.querySelectorAll("[data-sc]").forEach(i => i.oninput = () => { C[i.dataset.sc] = i.value.trim(); upd(); });
   out.querySelectorAll("[data-sm]").forEach(c => c.onclick = () => { C.mode = c.dataset.sm; re(); });
   out.querySelectorAll("[data-vn]").forEach(i => i.oninput = () => { C.voci[+i.dataset.vn].n = i.value; upd(); });
-  out.querySelectorAll("[data-vv]").forEach(i => i.oninput = () => { C.voci[+i.dataset.vv].v = i.value.trim(); upd(); });
+  out.querySelectorAll("[data-vv]").forEach(i => i.oninput = () => { C.voci[+i.dataset.vv].v = i.value.trim(); C.voci[+i.dataset.vv].man = 1; upd(); });
   out.querySelectorAll("[data-vt]").forEach(i => i.onchange = () => { C.voci[+i.dataset.vt].tipo = i.value; upd(); });
   out.querySelectorAll("[data-vx]").forEach(i => i.onchange = () => { C.voci[+i.dataset.vx].tass = i.value; upd(); });
   out.querySelectorAll("[data-vdel]").forEach(b => b.onclick = () => { C.voci.splice(+b.dataset.vdel, 1); re(); });
-  $("salvadd").onclick = () => { C.voci = C.voci || []; C.voci.push({ n: "", v: "", tipo: "mese", tass: "normale" }); re(); };
+  $("salvadd").onclick = () => { C.voci = C.voci || []; C.voci.push({ n: "", v: "", tipo: "mese", tass: "normale", man: 1 }); re(); };
   out.querySelectorAll("[data-tn]").forEach(i => i.oninput = () => { C.tratt[+i.dataset.tn].n = i.value; upd(); });
-  out.querySelectorAll("[data-tv]").forEach(i => i.oninput = () => { C.tratt[+i.dataset.tv].v = i.value.trim(); upd(); });
+  out.querySelectorAll("[data-tv]").forEach(i => i.oninput = () => { C.tratt[+i.dataset.tv].v = i.value.trim(); C.tratt[+i.dataset.tv].man = 1; upd(); });
   out.querySelectorAll("[data-tt]").forEach(i => i.onchange = () => { C.tratt[+i.dataset.tt].tipo = i.value; re(); });
   out.querySelectorAll("[data-tx]").forEach(b => b.onclick = () => { C.tratt.splice(+b.dataset.tx, 1); re(); });
-  out.querySelectorAll("[data-tpre]").forEach(b => b.onclick = () => { C.tratt = C.tratt || []; C.tratt.push({ n: b.dataset.tpre, v: "", tipo: "fisso" }); re(); });
+  out.querySelectorAll("[data-tpre]").forEach(b => b.onclick = () => { C.tratt = C.tratt || []; C.tratt.push({ n: b.dataset.tpre, v: "", tipo: "fisso", man: 1 }); re(); });
   document.querySelectorAll("[data-bdel]").forEach(b => b.onclick = () => { if (SAL.buste) { delete SAL.buste[b.dataset.bdel]; salSave(); renderSal(); } });
   if ($("salgocar")) $("salgocar").onclick = () => { try { showTab("car"); renderCar(); } catch (e) {} };
   if ($("salpdf")) $("salpdf").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) salImport(f); };

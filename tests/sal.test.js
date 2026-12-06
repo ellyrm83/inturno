@@ -131,3 +131,11 @@ test("busta di ottobre: paga base di ottobre, notturni e buoni pasto dai turni d
   vicino(b.nott, 2, "2 ore notturne di settembre (20-21 due volte)"); vicino(b.buoni, 2, "2 turni di settembre da almeno 6 ore");
   vicino(b.mNott, 2 * 10 * 0.5, "maggiorazione notturna di settembre"); vicino(b.fisso, 1650, "paga base di ottobre");
 });
+
+test("prospetto: paga fissa dalla busta in essere, non dalle buste passate", () => {
+  const api = nuovo(), dic = mese(2026, 12, {}); aggiungi(api, dic);
+  api.SAL.buste = { "2024-03": { el: [{ n: "Paga base", v: 1500 }] }, "2026-10": { el: [{ n: "Paga base", v: 1700 }, { n: "Scatti", v: 60 }] } };
+  vicino(api.salMese(dic).fisso, 1760, "dicembre parte dalla busta di ottobre 2026");
+  api.SAL.buste["2026-12"] = { el: [{ n: "Paga base", v: 1745 }, { n: "Scatti", v: 60 }] };
+  vicino(api.salMese(dic).fisso, 1805, "caricata la busta di dicembre, si aggiorna");
+});
