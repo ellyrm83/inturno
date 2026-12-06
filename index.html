@@ -3317,7 +3317,9 @@ function baListen() {
   if (!BA.tagUnsub && gs.length) baTagListen(gs);
   if (key === BA.key) return; BA.key = key; BA.unsub.forEach(u => { try { u(); } catch (e) {} }); BA.unsub = []; BA.err = null;
   gs.forEach(g => { try { BA.unsub.push(ST.db.collection("gruppi/" + g + "/bacheca").where("giorno", "==", iso).onSnapshot(snap => {
-      BA.posts.set(g + "|" + iso, (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.creato || 0) - (b.creato || 0))); BA.err = null; baRender(); },
+      const L = (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.creato || 0) - (b.creato || 0));
+      (async () => { for (const x of L) if (/^e2e1:/.test(x.testo || "")) { const p = await e2eTxtDec(g, x.testo); if (p) { x.testo = p.t || ""; x.volo = p.v || ""; } else { x.testo = "🔒 Messaggio cifrato: la chiave del gruppo non è ancora arrivata su questo telefono."; x.volo = ""; } }
+        BA.posts.set(g + "|" + iso, L); BA.err = null; baRender(); })(); },
     e => { BA.err = e && e.code || "errore"; baRender(); })); } catch (e) { BA.err = "errore"; } });
 }
 // notifica quando qualcuno ti tagga
@@ -3325,7 +3327,7 @@ function baTagListen(gs) {
   BA.tagUnsub = gs.map(g => { try { return ST.db.collection("gruppi/" + g + "/bacheca").where("tag", "array-contains", ST.uid).onSnapshot(snap => {
     const seen = NTF.seen.ba || (NTF.seen.ba = {}); let ch = false; const now = Date.now();
     (snap.docs || []).forEach(d => { const x = d.data(); if (seen[d.id] || x.da === ST.uid) return; seen[d.id] = 1; ch = true;
-      if (now - (x.creato || 0) < 2 * 864e5) ntfSend(`📌 ${nome1(x.nome || "Un collega")} ti ha taggato`, `${(CC.groups.get(g) || {}).nome || "Gruppo"}: ${String(x.testo || "").slice(0, 140)}`, "ba-" + d.id); });
+      if (now - (x.creato || 0) < 2 * 864e5) (async () => { let t = x.testo || ""; if (/^e2e1:/.test(t)) { const p = await e2eTxtDec(g, t); t = p ? p.t || "" : "messaggio cifrato"; } ntfSend(`📌 ${nome1(x.nome || "Un collega")} ti ha taggato`, `${(CC.groups.get(g) || {}).nome || "Gruppo"}: ${String(t).slice(0, 140)}`, "ba-" + d.id); })(); });
     if (ch) { const ks = Object.keys(seen); if (ks.length > 500) ks.slice(0, ks.length - 500).forEach(k => delete seen[k]); ntfSave(); } }, () => {}); } catch (e) { return null; } }).filter(Boolean);
 }
 function baOra(t) { const d = new Date(t || 0); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
@@ -3355,7 +3357,7 @@ function baRender() {
     ${err}<div class="banotes">${main.length ? main.map((x, i) => baNote(x, g, all, i)).join("") : err ? "" : `<p class="bamsg">Ancora nessun bigliettino ${oggi ? "oggi" : "in questo giorno"}. Scrivi tu il primo!</p>`}</div>
     <div class="bacomp">
       <div class="baq">${BA_QUICK.map(([e, t]) => `<span class="chip mini" data-baq="${esc(t)}">${e} ${esc(t.trim())}</span>`).join("")}</div>
-      <textarea id="batxt" maxlength="500" rows="2" placeholder="Scrivi sulla bacheca: dove ci vediamo, a che banco sei, com'è andato il volo…">${esc(BA.draft[g] || "")}</textarea>
+      <textarea id="batxt" maxlength="300" rows="2" placeholder="Scrivi sulla bacheca: dove ci vediamo, a che banco sei, com'è andato il volo…">${esc(BA.draft[g] || "")}</textarea><p class="muted" style="font-size:11px;margin:2px 0">${e2eStato(g)}</p>
       ${voli.length && !window.__noStat ? `<div class="baopt"><span class="muted">✈️ Volo:</span>${voli.map(v => `<span class="chip mini ${BA.volo === v ? "sel" : ""}" data-bavo="${esc(v)}">${esc(v)}</span>`).join("")}</div>` : ""}
       ${M.length ? `<div class="baopt"><span class="muted">🏷️ Tagga:</span>${M.map(m => `<span class="chip mini ${BA.tag.includes(m.u) ? "sel" : ""}" data-batg="${m.u}">@${esc(m.n)}</span>`).join("")}</div>` : ""}
       <button class="btn" id="bago">📌 Appendi alla bacheca</button></div></div>`;
@@ -3374,7 +3376,9 @@ function baRender() {
     if (tag.length) pushPing(tag, "bacheca:" + id, id, { t: `📌 ${nome1(P.name || "Un collega")} ti ha taggato`, b: `${CC.groups.get(g).nome}: ${t.slice(0, 120)}` }); };
 }
 async function baPost(g, giorno, testo, tag, volo, rif) {
-  try { const r = await ST.db.collection("gruppi/" + g + "/bacheca").add({ da: ST.uid, nome: String(P.name || "").slice(0, 60), testo: testo.slice(0, 500), giorno, tag: tag.slice(0, 20), volo: String(volo || "").slice(0, 12), rif: rif || "", creato: Date.now() }); return r.id; }
+  try { let t = testo.slice(0, 500), v = String(volo || "").slice(0, 12);
+    if (await e2eInit() && e2eKid(g)) { const c = await e2eTxtEnc(g, { t: testo.slice(0, 300), v }); if (c && c.length <= 500) { t = c; v = ""; } else if (c) { alert("Il messaggio è troppo lungo per essere cifrato: accorcialo un po'."); return null; } }
+    const r = await ST.db.collection("gruppi/" + g + "/bacheca").add({ da: ST.uid, nome: String(P.name || "").slice(0, 60), testo: t, giorno, tag: tag.slice(0, 20), volo: v, rif: rif || "", creato: Date.now() }); return r.id; }
   catch (e) { alert(/permission|invalid_argument/i.test(e && e.code || "") ? "La bacheca non è ancora attiva (servono le nuove regole Firebase)." : "Non sono riuscita ad appendere il bigliettino: riprova."); return null; }
 }
 
@@ -3512,6 +3516,57 @@ function renderFAQ() {
       } catch (err) { html += `<p class="err">${esc(f.name)}: non sono riuscita a leggerlo (${esc(err.message || String(err))}).</p>`; } }
     BP.ccnl = null; renderFAQ(); const m = $("faqmsg"); if (m) m.innerHTML = html; };
 }
+
+// ================= CRITTOGRAFIA END-TO-END DEI GRUPPI =================
+// Ogni gruppo ha una chiave segreta (AES-GCM 256) che hanno solo i telefoni dei membri. Turni, statini e bacheca partono già cifrati:
+// su Firebase restano dati illeggibili (anche per chi gestisce l'app). La chiave passa da un membro all'altro chiusa con la chiave
+// pubblica di chi la riceve (ECDH P-256), dentro il documento del gruppo di chi la consegna. Nessuna regola Firebase da cambiare.
+const E2E = { ready: null, priv: null, pub: null, fp: "", g: {}, kw: {}, k: {} };
+const e2eK = () => "inturno.e2e." + (ST.uid || "locale");
+function e2eSave() { try { localStorage.setItem(e2eK(), JSON.stringify({ priv: E2E.privJwk, pub: E2E.pub, fp: E2E.fp, g: E2E.g, kw: E2E.kw })); } catch (e) {} }
+async function e2eFp(pub) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pub.x + "." + pub.y)); return [...new Uint8Array(h)].slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join(""); }
+function e2eInit() {
+  if (E2E.ready && E2E.uid === ST.uid) return E2E.ready; E2E.uid = ST.uid;
+  return E2E.ready = (async () => {
+    if (!(window.crypto && crypto.subtle)) throw new Error("crittografia non disponibile");
+    let s = null; try { s = JSON.parse(localStorage.getItem(e2eK()) || "null"); } catch (e) {}
+    if (!s || !s.priv || !s.pub) { const kp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
+      s = { priv: await crypto.subtle.exportKey("jwk", kp.privateKey), pub: await crypto.subtle.exportKey("jwk", kp.publicKey), g: {}, kw: {} }; }
+    E2E.privJwk = s.priv; E2E.pub = { kty: s.pub.kty, crv: s.pub.crv, x: s.pub.x, y: s.pub.y }; E2E.fp = await e2eFp(E2E.pub);
+    E2E.priv = await crypto.subtle.importKey("jwk", s.priv, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveKey"]);
+    E2E.g = s.g || {}; E2E.kw = s.kw || {}; E2E.k = {};
+    for (const [g, ks] of Object.entries(E2E.g)) for (const [kid, raw] of Object.entries(ks || {})) { try { (E2E.k[g] = E2E.k[g] || {})[kid] = await crypto.subtle.importKey("raw", bkUnB64(raw), "AES-GCM", false, ["encrypt", "decrypt"]); } catch (e) {} }
+    e2eSave(); return true;
+  })().catch(e => { console.warn("e2e", e); E2E.ready = null; return false; });
+}
+function e2eKid(g) { const ks = Object.keys((E2E.k || {})[g] || {}).sort(); return ks[0] || ""; } // la chiave in uso è quella con l'id più piccolo: così tutti convergono sulla stessa
+async function e2eShared(pubJwk) { const pub = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: pubJwk.x, y: pubJwk.y }, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  return crypto.subtle.deriveKey({ name: "ECDH", public: pub }, E2E.priv, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); }
+async function e2eAes(key, data) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data)); const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return bkB64(o); }
+async function e2eAesDec(key, b64) { const a = bkUnB64(b64); return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.slice(0, 12) }, key, a.slice(12))); }
+async function e2eAddKey(g, kid, rawU8) { (E2E.g[g] = E2E.g[g] || {})[kid] = bkB64(rawU8); (E2E.k[g] = E2E.k[g] || {})[kid] = await crypto.subtle.importKey("raw", rawU8, "AES-GCM", false, ["encrypt", "decrypt"]); e2eSave(); }
+// guarda i documenti degli altri membri: prende la chiave se qualcuno l'ha consegnata a me, la crea se nel gruppo non c'è ancora, la consegna a chi non ce l'ha
+async function e2eGroup(g, docs) {
+  if (!(await e2eInit())) return false; let cambiato = false;
+  for (const [u, d] of docs) { const w = d && d.kw && d.kw[ST.uid]; if (!w || w.fp !== E2E.fp || !d.pk || (E2E.k[g] || {})[w.kid]) continue;
+    try { const raw = await e2eAesDec(await e2eShared(d.pk), w.w); await e2eAddKey(g, w.kid, raw); cambiato = true; } catch (e) { console.warn("e2e chiave", u, e); } }
+  const altri = [...docs.values()].filter(Boolean), qualcunoHa = altri.some(d => d.enc || (d.kw && Object.keys(d.kw).length));
+  if (!e2eKid(g) && !qualcunoHa) { const raw = crypto.getRandomValues(new Uint8Array(32)), kid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await e2eAddKey(g, kid, raw); cambiato = true; }
+  const kid = e2eKid(g); if (!kid) return cambiato;
+  const mio = E2E.kw[g] = E2E.kw[g] || {};
+  for (const [u, d] of docs) { if (!d || !d.pk || !d.fp || u === ST.uid) continue;
+    if (mio[u] && mio[u].fp === d.fp && mio[u].kid === kid) continue;
+    if (altri.some(o => o !== d && o.kw && o.kw[u] && o.kw[u].fp === d.fp && o.kw[u].kid === kid)) continue; // gliel'ha già consegnata qualcun altro
+    try { const raw = bkUnB64(E2E.g[g][kid]); mio[u] = { fp: d.fp, kid, w: await e2eAes(await e2eShared(d.pk), raw) }; cambiato = true; } catch (e) { console.warn("e2e consegna", u, e); } }
+  for (const u of Object.keys(mio)) if (!docs.has(u)) { delete mio[u]; cambiato = true; } // chi è uscito dal gruppo non riceve più nulla
+  if (cambiato) e2eSave(); return cambiato;
+}
+async function e2eEnc(g, obj) { const kid = e2eKid(g); if (!kid) return null; return { kid, d: await e2eAes(E2E.k[g][kid], new TextEncoder().encode(JSON.stringify(obj))) }; }
+async function e2eDec(g, enc) { try { const k = ((E2E.k || {})[g] || {})[enc.kid]; if (!k) return null; return JSON.parse(new TextDecoder().decode(await e2eAesDec(k, enc.d))); } catch (e) { return null; } }
+// bacheca: testo e volo dentro il testo cifrato ("e2e1:<kid>:<dati>")
+async function e2eTxtEnc(g, obj) { const x = await e2eEnc(g, obj); return x ? "e2e1:" + x.kid + ":" + x.d : null; }
+async function e2eTxtDec(g, s) { const m = /^e2e1:([^:]+):(.+)$/.exec(String(s || "")); if (!m) return null; await e2eInit(); return e2eDec(g, { kid: m[1], d: m[2] }); }
+function e2eStato(g) { return e2eKid(g) ? "🔒 Cifrato end-to-end" : "⏳ Cifratura in attivazione: serve che un altro membro apra l'app"; }
 
 // ================= COLORI: tema e palette personalizzata (salvati solo sul telefono) =================
 const PAL_K = "inturno.palette";
@@ -4483,7 +4538,11 @@ async function publishMine() {
     if (!CC.groups.has(g)) continue;
     const ref = ST.db.doc("gruppi/" + g + "/dati/" + ST.uid);
     const want = CC.shareG[g] || ST.list.some(e => e.data >= from && sharesTo(e, g));
-    if (want) { const js = JSON.stringify(myPayload(g)); if (CC.last[g] === js) continue; try { await ref.set(Object.assign(JSON.parse(js), { aggiornato: new Date().toISOString() })); CC.last[g] = js; setTimeout(voliMatch, 800); if (Date.now() - (PUSHQ.st || 0) > 60000) pushPing(((CC.groups.get(g) || {}).membri || []), "dati:" + g, js.length + ":" + js.split("").reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 0)); } catch (e) { console.warn("pubblicazione", g, e); } }
+    const e2eOk = await e2eInit(), chiavi = e2eOk ? { pk: E2E.pub, fp: E2E.fp, kw: E2E.kw[g] || {} } : {};
+    if (!want && e2eOk) { const js = "k" + JSON.stringify(chiavi); if (CC.last[g] === js) continue; try { await ref.set(Object.assign({ nome: P.name || "", soloChiave: true, aggiornato: new Date().toISOString() }, chiavi)); CC.last[g] = js; } catch (e) { console.warn("chiave", g, e); } continue; }
+    if (want) { const pl = myPayload(g), js = JSON.stringify(pl) + JSON.stringify(chiavi) + e2eKid(g); if (CC.last[g] === js) continue;
+      let doc = Object.assign({}, pl, chiavi); if (e2eOk && e2eKid(g)) { const enc = await e2eEnc(g, { turni: pl.turni, mods: pl.mods, statini: pl.statini, occupato: pl.occupato }); if (enc) doc = Object.assign({ nome: pl.nome, enc }, chiavi); }
+      try { await ref.set(Object.assign(doc, { aggiornato: new Date().toISOString() })); CC.last[g] = js; setTimeout(voliMatch, 800); if (Date.now() - (PUSHQ.st || 0) > 60000) pushPing(((CC.groups.get(g) || {}).membri || []), "dati:" + g, js.length + ":" + js.split("").reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 0)); } catch (e) { console.warn("pubblicazione", g, e); } }
     else if (CC.last[g] !== "off") { try { await ref.delete(); CC.last[g] = "off"; } catch (e) { console.warn("ritiro", g, e); } }
   }
 }
@@ -4496,7 +4555,11 @@ function watchGroupData() {
     let sig = "";
     const un = ST.db.collection("gruppi/" + g + "/dati").onSnapshot(snap => {
       const ds = snap.docs.filter(d => d.id !== ST.uid); const s2 = JSON.stringify(ds.map(d => [d.id, d.data()])); if (s2 === sig) return; sig = s2;
-      CC.gdata.set(g, new Map(ds.map(d => { const x = d.data(); if (window.__noStat && x && x.statini) { for (const st of Object.values(x.statini)) if (st) { delete st.voli; delete st.note; } } return [d.id, x]; }))); ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {}
+      const raw = new Map(ds.map(d => [d.id, d.data()])), vers = (CC.e2ev = CC.e2ev || {})[g] = ((CC.e2ev || {})[g] || 0) + 1;
+      (async () => { let ch = false; try { ch = await e2eGroup(g, raw); } catch (e) { console.warn("e2e", e); } if (CC.e2ev[g] !== vers) return;
+        const out = []; for (const [u, x0] of raw) { if (!x0 || x0.soloChiave) continue; let x = x0; if (x0.enc) { const p = await e2eDec(g, x0.enc); if (!p) continue; x = Object.assign({ nome: x0.nome, aggiornato: x0.aggiornato }, p); }
+          if (window.__noStat && x && x.statini) { for (const st of Object.values(x.statini)) if (st) { delete st.voli; delete st.note; } } out.push([u, x]); }
+        CC.gdata.set(g, new Map(out)); if (ch) publishSoon(); ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {} })();
     }, () => {});
     CC.gsubs.set(g, un);
   }
