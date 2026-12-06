@@ -5908,7 +5908,14 @@ async function redeemCode(db, raw, nome) {
 }
 function ugBind(root) {
   root.querySelectorAll("[data-ugo]").forEach(b => b.onclick = () => {
-    const uid = b.dataset.ugo, box = document.getElementById("ug_" + uid); if (!box) return; if (box.innerHTML) { box.innerHTML = ""; return; }
+    const uid = b.dataset.ugo; let box = document.getElementById("ug_" + uid);
+    if (!box) { const r = b.closest(".req"); if (!r) return; box = document.createElement("div"); box.id = "ug_" + uid; box.style.width = "100%"; r.style.flexWrap = "wrap"; r.appendChild(box); }
+    if (box.dataset.open === "1") { box.innerHTML = ""; box.dataset.open = ""; return; } box.dataset.open = "1"; box.innerHTML = `<p class="muted" style="font-size:13px;margin:6px 0">Apro…</p>`;
+    try { ugForm(b, uid, box); } catch (e) { box.innerHTML = `<p class="err" style="margin:6px 0">Errore: ${esc(String((e && e.message) || e))}</p>`; }
+  });
+}
+function ugForm(b, uid, box) {
+  {
     let gs = []; try { gs = (CC.mine || []).filter(g => CC.groups.has(g)).map(g => [g, CC.groups.get(g)]); } catch (e) {}
     if (!gs.length) { box.innerHTML = `<p class="muted" style="font-size:13px;margin:6px 0">Non ho trovato nessun tuo gruppo: apri Gruppi per vedere se ci sono, oppure creane uno, poi torna qui.</p>`; return; }
     const st = g => (g[1].membri || []).includes(uid) ? "già nel gruppo" : (g[1].invitati || []).includes(uid) ? "già invitato" : "";
@@ -5917,7 +5924,7 @@ function ugBind(root) {
       if ((d.membri || []).includes(uid)) { m.textContent = "È già nel gruppo."; return; } if ((d.invitati || []).includes(uid)) { m.textContent = "È già stato invitato: deve solo accettare in Gruppi."; return; }
       try { await ST.db.doc("gruppi/" + g).update({ invitati: [...new Set((d.invitati || []).concat(uid))] }); m.textContent = "✓ Invitato in «" + (d.nome || "gruppo") + "». Deve accettare in Gruppi."; try { pushPing([uid], "inv:" + g + uid, null, { t: "📨 Nuovo invito in un gruppo", b: `Ti hanno invitato in "${d.nome || "gruppo"}". Apri Gruppi per entrare.` }); } catch (e) {} }
       catch (e) { m.textContent = "Non riuscito (" + ((e && (e.code || e.message)) || "errore") + "). Se il gruppo non è tuo, fallo invitare da un suo membro."; bt.disabled = false; } };
-  });
+  }
 }
 function startInviti(db, anchor) {
   let ib = $("invbox");
