@@ -4468,7 +4468,8 @@ function myPayload(g) {
   }
   const y = new Date(Date.now() - 864e5); const from = isoDay(y);
   const statini = {};
-  if (!window.__noStat) ST.list.filter(e => e.data && e.data >= from && sharesTo(e, g)).forEach(e => { statini[e.data] = { turno: e.turno || "", inizio: e.inizio || "", fine: e.fine || "", terminal: e.terminal || "", pausa: e.pausa || "", voli: (e.voli || []).slice(0, 40), note: e.note || "" }; });
+  // chi ha gli statini "solo orari" manda e vede solo orari, terminal e pausa: niente voli né note
+  ST.list.filter(e => e.data && e.data >= from && sharesTo(e, g)).forEach(e => { statini[e.data] = window.__noStat ? { turno: e.turno || "", inizio: e.inizio || "", fine: e.fine || "", terminal: e.terminal || "", pausa: e.pausa || "" } : { turno: e.turno || "", inizio: e.inizio || "", fine: e.fine || "", terminal: e.terminal || "", pausa: e.pausa || "", voli: (e.voli || []).slice(0, 40), note: e.note || "" }; });
   return { nome: P.name || "", turni, mods, statini, occupato: g == null || CC.shareG[g] ? occOf() : {} };
 }
 function publishSoon() { clearTimeout(CC.timer); CC.timer = setTimeout(publishMine, 1500); }
@@ -4495,7 +4496,7 @@ function watchGroupData() {
     let sig = "";
     const un = ST.db.collection("gruppi/" + g + "/dati").onSnapshot(snap => {
       const ds = snap.docs.filter(d => d.id !== ST.uid); const s2 = JSON.stringify(ds.map(d => [d.id, d.data()])); if (s2 === sig) return; sig = s2;
-      CC.gdata.set(g, new Map(ds.map(d => { const x = d.data(); if (window.__noStat && x) { delete x.statini; } return [d.id, x]; }))); ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {}
+      CC.gdata.set(g, new Map(ds.map(d => { const x = d.data(); if (window.__noStat && x && x.statini) { for (const st of Object.values(x.statini)) if (st) { delete st.voli; delete st.note; } } return [d.id, x]; }))); ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {}
     }, () => {});
     CC.gsubs.set(g, un);
   }
@@ -6229,7 +6230,7 @@ function startInviti(db, anchor) {
         <div class="fgrid" style="margin-top:6px">
           <div class="full"><label>Nome e cognome (come nei turni, facoltativo)</label><input type="text" id="icnome" placeholder="es. Rossi Mario" maxlength="50" autocomplete="off"></div>
           <div><label>Quanti codici</label><select id="icn"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
-          <div class="full"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" id="iccond" checked style="width:auto;margin-top:3px"> <span><b>Condivisione degli statini (voli)</b><br><span class="muted" style="font-size:12px">Se la togli, la persona usa gruppi e turni normalmente, ma i voli non passano: non manda i suoi statini, non vede quelli dei colleghi e nella bacheca non c'è il numero del volo. Puoi cambiarlo quando vuoi da "Persone approvate".</span></span></label></div>
+          <div class="full"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" id="iccond" checked style="width:auto;margin-top:3px"> <span><b>Voli negli statini</b><br><span class="muted" style="font-size:12px">Se la togli, la persona condivide e vede gli statini <b>solo con gli orari</b> (turno, inizio, fine, pausa, terminal): niente numeri di volo né note, e in bacheca niente volo. Puoi cambiarlo quando vuoi da "Persone approvate".</span></span></label></div>
           <div><label>Validità</label><select id="icdur"><option value="24">24 ore</option><option value="48" selected>48 ore</option><option value="168">7 giorni</option><option value="720">30 giorni</option></select></div>
         </div>
         <p class="muted" style="font-size:12px;margin:6px 0">Con il nome, il messaggio parte con «Ciao Mario!» e il nome è già scritto quando la persona si registra. Per più codici insieme lascia il nome vuoto.</p>
@@ -6336,7 +6337,7 @@ function startAdmin(db, user) {
     const row = (id, nome, extra, btns) => `<div class="req"><img src="${ps[id] ? ps[id].avatarUrl : ""}" alt=""><div style="flex:1;min-width:0"><b data-nm="${id}"></b><br><span class="muted" data-acc="${id}"></span>${extra}</div><span>${btns}</span></div>`;
     box.innerHTML = `<h2>🔐 Richieste di accesso ${pend.length ? `<span class="badge">${pend.length}</span>` : ""}</h2>` +
       (pend.length ? pend.map(r => row(r.id, r.d.nome, `<br><span class="muted">${new Date(r.d.quando).toLocaleString("it-IT")}</span>`, `<button class="mini" data-ok="${r.id}">Approva</button> <button class="mini" data-no="${r.id}">Rifiuta</button>`)).join("") : `<p class="muted">Nessuna richiesta in attesa.</p>`) +
-      (apps.length ? `<details style="margin-top:8px"><summary class="muted">Persone approvate (${apps.length})</summary>${apps.map(a => row(a.id, a.d.nome, `<div id="ug_${a.id}"></div>`, `<button class="mini" data-ugo="${a.id}" data-un="${esc(a.d.nome || "")}">＋ gruppo</button> <button class="mini" data-cnd="${a.id}" data-v="${a.d.cond === false ? 0 : 1}">${a.d.cond === false ? "🔒 Statini: no" : "📋 Statini: sì"}</button> <button class="mini" data-rev="${a.id}">Revoca</button>`)).join("")}</details>` : "");
+      (apps.length ? `<details style="margin-top:8px"><summary class="muted">Persone approvate (${apps.length})</summary>${apps.map(a => row(a.id, a.d.nome, `<div id="ug_${a.id}"></div>`, `<button class="mini" data-ugo="${a.id}" data-un="${esc(a.d.nome || "")}">＋ gruppo</button> <button class="mini" data-cnd="${a.id}" data-v="${a.d.cond === false ? 0 : 1}">${a.d.cond === false ? "🕘 Statini: solo orari" : "✈️ Statini: con i voli"}</button> <button class="mini" data-rev="${a.id}">Revoca</button>`)).join("")}</details>` : "");
     const nameOf = id => (reqs.find(r => r.id === id) || apps.find(a => a.id === id) || { d: {} }).d.nome || "";
     box.querySelectorAll("[data-nm]").forEach(el => el.textContent = nameOf(el.dataset.nm));
     box.querySelectorAll("[data-acc]").forEach(el => { const p = ps[el.dataset.acc]; const rq = reqs.find(r => r.id === el.dataset.acc) || apps.find(r => r.id === el.dataset.acc); el.textContent = (rq && rq.d.email) || (p && p.name) || ""; });
