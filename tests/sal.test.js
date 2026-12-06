@@ -162,3 +162,11 @@ test("tariffe riprese dalle buste già in archivio, senza toccare quelle scritte
   api.salTarDaArchivio();
   vicino(api.nz(api.SAL.cfg.tNott), 2.85, "notturno dalla busta"); vicino(api.nz(api.SAL.cfg.tStr), 15, "quello scritto a mano resta"); vicino(api.nz(api.SAL.cfg.tMR1), 17.5, "mancato R1");
 });
+
+test("voce nuova in busta: aggiunta all'elenco con il suo valore e contata se dico quante", () => {
+  const api = nuovo(), dic = mese(2026, 12, {}); aggiungi(api, dic);
+  api.SAL.buste = { "2026-11": { righe: [{ n: "Reperibilità", q: "2", base: "25", piu: 50 }, { n: "Magg. Nott. 20%", q: "4", base: "2,85", piu: 11.4 }, { n: "Ferie godute", q: "1", base: "80", piu: 80 }] } };
+  api.SAL.cfg.tarV = 0; api.salTarDaArchivio();
+  const x = api.SAL.cfg.tarExtra; vicino(x.length, 1, "solo la reperibilità è nuova"); vicino(api.nz(x[0].v), 25, "valore 25 €");
+  const l0 = api.salMese(dic).lordo; x[0].q = "2"; vicino(api.salMese(dic).lordo - l0, 50, "2 × 25 €");
+});

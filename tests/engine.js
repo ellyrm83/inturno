@@ -35,8 +35,8 @@ function grabConst(name) {
   return src.slice(start, scan(start, false));
 }
 
-const FUNZIONI = ["salMese", "salMeseRaw", "salPrevM", "salPagaData", "salMonths", "salExtra", "festivo", "pasqua", "salPct", "maggOrd", "salNet", "salFisso", "salFissoBusta", "salFissoLivello", "salTrattOk", "salT", "salMaggVal", "salStrVal", "salTarDaRighe", "salTarDaArchivio", "findIn", "matchName", "applyOv", "decode", "tH", "nightOf", "tHm", "origOf", "salRegoleDaBusta", "salProssimoAccredito"];
-const COSTANTI = ["nz", "hfx", "NIGHT", "TRATT_FISSE"];
+const FUNZIONI = ["salMese", "salMeseRaw", "salPrevM", "salPagaData", "salMonths", "salExtra", "festivo", "pasqua", "salPct", "maggOrd", "salNet", "salFisso", "salFissoBusta", "salFissoLivello", "salTrattOk", "salT", "salMaggVal", "salStrVal", "salTarDaRighe", "salTarDaArchivio", "salExtraDaRighe", "salExtraMerge", "findIn", "matchName", "applyOv", "decode", "tH", "nightOf", "tHm", "origOf", "salRegoleDaBusta", "salProssimoAccredito"];
+const COSTANTI = ["nz", "hfx", "NIGHT", "TRATT_FISSE", "EXTRA_NO"];
 
 function creaAmbiente({ cfg = {}, nome = "ELISA" } = {}) {
   const parti = [];

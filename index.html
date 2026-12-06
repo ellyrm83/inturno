@@ -1773,7 +1773,7 @@ function salRegoleDaBusta(righe, C) {
 }
 const TAR_L = { tNott: "Notturno", tDom: "Domenica", tFest: "Festivo", tNottDom: "Notte di domenica", tNottFest: "Notte festiva", tAll: "Allungo", tStr: "Straordinario", tStrNott: "Straordinario notturno", tStrFest: "Straordinario festivo", tMR1: "Mancato R1", tMR2: "Mancato R2" };
 function impBusta(d, out, quiet) {
-  salLoad(); const C = SAL.cfg, it = s => String(s).replace(".", ","); let n = 0; const T0 = {}; Object.keys(TAR_L).forEach(k => T0[k] = C[k]);
+  salLoad(); const C = SAL.cfg, it = s => String(s).replace(".", ","); let n = 0; const T0 = {}, XN = []; Object.keys(TAR_L).forEach(k => T0[k] = C[k]);
   // una busta più vecchia di quelle già caricate resta archiviata ma non deve cambiare il calcolo (tariffe, % netto, fondo): il calcolo segue sempre la busta più recente
   const mk0 = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "";
   const newest = Object.keys(SAL.buste || {}).filter(k => /^\d{4}-\d{2}$/.test(k)).sort().pop(), vecchia = !!(mk0 && newest && mk0 < newest), C0 = vecchia ? JSON.parse(JSON.stringify(C)) : null;
@@ -1796,10 +1796,11 @@ function impBusta(d, out, quiet) {
   if (d.fondo && +d.fondo.perc > 0) { C.fondoPerc = it(d.fondo.perc); if (+d.fondo.base > 0) C.fondoBase = it(d.fondo.base); n++; }
   if ((d.righe || []).length) { SAL.buste = SAL.buste || {}; const mk = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "ultima"; SAL.buste[mk] = { el: d.el || [], totEl: d.totEl || null, ratei: d.ratei || {}, righe: d.righe, lordo: d.lordo, netto: d.netto, totali: d.totali || {}, note: d.note || "" }; }
   // tariffe: ogni busta completa quelle che mancano (es. il primo mancato riposo); la busta più recente aggiorna anche quelle che ci sono già
-  const tarTxt = () => { const L = Object.keys(TAR_L).filter(k => String(C[k] || "") !== String(T0[k] || "") && String(C[k] || "").trim()); const cf = (C.tarConf || []).length ? `<p class="err">⚠️ ${C.tarConf.map(x => `${TAR_L[x.k]}: in busta <b>${esc(x.busta)} €/h</b>, tu avevi scritto <b>${esc(x.man)} €/h</b>`).join(" · ")}. Scegli in Stipendio → "📋 Voci che cambiano lo stipendio" se sostituirlo.</p>` : ""; return cf + (L.length ? `<p class="muted">📋 Voci che cambiano lo stipendio aggiornate: ${L.map(k => `${TAR_L[k]} <b>${esc(C[k])} €/h</b>${String(T0[k] || "").trim() ? ` (prima ${esc(T0[k])})` : " (nuova)"}`).join(", ")}. Puoi correggerle a mano in Stipendio.</p>` : ""); };
-  if (vecchia) { Object.keys(C).forEach(k => delete C[k]); Object.assign(C, C0); for (const k of Object.keys(TAR_L)) if (!String(C[k] == null ? "" : C[k]).trim() && d.voci && d.voci[k] != null) C[k] = it(d.voci[k]); salSave(); try { localStorage.setItem(SALKEY || SALK(), JSON.stringify(SAL)); } catch (e) {} try { renderAll(); } catch (e) {}
+  const tarTxt = () => { const nx = XN.length ? `<p class="muted">🆕 Nuove voci trovate in busta e aggiunte all'elenco, con il loro valore: ${XN.map(esc).join(", ")}. In Stipendio scegli come contarle (a mano, a giorno o a ora).</p>` : ""; const L = Object.keys(TAR_L).filter(k => String(C[k] || "") !== String(T0[k] || "") && String(C[k] || "").trim()); const cf = (C.tarConf || []).length ? `<p class="err">⚠️ ${C.tarConf.map(x => `${TAR_L[x.k] || x.k.replace(/^x:/, "")}: in busta <b>${esc(x.busta)} €/h</b>, tu avevi scritto <b>${esc(x.man)} €/h</b>`).join(" · ")}. Scegli in Stipendio → "📋 Voci che cambiano lo stipendio" se sostituirlo.</p>` : ""; return nx + cf + (L.length ? `<p class="muted">📋 Voci che cambiano lo stipendio aggiornate: ${L.map(k => `${TAR_L[k]} <b>${esc(C[k])} €/h</b>${String(T0[k] || "").trim() ? ` (prima ${esc(T0[k])})` : " (nuova)"}`).join(", ")}. Puoi correggerle a mano in Stipendio.</p>` : ""); };
+  if (vecchia) { Object.keys(C).forEach(k => delete C[k]); Object.assign(C, C0); try { XN.push(...salExtraMerge(salExtraDaRighe(d.righe), false).nuove); } catch (e) {} for (const k of Object.keys(TAR_L)) if (!String(C[k] == null ? "" : C[k]).trim() && d.voci && d.voci[k] != null) C[k] = it(d.voci[k]); salSave(); try { localStorage.setItem(SALKEY || SALK(), JSON.stringify(SAL)); } catch (e) {} try { renderAll(); } catch (e) {}
     out.innerHTML = `<p class="muted">📑 Busta di <b>${esc(d.mese || mk0)}</b> archiviata. È più vecchia dell'ultima che hai caricata (${esc(newest.slice(5) + "/" + newest.slice(0, 4))}), quindi <b>non cambia</b> il calcolo dello stipendio: lo stipendio continua a seguire la busta più recente.</p>${tarTxt()}`; return; }
   const RB = salRegoleDaBusta(d.righe, C); n += RB.agg.length;
+  try { const xm = salExtraMerge(salExtraDaRighe(d.righe), true, d.mese || mk0); XN.push(...xm.nuove); if (xm.conf.length) { C.tarConf = (C.tarConf || []).filter(x => !xm.conf.some(y => y.k === x.k)).concat(xm.conf); try { ntfSend("💰 Stipendio: valori diversi", xm.conf.map(x => `${x.k.slice(2)}: in busta ${x.busta} €, tu avevi scritto ${x.man} €`).join(" · "), "salconf"); } catch (e) {} } } catch (e) {}
   try { salTarDaArchivio(); } catch (e) {} // le voci ancora vuote si completano anche dalle buste di prima
   C.on = true; salSave();
   out.innerHTML = `${tarTxt()}${RB.agg.length ? `<p class="muted">➕ Nuove regole dalla busta: ${RB.agg.map(a => esc(a.n) + " = +" + a.pc + "%").join(", ")}.</p>` : ""}${RB.ign.length ? `<p class="muted">ℹ️ Voci della busta che non so ancora come calcolare: ${RB.ign.map(esc).join(", ")}.</p>` : ""}<p class="muted">✓ Busta paga importata: ${n} voci per il calcolo${(d.righe || []).length ? ` e tutte le ${d.righe.length} righe della busta` : ""}. Le trovi in 💰 Stipendio: la busta completa in 📑 Buste importate, le voci del calcolo in ⚙️ Dati della busta paga, dove puoi correggerle. I dati restano solo su questo telefono.</p>`;
@@ -5153,14 +5154,30 @@ function salTarDaRighe(rows) { const out = {};
     const e = TAR.find(([re]) => re.test(r.n)); if (e && out[e[1]] == null) out[e[1]] = Math.round(u * 10000) / 10000; }
   if (out.tMR != null) { if (out.tMR1 == null) out.tMR1 = out.tMR; if (out.tMR2 == null) out.tMR2 = out.tMR; delete out.tMR; }
   return out; }
+// voci variabili della busta che non sono tra quelle conosciute (es. reperibilità, turno spezzato): nome + importo unitario
+const EXTRA_NO = /RETRIBUZ|STIPENDIO|PAGA BASE|MINIMO|CONTINGENZA|SCATTI|E\.?D\.?R|SUPER ?MIN|AD PERSONAM|TERZO ELEM|(^|[^A-Z])IND(\.|ENNIT)|FERIE|PERM|MALATT|ASSENZ|\b104\b|L\.?\s?104|ROL\b|EX\s*FEST|CONGEDO|BUON|TICKET|207|CUNEO|BONUS|ARRETR|UNA TANTUM|MENSILIT|\b13|\b14|TFR|INPS|IVS|CONTRIB|IRPEF|ADDIZ|IMP\.?\s?SOST|FONDO|PREVAER|ARROTOND|CONGUAGL|ANTICIP|RIMBORS|CARENZA|INFORT|MATERN|ALLATT|DONAZ|ELEZ|ASSEMBL|SCIOPER/i;
+function salExtraDaRighe(righe) { const out = [];
+  for (const r of righe || []) { if (!r || !r.n || r.piu == null || r.base == null || /^imponibile/i.test(String(r.base))) continue; const u = nz(r.base); if (!(u > 0 && u < 500)) continue;
+    if (EXTRA_NO.test(r.n) || Object.keys(salTarDaRighe([{ n: r.n, unit: u, comp: r.piu }])).length) continue;
+    const n = String(r.n).replace(/\s+/g, " ").trim(); if (!out.some(x => x.n.toUpperCase() === n.toUpperCase())) out.push({ n, v: Math.round(u * 10000) / 10000, q: r.q != null ? nz(r.q) : null }); }
+  return out; }
+// aggiunge le voci nuove all'elenco (con il valore); quelle già presenti si aggiornano se aggiorna = true (busta più recente) e non sono scritte a mano
+function salExtraMerge(list, aggiorna, mese) { const C = SAL.cfg; C.tarExtra = C.tarExtra || []; const nuove = [], conf = [];
+  for (const x of list) { const e = C.tarExtra.find(y => (y.n || "").toUpperCase() === x.n.toUpperCase()), val = String(x.v).replace(".", ",");
+    if (!e) { C.tarExtra.push({ n: x.n, v: val, tipo: "mano", q: "", da: "busta", ultQ: x.q }); nuove.push(x.n); continue; }
+    if (x.q != null) e.ultQ = x.q;
+    if (!String(e.v || "").trim()) { e.v = val; continue; }
+    if (aggiorna && Math.abs(nz(e.v) - x.v) > 0.001) { if (e.man) conf.push({ k: "x:" + e.n, man: String(e.v), busta: val, mese }); else e.v = val; } }
+  return { nuove, conf }; }
 // buste già caricate prima delle tariffe: le riprendo dall'archivio (dalla più recente all'indietro), senza toccare le caselle già scritte
 function salTarDaArchivio() { const B = SAL.buste || {}, C = SAL.cfg; let n = 0;
   const ks = Object.keys(B).sort((a, b) => (a === "ultima" ? "0000" : a) < (b === "ultima" ? "0000" : b) ? 1 : -1);
   for (const k of ks) { const t = salTarDaRighe((B[k].righe || []).filter(r => r && r.base != null && !/^imponibile/i.test(String(r.base))).map(r => ({ n: r.n, unit: r.base, comp: r.piu })));
-    for (const [key, v] of Object.entries(t)) if (String(C[key] == null ? "" : C[key]).trim() === "") { C[key] = String(v).replace(".", ","); n++; } }
+    for (const [key, v] of Object.entries(t)) if (String(C[key] == null ? "" : C[key]).trim() === "") { C[key] = String(v).replace(".", ","); n++; }
+    n += salExtraMerge(salExtraDaRighe(B[k].righe), false).nuove.length; }
   return n; }
 function salLoad() { if (SALKEY === SALK()) return; SALKEY = SALK(); SAL = SAL_DEF(); try { const o = JSON.parse(localStorage.getItem(SALK()) || "null"); if (o) { SAL.cfg = Object.assign(SAL.cfg, o.cfg || {}); SAL.mesi = o.mesi || {}; SAL.buste = o.buste || {}; if (String(SAL.cfg.soglia) === "6" && !SAL.cfg.s8) { SAL.cfg.soglia = 8; SAL.cfg.s8 = 1; } } } catch (e) {}
-  try { if (!SAL.cfg.tarV) { salTarDaArchivio(); SAL.cfg.tarV = 1; salSave(); } } catch (e) {} }
+  try { if ((SAL.cfg.tarV || 0) < 2) { salTarDaArchivio(); SAL.cfg.tarV = 2; salSave(); } } catch (e) {} }
 let salTm = null; function salSave() { clearTimeout(salTm); const k = SALKEY || SALK(); salTm = setTimeout(() => { try { localStorage.setItem(k, JSON.stringify(SAL)); } catch (e) {} }, 300); }
 const nz = v => { if (typeof v === "number") return isFinite(v) ? v : 0; let t = String(v == null ? "" : v).trim().replace(/[€\s]/g, ""); if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, ""); const x = parseFloat(t.replace(",", ".")); return isFinite(x) ? x : 0; };
 const eur = v => (Math.round(v * 100) / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -5283,7 +5300,8 @@ function salMeseRaw(m, opt) {
   });
   if (opt.pr) { const q = opt.pr; R.ownVar = { buoni: R.buoni, nott: R.nott }; ["mNott", "mDom", "mFest", "nott", "dom", "fest", "ind", "sostInd", "buoni", "mal"].forEach(k => { R[k] = q[k]; }); R.ordH += q.ordH; R.vOrd += q.vOrd; R.ordNott += q.ordNott; R.strH += q.strH; R.vStr += q.vStr; R.strNott += q.strNott; R.mrH += q.mrH; R.vMR += q.vMR; R.dispOrd = q.dispOrd; R.dispFut = q.dispFut; R.prevRows = q.rows; }
   const dim = new Date(m.year, m.month, 0).getDate(), frac = opt.fino ? Math.max(0, Math.min(1, (opt.fino < new Date(m.year, m.month - 1, 1) ? 0 : opt.fino >= new Date(m.year, m.month, 0, 23, 59) ? dim : opt.fino.getDate()) / dim)) : 1;
-  const voci = (C.voci || []).map(v => { const n = v.tipo === "giorno" ? (R.lav || 0) : v.tipo === "ora" ? R.ore : frac; return { n: v.n || "Voce", val: nz(v.v) * n, tass: v.tass || "normale" }; });
+  const voci = (C.voci || []).map(v => { const n = v.tipo === "giorno" ? (R.lav || 0) : v.tipo === "ora" ? R.ore : frac; return { n: v.n || "Voce", val: nz(v.v) * n, tass: v.tass || "normale" }; })
+    .concat((C.tarExtra || []).filter(x => nz(x.v) > 0).map(x => ({ n: x.n || "Voce", val: nz(x.v) * (x.tipo === "giorno" ? (R.lav || 0) : x.tipo === "ora" ? R.ore : nz(x.q)), tass: "normale" })).filter(v => v.val));
   const magg = R.mNott + R.mDom + R.mFest;
   const malPc = String(C.malPerc == null ? "" : C.malPerc).trim() === "" ? 100 : Math.min(100, Math.max(0, nz(C.malPerc))), malTolta = (R.mal || 0) * salFisso(C, m) / 26 * (1 - malPc / 100); R.malTolta = malTolta;
   const fisso = salFisso(C, m) * frac, lordo = -malTolta + fisso + magg + R.ind + R.vOrd + R.vStr + R.vMR + voci.reduce((a, v) => a + v.val, 0) + nz(M.altreComp) * frac;
@@ -5495,7 +5513,11 @@ function salCfgHtml() {
 function salCfgBind(out) {
   const C = SAL.cfg, upd = () => { salSave(); try { SALLIVE && SALLIVE(); } catch (e) {} }, re = () => { salSave(); renderSal(); const d = $("salcfg"); if (d) d.open = true; };
   out.querySelectorAll("[data-sc]").forEach(i => i.oninput = () => { const k = i.dataset.sc; C[k] = i.value.trim(); if (TAR_L[k]) { C.tarMan = C.tarMan || {}; if (C[k]) C.tarMan[k] = 1; else delete C.tarMan[k]; } upd(); });
-  out.querySelectorAll("[data-tcok],[data-tcno]").forEach(b => b.onclick = () => { const i = +(b.dataset.tcok ?? b.dataset.tcno), x = (C.tarConf || [])[i]; if (!x) return; if (b.dataset.tcok != null) { C[x.k] = x.busta; if (C.tarMan) delete C.tarMan[x.k]; } C.tarConf.splice(i, 1); salSave(); renderSal(); });
+  out.querySelectorAll("[data-xn],[data-xv],[data-xq]").forEach(i => i.oninput = () => { const k = +(i.dataset.xn ?? i.dataset.xv ?? i.dataset.xq), e = C.tarExtra[k]; if (!e) return; if (i.dataset.xn != null) e.n = i.value; else if (i.dataset.xv != null) { e.v = i.value.trim(); e.man = 1; } else e.q = i.value.trim(); upd(); });
+  out.querySelectorAll("[data-xt]").forEach(i => i.onchange = () => { C.tarExtra[+i.dataset.xt].tipo = i.value; re(); });
+  out.querySelectorAll("[data-xd]").forEach(b => b.onclick = () => { C.tarExtra.splice(+b.dataset.xd, 1); re(); });
+  if ($("salxadd")) $("salxadd").onclick = () => { C.tarExtra = C.tarExtra || []; C.tarExtra.push({ n: "", v: "", tipo: "mano", q: "", man: 1 }); re(); };
+  out.querySelectorAll("[data-tcok],[data-tcno]").forEach(b => b.onclick = () => { const i = +(b.dataset.tcok ?? b.dataset.tcno), x = (C.tarConf || [])[i]; if (!x) return; if (b.dataset.tcok != null) { if (x.k.startsWith("x:")) { const e = (C.tarExtra || []).find(y => (y.n || "").toUpperCase() === x.k.slice(2).toUpperCase()); if (e) { e.v = x.busta; e.man = 0; } } else { C[x.k] = x.busta; if (C.tarMan) delete C.tarMan[x.k]; } } C.tarConf.splice(i, 1); salSave(); renderSal(); });
   out.querySelectorAll("[data-sm]").forEach(c => c.onclick = () => { C.mode = c.dataset.sm; re(); });
   out.querySelectorAll("[data-vn]").forEach(i => i.oninput = () => { C.voci[+i.dataset.vn].n = i.value; upd(); });
   out.querySelectorAll("[data-vv]").forEach(i => i.oninput = () => { C.voci[+i.dataset.vv].v = i.value.trim(); C.voci[+i.dataset.vv].man = 1; upd(); });
@@ -5622,10 +5644,13 @@ function salTariffeHtml() {
   const C = SAL.cfg, f = (k, l, ph) => `<div><label>${l}</label><input data-sc="${k}" value="${esc(C[k] == null ? "" : C[k])}" placeholder="${ph || ""}"></div>`;
   return `<details class="more" open><summary>📋 Voci che cambiano lo stipendio</summary>
     <p class="muted" style="font-size:13px;margin:6px 0">Cifre in <b>€ all'ora</b> prese dall'ultima busta (colonna importo unitario). Restano uguali finché non cambia il contratto. Puoi scriverle o correggerle tu: vincono sulle percentuali.${C.prossScatto ? ` · 📈 Prossimo scatto di anzianità: <b>${esc(C.prossScatto)}</b>` : ""}</p>
-    ${(C.tarConf || []).map((x, i) => `<div class="salwarn err" style="margin:6px 0">⚠️ Il valore del <b>${esc(TAR_L[x.k] || x.k)}</b> nella busta${x.mese ? " di " + esc(x.mese) : ""} è <b>${esc(x.busta)} €/h</b>, diverso da quello che hai inserito tu (<b>${esc(x.man)} €/h</b>). Lo sostituisco?<div class="stbtn"><button class="btn" data-tcok="${i}">Sì, usa quello della busta</button><button class="btn ghost" data-tcno="${i}">No, tieni il mio</button></div></div>`).join("")}
+    ${(C.tarConf || []).map((x, i) => `<div class="salwarn err" style="margin:6px 0">⚠️ Il valore del <b>${esc(TAR_L[x.k] || x.k.replace(/^x:/, ""))}</b> nella busta${x.mese ? " di " + esc(x.mese) : ""} è <b>${esc(x.busta)} €/h</b>, diverso da quello che hai inserito tu (<b>${esc(x.man)} €/h</b>). Lo sostituisco?<div class="stbtn"><button class="btn" data-tcok="${i}">Sì, usa quello della busta</button><button class="btn ghost" data-tcno="${i}">No, tieni il mio</button></div></div>`).join("")}
     <div class="sec">Sulle ore del turno (solo la maggiorazione)</div><div class="fgrid">${f("tNott", "Notturno €/h", "es. 2,85")}${f("tDom", "Domenica €/h", "")}${f("tFest", "Festivo €/h", "")}${f("tNottDom", "Notte di domenica €/h", "vuoto = somma")}${f("tNottFest", "Notte festiva €/h", "vuoto = somma")}</div>
     <div class="sec">Ore in più</div><div class="fgrid">${f("tAll", "Allungo €/h (fino a " + hfx(nz(C.soglia) || 8) + " h di turno)", "")}${f("tStr", "Straordinario €/h (oltre)", "")}${f("tStrNott", "Straordinario notturno €/h", "")}${f("tStrFest", "Straordinario festivo/domenica €/h", "")}</div>
     <div class="sec">Riposi lavorati e malattia</div><div class="fgrid">${f("tMR1", "Mancato R1 €/h", "")}${f("tMR2", "Mancato R2 €/h", "")}${f("malPerc", "Malattia pagata al %", "100")}</div>
+    <div class="sec">Altre voci trovate nelle buste</div>
+    ${(C.tarExtra || []).length ? (C.tarExtra || []).map((x, i) => `<div class="salvr"><input data-xn="${i}" value="${esc(x.n || "")}" placeholder="Nome voce"><input data-xv="${i}" value="${esc(x.v || "")}" placeholder="€"><select data-xt="${i}"><option value="mano" ${x.tipo !== "giorno" && x.tipo !== "ora" ? "selected" : ""}>quante volte: a mano</option><option value="giorno" ${x.tipo === "giorno" ? "selected" : ""}>a giorno lavorato</option><option value="ora" ${x.tipo === "ora" ? "selected" : ""}>a ora lavorata</option></select>${x.tipo !== "giorno" && x.tipo !== "ora" ? `<input data-xq="${i}" inputmode="decimal" value="${esc(x.q || "")}" placeholder="quante al mese${x.ultQ ? " (ultima: " + String(x.ultQ).replace(".", ",") + ")" : ""}">` : ""}<button class="mini" data-xd="${i}">✕</button></div>`).join("") : `<p class="muted" style="font-size:13px">Nessuna per ora: quando in una busta compare una voce nuova (es. reperibilità), la aggiungo qui con il suo valore.</p>`}
+    <button class="mini" id="salxadd">+ Aggiungi una voce</button>
     <p class="muted" style="font-size:12px">Se una cifra è vuota uso la percentuale in "⚙️ Dati della busta paga". Malattia sotto il 100%: tolgo la parte non pagata (paga base ÷ 26 × giorni di malattia del mese delle competenze).</p></details>`;
 }
 function salBusteHtml() {
