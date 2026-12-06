@@ -5933,7 +5933,7 @@ function startInviti(db, anchor) {
         <p class="muted" style="font-size:12px;margin:6px 0">Con il nome, il messaggio parte con «Ciao Mario!» e il nome è già scritto quando la persona si registra. Per più codici insieme lascia il nome vuoto.</p>
         <div class="stbtn"><button class="btn" id="icnew">Crea</button></div><p class="err" id="icerr"></p></details>
       ${act.length ? `<div class="sec">Da inviare / in attesa (${act.length})</div>` + act.map(card).join("") : `<p class="muted" style="margin-top:8px">Nessun codice attivo.</p>`}
-      ${used.length ? `<details class="more"><summary>✅ Usati (${used.length})</summary>${used.map(x => `<div class="req"><span><b>${esc(x.d.nomeUsato || "")}</b> <span class="muted">con ${fmtCode(x.id)}</span><br><span class="muted" style="font-size:12px">${who(x) ? "per " + esc(who(x)) + " · " : ""}${x.d.usatoIl ? esc(new Date(x.d.usatoIl).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) : ""}</span></span></div>`).join("")}</details>` : ""}
+      ${used.length ? `<details class="more" open><summary>✅ Usati (${used.length})</summary>${used.map(x => `<div class="req" style="flex-wrap:wrap"><span><button class="mini" data-ugo="${esc(x.d.usatoDa)}" data-un="${esc(x.d.nomeUsato || "")}" style="font-weight:700;font-size:14px">${esc(x.d.nomeUsato || "Senza nome")} ＋ gruppo</button> <span class="muted">con ${fmtCode(x.id)}</span><br><span class="muted" style="font-size:12px">${who(x) ? "per " + esc(who(x)) + " · " : ""}${x.d.usatoIl ? esc(new Date(x.d.usatoIl).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) : ""}</span></span><div id="ug_${esc(x.d.usatoDa)}" style="width:100%"></div></div>`).join("")}</details>` : ""}
       ${exp.length ? `<details class="more"><summary>⌛ Scaduti (${exp.length})</summary>${exp.map(x => `<div class="req"><span><span style="font-family:monospace">${fmtCode(x.id)}</span> <span class="muted">${esc(who(x))}</span></span><span><button class="mini" data-icr="${x.id}">Rinnova</button> <button class="mini" data-icx="${x.id}">✕</button></span></div>`).join("")}</details>` : ""}`;
     $("icnew").onclick = async () => {
       const bt = $("icnew"); bt.disabled = true; $("icerr").textContent = "";
@@ -5948,6 +5948,16 @@ function startInviti(db, anchor) {
         }
       } catch (e) { $("icerr").textContent = "Non riesco a creare il codice: riprova."; bt.disabled = false; }
     };
+    ib.querySelectorAll("[data-ugo]").forEach(b => b.onclick = () => {
+      const uid = b.dataset.ugo, box = $("ug_" + uid); if (!box) return; if (box.innerHTML) { box.innerHTML = ""; return; }
+      let gs = []; try { gs = (CC.mine || []).filter(g => CC.groups.has(g)).map(g => [g, CC.groups.get(g)]); } catch (e) {}
+      if (!gs.length) { box.innerHTML = `<p class="muted" style="font-size:13px;margin:6px 0">Non hai ancora nessun gruppo: creane uno in Gruppi, poi torna qui.</p>`; return; }
+      const st = g => (g[1].membri || []).includes(uid) ? "è già nel gruppo" : (g[1].invitati || []).includes(uid) ? "già invitato" : "";
+      box.innerHTML = `<div style="margin:8px 0;display:flex;flex-direction:column;gap:6px"><label style="font-size:13px">Aggiungi ${esc(b.dataset.un)} al gruppo</label><select id="ugs_${esc(uid)}" style="width:100%">${gs.map(g => `<option value="${esc(g[0])}">${esc(g[1].nome)}${st(g) ? " (" + st(g) + ")" : ""}</option>`).join("")}</select><div class="stbtn"><button class="btn" id="ugb_${esc(uid)}">Invita nel gruppo</button></div><p class="muted" id="ugm_${esc(uid)}" style="font-size:12px;margin:0">Riceve l'invito e lo accetta con un tocco in Gruppi.</p></div>`;
+      $("ugb_" + uid).onclick = async () => { const g = $("ugs_" + uid).value, d = CC.groups.get(g) || {}, m = $("ugm_" + uid); $("ugb_" + uid).disabled = true;
+        if ((d.membri || []).includes(uid) || (d.invitati || []).includes(uid)) { m.textContent = "È già nel gruppo o già invitato."; return; }
+        try { await groupUpdate(g, { invitati: [...new Set((d.invitati || []).concat(uid))] }); m.textContent = "✓ Invitato in «" + (d.nome || "gruppo") + "»."; } catch (e) { m.textContent = "Non riuscito: riprova."; $("ugb_" + uid).disabled = false; } };
+    });
     const X = id => list.find(y => y.id === id);
     ib.querySelectorAll("[data-ics]").forEach(b => b.onclick = () => share(X(b.dataset.ics), b));
     ib.querySelectorAll("[data-icc]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icc); try { await navigator.clipboard.writeText(invMsg(x.id, x.d.scade, x.d)); b.textContent = "Copiato ✓"; } catch { b.textContent = fmtCode(x.id); } });
