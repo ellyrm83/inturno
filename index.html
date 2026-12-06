@@ -5489,7 +5489,7 @@ function salFissoBusta(m) {
   const rrDi = b => (b.righe || []).filter(r => r && nz(r.piu) > 0 && (r.cat === "fissa" || /RETRIBUZ(?!.*TFR)|STIPENDIO|PAGA BASE|MINIMO|CONTINGENZA|SCATTI|SUPER ?MINIMO|E\.?D\.?R|AD PERSONAM/i.test(r.n || "")) && !/TFR|ARRETR|UNA TANTUM|13|14|MENSILIT/i.test(r.n || ""));
   const val = b => { const el = (b.el || []).filter(e => e && nz(e.v) > 0), t0 = el.reduce((a, e) => a + nz(e.v), 0), k = b.pt > 0 && b.pt < 100 ? b.pt / 100 : 1, t = t0 * k;
     // se la busta paga davvero meno degli elementi fissi (es. part-time non letto), vale la retribuzione pagata
-    const rp = rrDi(b), tr = rp.reduce((a, r) => a + nz(r.piu), 0); if (k === 1 && tr > 400 && t0 > tr * 1.08) return { v: tr, da: "retribuzione", voci: rp.map(r => ({ n: r.n, v: nz(r.piu) })) };
+    // niente scorciatoia sulla voce "Retribuzione": nei mesi con permessi 104, ferie o malattia è ridotta perché quei giorni sono pagati su altre righe
     if (t > 400) return { v: t, da: "elementi fissi", pt: k < 1 ? Math.round(k * 1000) / 10 : null, voci: el.map(e => ({ n: e.n || "Voce", v: nz(e.v) })) };
     if (nz(b.totEl) > 400) return { v: nz(b.totEl), da: "elementi fissi" };
     const rr = (b.righe || []).filter(r => r && nz(r.piu) > 0 && (r.cat === "fissa" || /RETRIBUZ(?!.*TFR)|STIPENDIO|PAGA BASE|MINIMO|CONTINGENZA|SCATTI|SUPER ?MINIMO|E\.?D\.?R|AD PERSONAM/i.test(r.n || "")) && !/TFR|ARRETR|UNA TANTUM|13|14|MENSILIT/i.test(r.n || ""));
