@@ -3364,7 +3364,7 @@ const FAQ = [
   { c: "contratto", q: "Dove trovo il testo completo del contratto?", a: `Sul sito di Assohandlers ci sono i PDF della Parte generale (7/2/2025) e della Sezione Handlers (25/10/2023). Puoi caricarli qui sotto ("📄 I documenti"): l'app li legge sul telefono e la ricerca trova anche gli articoli esatti.`, f: "", k: "pdf testo articoli scaricare" },
   { c: "contratto", q: "Posso inserire il mio contratto di lavoro?", a: `Sì: in fondo, in "📄 I documenti", puoi caricare anche il <b>tuo</b> contratto individuale o la lettera di assunzione (PDF). Resta solo sul tuo telefono e la ricerca trova anche quello che c'è scritto lì (livello, orario, part-time, sede).`, f: "", k: "mio contratto individuale lettera assunzione documento" },
   // --- busta
-  { c: "busta", q: "Quando mi pagano?", a: `Lo stipendio entra il <b>10 del mese dopo</b>; se il 10 è sabato, domenica o festivo, il giorno lavorativo prima. La busta di un mese contiene la paga di quel mese, ma straordinari e allunghi del <b>mese precedente</b>.`, f: "Prassi aziendale", k: "data pagamento accredito stipendio quando arriva" },
+  { c: "busta", q: "Quando mi pagano?", a: `Lo stipendio entra il <b>10 del mese dopo</b>; se il 10 è sabato, domenica o festivo, il giorno lavorativo prima. La busta di un mese contiene la <b>paga base di quel mese</b> e le <b>competenze del mese prima</b> (notturni, festivi, allunghi, straordinari, mancati riposo, buoni pasto). Esempio: il 10 novembre entra la busta di ottobre, con paga base di ottobre e competenze dei turni di settembre.`, f: "Prassi aziendale", k: "data pagamento accredito stipendio quando arriva" },
   { c: "busta", q: "Come si legge la busta paga?", a: `Dall'alto: dati tuoi e dell'azienda; presenze, ferie e permessi; elementi fissi (paga base, contingenza, scatti); il corpo con le voci del mese (+ competenze, − trattenute); contributi; tasse; TFR; in fondo il <b>netto</b>. Nella sezione <b>Busta paga</b> trovi ogni voce della tua busta spiegata.`, f: "", k: "leggere voci zone schema" },
   { c: "busta", q: "Quali sono le voci fisse e quelle variabili?", a: `<b>Fisse</b>: paga base, contingenza, scatti di anzianità, E.D.R.: uguali ogni mese. <b>Variabili</b>: maggiorazioni notturne e festive, straordinari, allunghi, indennità a giornata (turno, presenza, campo): dipendono dai turni fatti.`, f: "", k: "fisse variabili elementi retribuzione" },
   { c: "busta", q: "Come si calcola il netto?", a: `Lordo − contributi (circa 10%) = imponibile; − IRPEF (al netto delle detrazioni) − addizionali = netto; − trattenute personali (prestiti, sindacato, parcheggio) = quello che arriva sul conto.`, f: "", k: "netto lordo calcolo" },
@@ -5146,8 +5146,9 @@ function salPct(C) { const PC = k => nz(C[k]) / 100, has = k => String(C[k] == n
 function maggOrd(p, night, sun, hol) { return night && hol ? p.nottFest : night && sun ? p.nottDom : night ? p.nott : hol ? p.fest : sun ? p.dom : 0; }
 // ore in più di un giorno: entro la soglia (es. 8 h) sono ordinarie (allungo), oltre sono straordinario
 function salExtra(e) { return { piu: nz(e.piu) || (nz(e.str) + nz(e.all)), dove: e.dove === "prima" ? "prima" : "dopo" }; }
-// La busta del mese M contiene le retribuzioni di M (fisso, maggiorazioni, indennità, buoni) ma allunghi e straordinari del mese precedente (M-1).
-// Es.: lo stipendio che entra il 10 novembre è la busta di ottobre con allunghi e straordinari di settembre.
+// La busta del mese M contiene la paga base (fissa) di M e tutte le competenze del mese precedente (M-1), calcolate sui turni di M-1:
+// notturni, domeniche e festivi, allunghi, straordinari, mancati riposo, indennità a giornata e buoni pasto (1 per ogni turno di almeno 6 ore).
+// Es.: lo stipendio che entra il 10 novembre è la busta di ottobre: paga base di ottobre e competenze dei turni di settembre.
 // Data di pagamento della busta di un mese: il giorno indicato (di solito il 10) del mese successivo.
 // Se cade di sabato o domenica si paga il giorno prima (il 9); se è un festivo infrasettimanale, il giorno lavorativo prima.
 function salPagaData(m, C) {
@@ -5162,13 +5163,16 @@ function salProssimoAccredito(mesi, C, oggi) {
   for (const m of mesi || []) { const d = salPagaData(m, C); if (d < t0) continue; if (!best || d < best.d) best = { m, d, giorni: Math.round((d - t0) / 86400000) }; }
   return best;
 }
+function salCompTxt(a) { const C = SAL.cfg, cm = a.compM ? MESI_L[a.compM.month - 1] : "";
+  return `<b>Competenze dei turni di ${esc(cm)}</b>: 🍽️ ${a.buoni} buoni pasto${nz(C.buonoVal) ? " = " + eur(a.buoniVal) : ""} · 🌙 ${hfx(a.nott + a.ordNott + a.strNott)} h notturne${a.dom ? " · ☀️ " + hfx(a.dom) + " h di domenica" : ""}${a.fest ? " · 🎉 " + hfx(a.fest) + " h festive" : ""}${a.ordH ? " · ➕ " + hfx(a.ordH) + " h allungo" : ""}${a.strH ? " · ⏱ " + hfx(a.strH) + " h straordinario" : ""}${a.mrH ? " · 🔁 " + hfx(a.mrH) + " h mancati riposo" : ""}<br>Turni di ${esc(a.bustaM ? MESI_L[a.bustaM.month - 1] : "")}: ${a.giorni} giorni lavorativi${a.assenze ? ` (di cui ${a.assenze} di malattia, ferie o permesso)` : ""} · ${hfx(a.ore)} h`; }
 function salPrevM(m) { const py = m.month === 1 ? m.year - 1 : m.year, pmn = m.month === 1 ? 12 : m.month - 1; return salMonths().find(x => x.year === py && x.month === pmn) || null; }
 function salMese(m, opt) {
   opt = opt || {}; const pm = salPrevM(m);
-  const pr = !opt.noExtra && pm ? salMeseRaw(pm, {}) : null; // extra del mese precedente (tutto il mese è già in gran parte maturato)
+  // competenze del mese precedente (notturni, domeniche e festivi, indennità a giornata, buoni pasto; con gli extra anche allunghi, straordinari e mancati riposo)
+  const pr = pm ? salMeseRaw(pm, opt.noExtra ? { noExtra: true } : {}) : null;
   const own = !opt.noExtra ? salMeseRaw(m, opt) : null;       // extra di questo mese: finiscono nella busta del mese dopo
   const R = salMeseRaw(m, Object.assign({}, opt, { noExtra: true, pr }));
-  if (R) { R.prevM = pm; if (!opt.noExtra && !pr) { R.dispOrd = 0; R.dispFut = 0; } if (own) R.own = { ore: own.ore, nott: own.nott + own.ordNott + own.strNott, ordH: own.ordH, strH: own.strH }; }
+  if (R) { R.prevM = pm; R.compM = pr ? pm : m; R.bustaM = m; if (!opt.noExtra && !pr) { R.dispOrd = 0; R.dispFut = 0; } if (own) R.own = { ore: own.ore, nott: own.nott + own.ordNott + own.strNott, ordH: own.ordH, strH: own.strH }; }
   return R;
 }
 function salMeseRaw(m, opt) {
@@ -5230,7 +5234,7 @@ function salMeseRaw(m, opt) {
     if (c && c.kind === "lavoro" && !mrLab && dt >= todayMid) R.dispFut += Math.max(0, soglia - baseH - row.ord); // allungo ordinario ancora possibile (giorni da oggi)
     R.rows.push(row);
   });
-  if (opt.pr) { const q = opt.pr; R.ordH += q.ordH; R.vOrd += q.vOrd; R.ordNott += q.ordNott; R.strH += q.strH; R.vStr += q.vStr; R.strNott += q.strNott; R.mrH += q.mrH; R.vMR += q.vMR; R.dispOrd = q.dispOrd; R.dispFut = q.dispFut; R.prevRows = q.rows; }
+  if (opt.pr) { const q = opt.pr; R.ownVar = { buoni: R.buoni, nott: R.nott }; ["mNott", "mDom", "mFest", "nott", "dom", "fest", "ind", "sostInd", "buoni"].forEach(k => { R[k] = q[k]; }); R.ordH += q.ordH; R.vOrd += q.vOrd; R.ordNott += q.ordNott; R.strH += q.strH; R.vStr += q.vStr; R.strNott += q.strNott; R.mrH += q.mrH; R.vMR += q.vMR; R.dispOrd = q.dispOrd; R.dispFut = q.dispFut; R.prevRows = q.rows; }
   const dim = new Date(m.year, m.month, 0).getDate(), frac = opt.fino ? Math.max(0, Math.min(1, (opt.fino < new Date(m.year, m.month - 1, 1) ? 0 : opt.fino >= new Date(m.year, m.month, 0, 23, 59) ? dim : opt.fino.getDate()) / dim)) : 1;
   const voci = (C.voci || []).map(v => { const n = v.tipo === "giorno" ? (R.lav || 0) : v.tipo === "ora" ? R.ore : frac; return { n: v.n || "Voce", val: nz(v.v) * n, tass: v.tass || "normale" }; });
   const magg = R.mNott + R.mDom + R.mFest;
@@ -5303,19 +5307,19 @@ function renderSal() {
     const obTxt = salObBlock(all, m) + salAliqBlock(m);
     const nx = salProssimoAccredito(ms, C, new Date()), nxNet = nx ? salMese(nx.m).netto : 0;
     const nxTxt = nx ? `<div class="salgate"><div class="gd"><b>${nx.d.getDate()}</b><small>${esc(MESI_L[nx.d.getMonth()].slice(0, 3))}</small></div><div class="gt"><b>Prossimo accredito · ${nx.giorni === 0 ? "oggi" : nx.giorni === 1 ? "domani" : "tra " + nx.giorni + " giorni"}</b><br>busta di ${esc(MESI_L[nx.m.month - 1])} · netto stimato <b>${eur0(nxNet)}</b></div></div>` : "";
-    const warnPrev = all.prevM ? "" : `<p class="muted" style="font-size:13px;margin:0 0 8px;padding:8px;border:1px solid var(--line,#8886);border-radius:8px">⚠️ Manca il calendario di ${esc(MESI_L[(m.month + 10) % 12])}: allunghi, straordinari e mancati riposo della busta di ${esc(busta)} risultano a zero. Caricalo dalla pagina Carica.</p>`;
+    const warnPrev = all.prevM ? "" : `<p class="muted" style="font-size:13px;margin:0 0 8px;padding:8px;border:1px solid var(--line,#8886);border-radius:8px">⚠️ Manca il calendario di ${esc(MESI_L[(m.month + 10) % 12])}: le competenze della busta di ${esc(busta)} vengono da quei turni. Per ora allunghi, straordinari e mancati risultano a zero e notturni, festivi e buoni pasto li stimo dai turni di ${esc(busta)}. Caricalo dalla pagina Carica.</p>`;
     h += nxTxt + warnPrev + `<div class="salnav"><button class="mini" id="salp" ${idx <= 0 ? "disabled" : ""}>◀</button><b>${esc(MESI_L[m.month - 1])} ${m.year}</b><button class="mini" id="saln" ${idx >= ms.length - 1 ? "disabled" : ""}>▶</button></div>
       <div class="salbig"><span class="muted">Busta di ${esc(busta)} · netto stimato</span><div class="muted" style="font-size:13px">${pagaTxt}</div><div class="salnum" id="salnet">${eur0(all.netto)}</div>
         <div class="salbar" id="salbar">${salBar(all, fino, ob)}</div>
         <div class="salkpi"><span><b id="salk1">${eur0(prev.netto)}</b><br>previsto dalla griglia</span><span><b id="salk2">${eur0(fino.netto)}</b><br>maturato a oggi</span><span><b id="salk3">${eur0(all.netto)}</b><br>con gli extra</span></div>
         <div class="muted" style="font-size:13px;margin-top:6px" id="salwork">${salLavTxt(fino)}</div>
         ${salFineHtml(m)}
-        <div class="muted" style="font-size:13px;margin-top:6px" id="salbuo">🍽️ ${all.buoni} buoni pasto${nz(C.buonoVal) ? " = " + eur(all.buoniVal) : ""} · ${all.giorni} giorni lavorativi${all.assenze ? ` (di cui ${all.assenze} di malattia, ferie o permesso)` : ""} · ${hfx(all.ore)} h · 🌙 ${hfx(all.nott + all.ordNott + all.strNott)} h notturne${all.ordH ? " · ➕ " + hfx(all.ordH) + " h allungo" : ""}${all.strH ? " · ⏱ " + hfx(all.strH) + " h straordinario" : ""}</div>
+        <div class="muted" style="font-size:13px;margin-top:6px" id="salbuo">${salCompTxt(all)}</div>
         <div id="salobt">${obTxt}</div>
         <div class="fgrid" style="margin-top:8px"><div><label>🎯 Obiettivo netto del mese</label><input id="salob" inputmode="decimal" value="${esc(MM.obiettivo || "")}" placeholder="es. 1900"></div><div><label>Netto vero della busta</label><input id="salreal" inputmode="decimal" value="${esc(MM.nettoReale || "")}" placeholder="a fine mese"></div></div>
         ${nz(MM.nettoReale) ? `<p class="muted" style="font-size:13px">Differenza con la stima: <b>${(nz(MM.nettoReale) - all.netto >= 0 ? "+" : "") + eur(nz(MM.nettoReale) - all.netto)}</b>${C.mode !== "dettagliato" && all.lordo ? ` · la tua percentuale netta reale è circa ${Math.round(nz(MM.nettoReale) / all.lordo * 100)}%` : ""}</p>` : ""}
       </div>
-      <div class="sec">${all.prevM ? "Allunghi e straordinari di " + esc(MESI_L[all.prevM.month - 1]) : "Allunghi e straordinari"} · tocca un giorno per aggiungere ore in più</div><p class="muted" style="font-size:12px;margin:0 0 6px">Nella busta di ${esc(MESI_L[m.month - 1])} entrano le retribuzioni di ${esc(MESI_L[m.month - 1])} e gli allunghi e straordinari del mese prima${all.prevM ? "" : " (carica anche il mese precedente per segnarli)"}. Fino a ${hfx(all.soglia)} h di turno le ore in più sono ordinarie (allungo), oltre sono straordinario. Notturno, domenica e festivi li calcolo dall'orario.</p><div class="salrows">${(all.prevRows || []).filter(r => (r.c && r.c.kind === "lavoro") || r.piu).map(r => {
+      <div class="sec">${all.prevM ? "Competenze di " + esc(MESI_L[all.prevM.month - 1]) : "Competenze del mese prima"} · tocca un giorno per aggiungere ore in più</div><p class="muted" style="font-size:12px;margin:0 0 6px">Nella busta di ${esc(MESI_L[m.month - 1])} entrano la <b>paga base di ${esc(MESI_L[m.month - 1])}</b> e le <b>competenze dei turni del mese prima</b>: notturni, domeniche e festivi, allunghi, straordinari, mancati riposo e buoni pasto (1 per ogni turno di almeno ${esc(String(SET.buonoOre || 6))} ore)${all.prevM ? "" : " (carica anche il mese precedente)"}. Fino a ${hfx(all.soglia)} h di turno le ore in più sono allungo, oltre sono straordinario.</p><div class="salrows">${(all.prevRows || []).filter(r => (r.c && r.c.kind === "lavoro") || r.piu).map(r => {
         const wd = r.dt.toLocaleDateString("it-IT", { weekday: "short", day: "numeric" }), e = ((SAL.mesi[(all.prevM || {}).key] || {}).extra || {})[r.i + 1] || {};
         return `<details class="salrow" ${r.piu ? "open" : ""}><summary><span class="sd ${r.dt.getDay() === 0 || festivo(r.dt) ? "red" : ""}">${esc(wd)}</span><span>${r.c && r.c.kind === "lavoro" ? hhmm(r.c.start) + "–" + hhmm(r.c.end) : "riposo"}</span><span class="muted">${r.nott ? "🌙" + hfx(r.nott) + " " : ""}${r.buono ? "🍽️" : ""}${r.piu ? " +" + hfx(r.piu) + " h" : ""}${r.mr ? " 🔁 mancato riposo " + hfx(r.mr) + " h" : ""}</span></summary>
           ${salDayHtml(e, r, "sx" + (r.i + 1))}</details>`; }).join("")}</div>
@@ -5333,7 +5337,7 @@ function renderSal() {
   // eventi
   if ($("salp")) { $("salp").onclick = () => { SALM = ms[ms.indexOf(m) - 1].key; renderSal(); }; $("saln").onclick = () => { SALM = ms[ms.indexOf(m) + 1].key; renderSal(); }; }
   const live = SALLIVE = !m ? null : () => { const a = salMese(m), ob2 = nz((SAL.mesi[m.key] || {}).obiettivo); f = salMese(m, { fino: (() => { const t = new Date(); t.setHours(23, 59, 59, 0); return t; })(), ora: salOra() }); $("salwork").innerHTML = salLavTxt(f); $("salobt").innerHTML = salObBlock(a, m) + salAliqBlock(m); $("salbar").innerHTML = salBar(a, f, ob2); salTabLabel(); $("salnet").textContent = eur0(a.netto); $("salk1").textContent = eur0(salMese(m, { noExtra: true }).netto); $("salk2").textContent = eur0(f.netto); $("salk3").textContent = eur0(a.netto);
-    $("salbuo").textContent = `🍽️ ${a.buoni} buoni pasto${nz(SAL.cfg.buonoVal) ? " = " + eur(a.buoniVal) : ""} · ${a.giorni} giorni lavorativi${a.assenze ? ` (di cui ${a.assenze} di malattia, ferie o permesso)` : ""} · ${hfx(a.ore)} h · 🌙 ${hfx(a.nott + a.ordNott + a.strNott)} h notturne${a.ordH ? " · ➕ " + hfx(a.ordH) + " h allungo" : ""}${a.strH ? " · ⏱ " + hfx(a.strH) + " h straordinario" : ""}`; };
+    $("salbuo").innerHTML = salCompTxt(a); };
   out.querySelectorAll("input").forEach(i => { i.addEventListener("focus", () => SALT = true); i.addEventListener("blur", () => { SALT = false; }); });
   if ($("salfineok")) $("salfineok").onclick = async () => { const v = $("salfinet").value; if (!v) return; const t = new Date(), nm = findIn(m, P.name), i = t.getDate() - 1, c0 = nm && codesOf(m, nm)[i]; if (!c0 || c0.kind !== "lavoro") return;
     OV[ovKey(m, nm, i)] = { tipo: "variazione", inizio: hhmm(c0.start), fine: v, nota: "Fine turno reale" }; await saveOv(); renderAll(); };

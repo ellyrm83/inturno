@@ -124,3 +124,10 @@ test("mancato riposo scelto a mano dal calendario (anche su un giorno senza R1/R
   api.OV["2026-11:11"] = { tipo: "variazione", inizio: "15:00", fine: "21:00", mr: "R1" };
   const b = api.salMese(dic); vicino(b.mrH, 6, "ore"); vicino(b.vMR, 6 * 10 * 2, "importo R1 al 100%"); vicino(b.ordH, 0, "non è allungo");
 });
+
+test("busta di ottobre: paga base di ottobre, notturni e buoni pasto dai turni di settembre", () => {
+  const api = nuovo(), set = mese(2026, 9, { 3: "@15:00-21:00", 4: "@15:00-21:00", 5: "@08:00-12:00" }), ott = mese(2026, 10, { 10: "@06:00-12:00" }); aggiungi(api, set, ott);
+  const b = api.salMese(ott);
+  vicino(b.nott, 2, "2 ore notturne di settembre (20-21 due volte)"); vicino(b.buoni, 2, "2 turni di settembre da almeno 6 ore");
+  vicino(b.mNott, 2 * 10 * 0.5, "maggiorazione notturna di settembre"); vicino(b.fisso, 1650, "paga base di ottobre");
+});
