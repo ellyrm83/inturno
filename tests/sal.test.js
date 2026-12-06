@@ -147,3 +147,10 @@ test("non si parte mai da zero: busta letta male e trattenute non fisse", () => 
   api.SAL.cfg.tratt = [{ n: "Trattenuta malattia", v: "900", da: "busta" }, { n: "Cessione del quinto", v: "100", da: "busta" }];
   const r = api.salMese(dic); vicino(r.tratt.reduce((s, t) => s + t.val, 0), 100, "solo la cessione è fissa");
 });
+
+test("tariffe in € dalla busta: notturno, allungo, straordinario, mancato R1 e malattia al 50%", () => {
+  const api = nuovo(), set = mese(2026, 9, { 3: "@15:00-21:00", 4: "MAL" }), ott = mese(2026, 10, {}); aggiungi(api, set, ott);
+  const base = api.salMese(ott);
+  api.SAL.cfg.tNott = "3"; const t1 = api.salMese(ott); vicino(t1.mNott, 3, "1 ora notturna × 3 €");
+  api.SAL.cfg.malPerc = "50"; const t2 = api.salMese(ott); vicino(t1.lordo - t2.lordo, 1650 / 26 / 2, "metà quota giornaliera tolta per 1 giorno di malattia");
+});

@@ -5158,6 +5158,13 @@ const NIGHT = hh => { const nDa = tHm(SET.nDa || "20:00"), nA = tHm(SET.nA || "0
 function salPct(C) { const PC = k => nz(C[k]) / 100, has = k => String(C[k] == null ? "" : C[k]).trim() !== "";
   return { nott: PC("percNott"), dom: PC("percDom"), fest: PC("percFest"), nottDom: has("percNottDom") ? PC("percNottDom") : PC("percNott") + PC("percDom"), nottFest: has("percNottFest") ? PC("percNottFest") : PC("percNott") + PC("percFest"),
     all: PC("percAll"), str: PC("percStr"), strNott: has("percStrNott") ? PC("percStrNott") : PC("percStr") + PC("percNott"), strFest: has("percStrFest") ? PC("percStrFest") : PC("percStr") + Math.max(PC("percFest"), PC("percDom")) }; }
+// tariffa in € scritta (presa dalla busta o a mano): se c'è, vince sulla percentuale
+function salT(C, k) { const v = C[k]; return String(v == null ? "" : v).trim() !== "" && nz(v) > 0 ? nz(v) : null; }
+function salMaggVal(C, p, po, q, n, su, ho) { const T = k => salT(C, k), sum = (a, b) => (T(a) != null || T(b) != null) ? (T(a) || 0) + (T(b) || 0) : null;
+  const t = n && ho ? (T("tNottFest") ?? sum("tNott", "tFest")) : n && su ? (T("tNottDom") ?? sum("tNott", "tDom")) : n ? T("tNott") : ho ? T("tFest") : su ? T("tDom") : 0;
+  return t != null ? q * t : q * po * maggOrd(p, n, su, ho); }
+function salStrVal(C, p, po, q, n, fe) { const T = k => salT(C, k), t = n && fe ? Math.max(T("tStrNott") || 0, T("tStrFest") || 0) || null : n ? T("tStrNott") : fe ? T("tStrFest") : T("tStr");
+  if (t != null) return q * t; const pc = n && fe ? Math.max(p.strNott, p.strFest) : n ? p.strNott : fe ? p.strFest : p.str; return q * po * (1 + pc); }
 function maggOrd(p, night, sun, hol) { return night && hol ? p.nottFest : night && sun ? p.nottDom : night ? p.nott : hol ? p.fest : sun ? p.dom : 0; }
 // ore in più di un giorno: entro la soglia (es. 8 h) sono ordinarie (allungo), oltre sono straordinario
 function salExtra(e) { return { piu: nz(e.piu) || (nz(e.str) + nz(e.all)), dove: e.dove === "prima" ? "prima" : "dopo" }; }
@@ -5227,35 +5234,36 @@ function salMeseRaw(m, opt) {
       for (let t = c.start; t < c.end - 1e-6; t += 0.25) slot(t, Math.min(0.25, c.end - t), (q, n, su, ho) => {
         if (mrLab) return; // mancato riposo: pagato sotto a percentuale propria
         if (autoIv.some(v => t >= v[0] - 1e-6 && t < v[1] - 1e-6)) return; // conteggiata sotto come allungo
-        const v = q * po * maggOrd(p, n, su, ho); if (n) { row.nott += q; } if (su) row.dom += q; if (ho) row.fest += q;
+        const v = salMaggVal(C, p, po, q, n, su, ho); if (n) { row.nott += q; } if (su) row.dom += q; if (ho) row.fest += q;
         if (ho) R.mFest += v; else if (su) R.mDom += v; else R.mNott += v; });
       R.nott += row.nott; R.dom += row.dom; R.fest += row.fest;
       R.ind += nz(C.ind1) + nz(C.ind2); R.sostInd += nz(C.ind1);
       if (c.hours >= nz(SET.buonoOre || 6)) { row.buono = true; R.buoni++; }
-      if (!opt.noExtra && mrLab) { const pcv = (mrLab === "R1" ? nz(C.percMR1) : mrLab === "R2" ? nz(C.percMR2) : 0) || nz(C.percMR), f = pcv ? pcv / 100 : p.strFest; R.mrH += c.hours; R.vMR += c.hours * po * (1 + f); row.mr = c.hours; }
+      if (!opt.noExtra && mrLab) { const tm = mrLab === "R2" ? salT(C, "tMR2") : salT(C, "tMR1"), pcv = (mrLab === "R1" ? nz(C.percMR1) : mrLab === "R2" ? nz(C.percMR2) : 0) || nz(C.percMR), f = pcv ? pcv / 100 : p.strFest; R.mrH += c.hours; R.vMR += tm != null ? c.hours * tm : c.hours * po * (1 + f); row.mr = c.hours; }
       if (!opt.noExtra && (X.piu > 0 || autoIv.length)) { // ore in più attaccate al turno (dopo la fine o prima dell'inizio) + parte aggiunta da variazioni
         const ivs = autoIv.map(v => [v[0], v[1] - v[0]]); if (X.piu > 0) ivs.push([X.dove === "prima" ? c.start - X.piu : c.end, X.piu]);
         const ordCap = Math.max(0, soglia - baseH); let ordUsed = 0;
         ivs.forEach(([t0, len]) => { for (let t = t0; t < t0 + len - 1e-6; t += 0.25) slot(t, Math.min(0.25, t0 + len - t), (q, n, su, ho) => {
           // prima del turno: le prime ore in più sono quelle più lontane; contiamo come ordinarie le ore fino a raggiungere la soglia
           const isOrd = ordUsed + q <= ordCap + 1e-6; if (isOrd) ordUsed += q;
-          if (isOrd) { row.ord += q; R.ordH += q; R.vOrd += q * po * (1 + p.all + maggOrd(p, n, su, ho)); if (n) { R.ordNott += q; row.xNott += q; } }
-          else { const pc = n && (su || ho) ? Math.max(p.strNott, p.strFest) : n ? p.strNott : (su || ho) ? p.strFest : p.str; row.str += q; R.strH += q; R.vStr += q * po * (1 + pc); if (n) { R.strNott += q; row.xNott += q; } } }); });
+          if (isOrd) { row.ord += q; R.ordH += q; const ta = salT(C, "tAll"); R.vOrd += ta != null ? q * ta + salMaggVal(C, p, po, q, n, su, ho) : q * po * (1 + p.all + maggOrd(p, n, su, ho)); if (n) { R.ordNott += q; row.xNott += q; } }
+          else { row.str += q; R.strH += q; R.vStr += salStrVal(C, p, po, q, n, su || ho); if (n) { R.strNott += q; row.xNott += q; } } }); });
       }
     } else if (c && (c.kind === "assenza" || c.kind === "ferie")) { // malattia, 104, ferie: giorno lavorativo pagato, senza buono pasto
-      R.giorni++; R.assenze = (R.assenze || 0) + 1;
-      if (X.piu > 0) { row.str = X.piu; R.strH += X.piu; R.vStr += X.piu * po * (1 + p.str); }
+      R.giorni++; R.assenze = (R.assenze || 0) + 1; if (/MAL/i.test(String(c.label || ""))) { R.mal = (R.mal || 0) + 1; row.mal = true; }
+      if (X.piu > 0) { row.str = X.piu; R.strH += X.piu; R.vStr += salStrVal(C, p, po, X.piu, false, false); }
     } else if (X.piu > 0) { // ore in un giorno di riposo: tutto straordinario
-      const su = dt.getDay() === 0, ho = festivo(dt), pc = su || ho ? p.strFest : p.str; row.str = X.piu; R.strH += X.piu; R.vStr += X.piu * po * (1 + pc);
+      const su = dt.getDay() === 0, ho = festivo(dt); row.str = X.piu; R.strH += X.piu; R.vStr += salStrVal(C, p, po, X.piu, false, su || ho);
     }
     if (c && c.kind === "lavoro" && !mrLab && dt >= todayMid) R.dispFut += Math.max(0, soglia - baseH - row.ord); // allungo ordinario ancora possibile (giorni da oggi)
     R.rows.push(row);
   });
-  if (opt.pr) { const q = opt.pr; R.ownVar = { buoni: R.buoni, nott: R.nott }; ["mNott", "mDom", "mFest", "nott", "dom", "fest", "ind", "sostInd", "buoni"].forEach(k => { R[k] = q[k]; }); R.ordH += q.ordH; R.vOrd += q.vOrd; R.ordNott += q.ordNott; R.strH += q.strH; R.vStr += q.vStr; R.strNott += q.strNott; R.mrH += q.mrH; R.vMR += q.vMR; R.dispOrd = q.dispOrd; R.dispFut = q.dispFut; R.prevRows = q.rows; }
+  if (opt.pr) { const q = opt.pr; R.ownVar = { buoni: R.buoni, nott: R.nott }; ["mNott", "mDom", "mFest", "nott", "dom", "fest", "ind", "sostInd", "buoni", "mal"].forEach(k => { R[k] = q[k]; }); R.ordH += q.ordH; R.vOrd += q.vOrd; R.ordNott += q.ordNott; R.strH += q.strH; R.vStr += q.vStr; R.strNott += q.strNott; R.mrH += q.mrH; R.vMR += q.vMR; R.dispOrd = q.dispOrd; R.dispFut = q.dispFut; R.prevRows = q.rows; }
   const dim = new Date(m.year, m.month, 0).getDate(), frac = opt.fino ? Math.max(0, Math.min(1, (opt.fino < new Date(m.year, m.month - 1, 1) ? 0 : opt.fino >= new Date(m.year, m.month, 0, 23, 59) ? dim : opt.fino.getDate()) / dim)) : 1;
   const voci = (C.voci || []).map(v => { const n = v.tipo === "giorno" ? (R.lav || 0) : v.tipo === "ora" ? R.ore : frac; return { n: v.n || "Voce", val: nz(v.v) * n, tass: v.tass || "normale" }; });
   const magg = R.mNott + R.mDom + R.mFest;
-  const fisso = salFisso(C, m) * frac, lordo = fisso + magg + R.ind + R.vOrd + R.vStr + R.vMR + voci.reduce((a, v) => a + v.val, 0) + nz(M.altreComp) * frac;
+  const malPc = String(C.malPerc == null ? "" : C.malPerc).trim() === "" ? 100 : Math.min(100, Math.max(0, nz(C.malPerc))), malTolta = (R.mal || 0) * salFisso(C, m) / 26 * (1 - malPc / 100); R.malTolta = malTolta;
+  const fisso = salFisso(C, m) * frac, lordo = -malTolta + fisso + magg + R.ind + R.vOrd + R.vStr + R.vMR + voci.reduce((a, v) => a + v.val, 0) + nz(M.altreComp) * frac;
   const sostBase = magg + R.sostInd + voci.filter(v => v.tass === "sost").reduce((a, v) => a + v.val, 0), esente = voci.filter(v => v.tass === "esente").reduce((a, v) => a + v.val, 0);
   const N = salNet(lordo, sostBase, esente, m.month, M, frac);
   return Object.assign(R, { fisso, magg, voci, lordo, sostBase, esente, netto: N.netto, D: N.D, tratt: N.tratt, buoniVal: R.buoni * nz(C.buonoVal), name, soglia });
@@ -5357,6 +5365,7 @@ function renderSal() {
         <div class="fgrid"><div><label>Altre competenze del mese</label><input data-mm="altreComp" inputmode="decimal" value="${esc(MM.altreComp || "")}" placeholder="0"></div><div><label>Altre trattenute del mese</label><input data-mm="altreTratt" inputmode="decimal" value="${esc(MM.altreTratt || "")}" placeholder="0"></div></div></details>`;
   }
   { const fb = salFissoBusta(m || null); if (fb || !(nz(C.fisso) > 400)) h += fb ? `<div class="salwarn">ℹ️ Paga fissa presa dall'ultima busta (${esc(MESI_L[+fb.k.slice(5) - 1])} ${fb.k.slice(0, 4)}): <b>${eur(fb.v)}</b> lordi (${fb.da === "retribuzione" ? "voce Retribuzione della busta" : "paga base, contingenza, scatti"}). Le buste degli anni passati restano nell'archivio delle voci ma non entrano nel calcolo. Quando carichi la busta nuova, il prospetto si aggiorna da solo.</div>` : `<div class="salwarn err">⚠️ Manca la <b>retribuzione mensile fissa</b>: per questo lo stipendio stimato è troppo basso. Carica l'ultima busta paga oppure scrivila in ⚙️ Dati della busta paga → Retribuzione mensile lorda.</div>`; }
+  h += salTariffeHtml();
   h += salBusteHtml();
   h += `<details class="more" id="salcfg"><summary>⚙️ Dati della busta paga</summary>${salCfgHtml()}</details>
     <details class="more"><summary>🔐 PIN e copia di sicurezza</summary>
@@ -5550,7 +5559,7 @@ async function salImportMolte(fs, say) {
   say = say || (() => {}); salLoad(); if (!SAL.cfg.on) { SAL.cfg.on = true; salSave(); }
   const ok = [], ko = [];
   for (let i = 0; i < fs.length; i++) { const f = fs[i]; say(`Leggo la busta ${i + 1} di ${fs.length}: ${f.name || ""}`);
-    try { const z = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || "") ? salParseZucchetti(await salPdfRows(f)) : null; if (z && z.righe.length > 3) { const d = salZuToImport(z); ok.push({ d, f, k: d.mese && /^(\d{1,2})\/(\d{4})$/.test(d.mese) ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "0000-00" }); } else ko.push(f.name || "file"); }
+    try { const z = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || "") ? await (async () => { const pg = await salPdfRows(f), z = salParseZucchetti(pg); if (z) z.scatto = salScattoDa(pg); return z; })() : null; if (z && z.righe.length > 3) { const d = salZuToImport(z); ok.push({ d, f, k: d.mese && /^(\d{1,2})\/(\d{4})$/.test(d.mese) ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "0000-00" }); } else ko.push(f.name || "file"); }
     catch (e) { console.warn(e); ko.push(f.name || "file"); } }
   ok.sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0);
   const fatte = [];
@@ -5561,7 +5570,7 @@ async function salImportMolte(fs, say) {
 }
 async function salImport(f) {
   const box = $("salimp"); if (!box) return; box.innerHTML = `<p class="muted"><span class="busy"></span>Leggo la busta paga qui sul telefono…</p>`;
-  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || "")) { try { const z = salParseZucchetti(await salPdfRows(f)); if (z && z.righe.length > 3) { SALZU = salZuToImport(z); salZuDraw(); return; } } catch (e) { console.warn(e); } }
+  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || "")) { try { const z = await (async () => { const pg = await salPdfRows(f), z = salParseZucchetti(pg); if (z) z.scatto = salScattoDa(pg); return z; })(); if (z && z.righe.length > 3) { SALZU = salZuToImport(z); salZuDraw(); return; } } catch (e) { console.warn(e); } }
   try { const eng = await ocrEngine(t => { const e = $("salimp"); if (e) e.innerHTML = `<p class="muted"><span class="busy"></span>${esc(t)}</p>`; }); if (eng.words) { const e0 = $("salimp"); if (e0) e0.innerHTML = `<p class="muted"><span class="busy"></span>Leggo la busta qui sul telefono… (una foto può richiedere un minuto)</p>`; const PG = []; for (const cv of [].concat(await ocrCanvas(f))) PG.push(salWordsToRows(await eng.words(salPrep(cv)))); const z = salParseZucchetti(PG); if (z && z.righe.length > 3) { SALZU = salZuToImport(z); SALZU.note = "Letta da foto: controlla bene gli importi. " + SALZU.note; salZuDraw(); return; } } } catch (e) { console.warn(e); }
   let items = []; try { items = salParseBusta(await salPdfLines(f)); } catch (e) { box.innerHTML = `<p class="err">Lettura non riuscita: ${esc(e && e.message || String(e))}</p>`; return; }
   if (!items.length) { box.innerHTML = `<p class="err">Non ho riconosciuto voci in questo file. Se è una foto, prova con il PDF originale; altrimenti compila le voci qui sotto.</p>`; return; }
@@ -5585,6 +5594,15 @@ function salImpDraw() {
   };
 }
 
+function salTariffeHtml() {
+  const C = SAL.cfg, f = (k, l, ph) => `<div><label>${l}</label><input data-sc="${k}" value="${esc(C[k] == null ? "" : C[k])}" placeholder="${ph || ""}"></div>`;
+  return `<details class="more" open><summary>📋 Voci che cambiano lo stipendio</summary>
+    <p class="muted" style="font-size:13px;margin:6px 0">Cifre in <b>€ all'ora</b> prese dall'ultima busta (colonna importo unitario). Restano uguali finché non cambia il contratto. Puoi scriverle o correggerle tu: vincono sulle percentuali.${C.prossScatto ? ` · 📈 Prossimo scatto di anzianità: <b>${esc(C.prossScatto)}</b>` : ""}</p>
+    <div class="sec">Sulle ore del turno (solo la maggiorazione)</div><div class="fgrid">${f("tNott", "Notturno €/h", "es. 2,85")}${f("tDom", "Domenica €/h", "")}${f("tFest", "Festivo €/h", "")}${f("tNottDom", "Notte di domenica €/h", "vuoto = somma")}${f("tNottFest", "Notte festiva €/h", "vuoto = somma")}</div>
+    <div class="sec">Ore in più</div><div class="fgrid">${f("tAll", "Allungo €/h (fino a " + hfx(nz(C.soglia) || 8) + " h di turno)", "")}${f("tStr", "Straordinario €/h (oltre)", "")}${f("tStrNott", "Straordinario notturno €/h", "")}${f("tStrFest", "Straordinario festivo/domenica €/h", "")}</div>
+    <div class="sec">Riposi lavorati e malattia</div><div class="fgrid">${f("tMR1", "Mancato R1 €/h", "")}${f("tMR2", "Mancato R2 €/h", "")}${f("malPerc", "Malattia pagata al %", "100")}</div>
+    <p class="muted" style="font-size:12px">Se una cifra è vuota uso la percentuale in "⚙️ Dati della busta paga". Malattia sotto il 100%: tolgo la parte non pagata (paga base ÷ 26 × giorni di malattia del mese delle competenze).</p></details>`;
+}
 function salBusteHtml() {
   const B = (SAL && SAL.buste) || {}, ks = Object.keys(B).sort().reverse(); if (!ks.length) return "";
   const eur = v => v == null || v === "" ? "" : (typeof v === "number" ? v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : esc(String(v)));
@@ -5611,6 +5629,7 @@ async function salPdfRows(f) {
   }
   return pages;
 }
+function salScattoDa(pages) { try { const t = pages.flat().map(r => (r.it || []).map(i => i.s).join(" ")).join(" ").toUpperCase().replace(/\s+/g, " "); const m = t.match(/PROSS\w*\.?\s*:?\s*(\d{4})\s*[\/\-.]\s*(\d{1,2})/) || t.match(/PROSS\w*\.?\s*:?\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/); if (!m) return null; const [y, mo] = m[1].length === 4 ? [m[1], m[2]] : [m[2], m[1]]; return mo.padStart(2, "0") + "/" + y; } catch (e) { return null; } }
 function salParseZucchetti(pages) {
   // lettore generico a colonne: Zucchetti, TeamSystem, Inaz, ADP, Paghe Web… (PDF con testo)
   const all = pages.flat();
@@ -5705,6 +5724,14 @@ function salZuToImport(z) {
   if (fx && fx > 400) d.voci.fisso = fx;
   const nott = body.find(r => /NOTT/i.test(r.n) && /%/.test(r.n) && !/STRAORD/i.test(r.n) && r.unit); if (nott) { const p = +(nott.n.match(/(\d{1,3})\s*%/) || [])[1]; if (p) { d.voci.percNott = p; d.voci.pagaOra = Math.round(nott.unit / (p / 100) * 100) / 100; } }
   for (const [re, k] of [[/NOTT.*(DOM)|DOM.*NOTT/i, "percNottDom"], [/NOTT.*FEST|FEST.*NOTT/i, "percNottFest"], [/DOMENIC/i, "percDom"], [/FESTIV/i, "percFest"], [/STRAORD.*NOT/i, "percStrNott"], [/STRAORD.*FEST/i, "percStrFest"], [/STRAORD/i, "percStr"]]) { const r = body.find(r => re.test(r.n) && /%/.test(r.n) && (k.startsWith("percStr") || !/STRAORD/i.test(r.n)) && (k.includes("Nott") || k.startsWith("percStr") || !/NOTT/i.test(r.n))); if (r && !d.voci[k]) { const p = +(r.n.match(/(\d{1,3})\s*%/) || [])[1]; if (p) d.voci[k] = p; if (!d.voci.pagaOra && r.unit && p) d.voci.pagaOra = Math.round(r.unit / (p / 100) * 100) / 100; } }
+  // tariffe in € (all'ora) delle voci variabili, prese dalla colonna "importo unitario" della busta: notturno, domenica, festivo, allungo, straordinari, mancati riposi
+  const TAR = [[/STRAORD.*NOTT|NOTT.*STRAORD/i, "tStrNott"], [/STRAORD.*(FEST|DOM)|(FEST|DOM).*STRAORD/i, "tStrFest"], [/STRAORD/i, "tStr"], [/ALLUNG|SUPPLEMENT|ECCEDENT|ORE\s+(ORD\w*\s+)?AGG|LAV\w*\s+AGG/i, "tAll"],
+    [/(MANC|RIP|R\.?\s?2).*(R\.?\s?2\b|\b2\b)|\bMR\s?2\b/i, "tMR2"], [/(MANC|RIP|R\.?\s?1).*(R\.?\s?1\b|\b1\b)|\bMR\s?1\b/i, "tMR1"], [/MANC\w*\.?\s*RIP|RIP\w*\.?\s*(MANC|LAVOR)/i, "tMR"],
+    [/NOTT.*FEST|FEST.*NOTT/i, "tNottFest"], [/NOTT.*DOM|DOM.*NOTT/i, "tNottDom"], [/NOTT/i, "tNott"], [/DOMEN/i, "tDom"], [/FESTIV/i, "tFest"]];
+  for (const r of body) { if (r.unit == null || r.comp == null || !(r.unit > 0 && r.unit < 200) || paired.has(r) || /(^|[^A-Z])IND(\.|ENNIT)|EX\s*FEST|FERIE|PERM|ROL\b|BUON|TICKET/i.test(r.n)) continue;
+    const e = TAR.find(([re]) => re.test(r.n)); if (e && d.voci[e[1]] == null) d.voci[e[1]] = Math.round(r.unit * 10000) / 10000; }
+  if (d.voci.tMR != null) { if (d.voci.tMR1 == null) d.voci.tMR1 = d.voci.tMR; if (d.voci.tMR2 == null) d.voci.tMR2 = d.voci.tMR; delete d.voci.tMR; }
+  if (z.scatto) d.voci.prossScatto = z.scatto;
   // contributi a carico dipendente
   const aliq = r => { const p = r.n.match(/(\d{1,2},\d{1,3})\s*%/); if (p) return num2(p[1]); const v = r.fig != null ? r.fig : r.unit; return v != null && v < 15 ? v : (r.tratt && r.unit > 100 ? Math.round(r.tratt / r.unit * 100000) / 1000 : null); };
   const isC = r => (r.sec === "contrib" || /INPS|\bIVS\b|FPLD|CONTRIB|\bFIS\b|CIGS|F\.?\s?SOLID/i.test(r.n)) && r.tratt != null && !/c\/AZ|AZIEND|DATORE/i.test(r.n);
