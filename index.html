@@ -420,7 +420,7 @@ html.xmas #hbach .board{border-color:#2E7D4F}
 .salwarn{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13.5px;background:var(--accs)}.salwarn.err{background:#FDE8E8;color:#8E1C24}
 .faqi{border-top:1px solid var(--line);padding:2px 0}.faqi>summary{cursor:pointer;padding:10px 2px;font-weight:600;font-size:15px;list-style:none;display:flex;gap:8px}.faqi>summary::-webkit-details-marker{display:none}.faqi[open]>summary{color:var(--acc)}.faqc{flex:none}.faqa{padding:0 4px 10px 28px;font-size:14px;line-height:1.45}
 .dlask{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9999}.dlbox{background:var(--card,#fff);border-radius:16px;padding:18px;max-width:300px;text-align:center;display:flex;flex-direction:column;gap:8px}
-#salkpi{display:block}.salkt{display:flex;flex-direction:column;gap:2px}.salkr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dotted color-mix(in srgb,var(--ink) 18%,transparent)}.salkr span{display:flex;flex-direction:column;font-size:14px}.salkr small{font-size:11px;opacity:.7}.salkr b{white-space:nowrap;font-size:16px}.salkr.neg b{color:var(--acc)}.salkr.sub{font-weight:600}.salkr.pos b{color:#2e7d4f}.salkr.tot{border-bottom:0;border-top:2px solid color-mix(in srgb,var(--ink) 30%,transparent);margin-top:2px}.salkr.tot b{font-size:20px}
+#salkpi{display:block}.salkt{display:flex;flex-direction:column;gap:2px}.salkr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dotted color-mix(in srgb,var(--ink) 18%,transparent)}.salkr span{display:flex;flex-direction:column;font-size:14px}.salkr small{font-size:11px;opacity:.7}.salkpi .salkr b{white-space:nowrap;font-size:16px;order:0}.salkr.neg b{color:var(--acc)}.salkr.sub{font-weight:600}.salkr.pos b{color:#2e7d4f}.salkr.tot{border-bottom:0;border-top:2px solid color-mix(in srgb,var(--ink) 30%,transparent);margin-top:2px}.salkr.tot b{font-size:20px}
 .oggib.comp{background:color-mix(in srgb,#f6c445 22%,var(--card,#fff));display:flex;flex-direction:column;gap:2px}
 [data-mens],[data-pv],[data-pc],[data-pr],#alccnl,.chip{cursor:pointer}
 </style>
@@ -5390,7 +5390,7 @@ function salNettoBusta(m) { try { const b = (SAL.buste || {})[m.year + "-" + Str
 function salNette(a) { const tr = (a.tratt || []).reduce((s, t) => s + t.val, 0), r = a.lordo > 0 ? (a.netto + tr) / a.lordo : 0, comp = (a.lordo - a.fisso) * r; return { base: a.netto - comp, comp, tr }; }
 // schema chiaro del netto: paga base netta, spese fisse, paga base senza spese fisse, competenze, totale
 function salKpiHtml(a, busta) { const N = salNette(a), bt = N.base + N.tr, cm = a.compM ? MESI_L[a.compM.month - 1] : "", r = (l, v, cl, sub) => `<div class="salkr ${cl || ""}"><span>${l}${sub ? `<small>${sub}</small>` : ""}</span><b>${v}</b></div>`;
-  return `<div class="salkt">${r(`Paga base di ${esc(busta)} netta`, eur0(bt), "", "tolti contributi e tasse")}
+  return `<div class="salkt">${r(`Paga base di ${esc(busta)} netta`, eur0(bt), "", `lorda ${eur0(a.fisso)}, tolti contributi e tasse${a.perc ? ` (resta il ${String(Math.round(a.perc * 10) / 10).replace(".", ",")}%, come nelle tue buste)` : ""}`)}
     ${N.tr ? r("− Spese fisse", "− " + eur0(N.tr), "neg", (a.tratt || []).map(t => esc(t.n) + " " + eur0(t.val)).join(" · ")) + r("= Paga base netta senza le spese fisse", eur0(N.base), "sub") : ""}
     ${r(`+ Competenze maturate`, "+ " + eur0(N.comp), "pos", `turni di ${esc(cm)}: notti, festivi, allunghi, straordinari, mancati… (nette)`)}
     ${r("= Totale retribuzione netta", eur0(a.netto), "tot", "quello che arriva sul conto")}</div>
@@ -5479,17 +5479,17 @@ function salMeseRaw(m, opt) {
   const fisso = salFisso(C, m) * frac, lordo = -malTolta + fisso + magg + R.ind + R.vOrd + R.vStr + R.vMR + voci.reduce((a, v) => a + v.val, 0) + nz(M.altreComp) * frac;
   const sostBase = magg + R.sostInd + voci.filter(v => v.tass === "sost").reduce((a, v) => a + v.val, 0), esente = voci.filter(v => v.tass === "esente").reduce((a, v) => a + v.val, 0);
   const N = salNet(lordo, sostBase, esente, m.month, M, frac);
-  return Object.assign(R, { fisso, magg, voci, lordo, sostBase, esente, netto: N.netto, D: N.D, tratt: N.tratt, buoniVal: R.buoni * nz(C.buonoVal), name, soglia });
+  return Object.assign(R, { fisso, magg, voci, lordo, sostBase, esente, netto: N.netto, D: N.D, tratt: N.tratt, perc: N.perc, buoniVal: R.buoni * nz(C.buonoVal), name, soglia });
 }
 // Paga fissa del mese: somma degli elementi fissi (paga base, contingenza, scatti, E.D.R.…) dell'ultima busta caricata fino a quel mese.
 function salFissoBusta(m) {
   const B = (SAL && SAL.buste) || {}, lim = m ? m.year + "-" + String(m.month).padStart(2, "0") : "9999-99";
   const all = Object.keys(B).filter(k => /^\d{4}-\d{2}$/.test(k)).sort(), ks = all.filter(k => k <= lim), ord = (ks.length ? ks : all).slice().reverse();
-  const val = b => { const el = (b.el || []).filter(e => e && nz(e.v) > 0), t = el.reduce((a, e) => a + nz(e.v), 0); if (t > 400) return { v: t, da: "elementi fissi" };
+  const val = b => { const el = (b.el || []).filter(e => e && nz(e.v) > 0), t = el.reduce((a, e) => a + nz(e.v), 0); if (t > 400) return { v: t, da: "elementi fissi", voci: el.map(e => ({ n: e.n || "Voce", v: nz(e.v) })) };
     if (nz(b.totEl) > 400) return { v: nz(b.totEl), da: "elementi fissi" };
     const rr = (b.righe || []).filter(r => r && nz(r.piu) > 0 && (r.cat === "fissa" || /RETRIBUZ(?!.*TFR)|STIPENDIO|PAGA BASE|MINIMO|CONTINGENZA|SCATTI|SUPER ?MINIMO|E\.?D\.?R|AD PERSONAM/i.test(r.n || "")) && !/TFR|ARRETR|UNA TANTUM|13|14|MENSILIT/i.test(r.n || ""));
-    const t2 = rr.reduce((a, r) => a + nz(r.piu), 0); if (t2 > 400) return { v: t2, da: "retribuzione" }; return null; };
-  for (const k of ord) { const x = val(B[k]); if (x) return { v: Math.round(x.v * 100) / 100, k, da: x.da }; }
+    const t2 = rr.reduce((a, r) => a + nz(r.piu), 0); if (t2 > 400) return { v: t2, da: "retribuzione", voci: rr.map(r => ({ n: r.n, v: nz(r.piu) })) }; return null; };
+  for (const k of ord) { const x = val(B[k]); if (x) return { v: Math.round(x.v * 100) / 100, k, da: x.da, voci: x.voci || [] }; }
   return null;
 }
 // paga fissa dalla tabella dei minimi per livello (se non c'è ancora una busta con la paga base)
@@ -5501,10 +5501,15 @@ function salFisso(C, m) { const b = salFissoBusta(m), c = nz(C.fisso), l = salFi
   return v; }
 const TRATT_FISSE = /CESSION|QUINTO|PRESTIT|DELEG|SINDAC|\bSIND|QUOTA|PARCHEG|MENSA|ASSICUR|POLIZZ|ABBONAM|PIGNOR|FINANZIAM|MUTUO|CRAL|CIRCOLO/i;
 function salTrattOk(t) { return t && (t.man || TRATT_FISSE.test(t.n || "")); }
+// quanto del lordo resta netto (prima delle spese fisse), dalle buste vere: mediana delle ultime 6, esclusi i mesi strani (conguagli, rimborsi)
+function salPercBuste() { try { const B = SAL.buste || {}, L = Object.keys(B).filter(k => /^\d{4}-\d{2}$/.test(k)).sort().reverse().map(k => { const b = B[k], lo = nz(b.lordo), ne = nz(b.netto); if (!(lo > 500 && ne > 0)) return null;
+      const tr = (b.righe || []).filter(r => r && r.cat === "trattenute" && r.meno != null && TRATT_FISSE.test(r.n || "")).reduce((x, r) => x + nz(r.meno), 0); const p = (ne + tr) / lo * 100; return p > 55 && p < 90 ? p : null; }).filter(x => x != null).slice(0, 6).sort((a, b) => a - b);
+    if (!L.length) return null; return L[Math.floor(L.length / 2)]; } catch (e) { return null; } }
 function salNet(lordo, sostBase, esente, month, M, frac) {
   const C = SAL.cfg, PC = k => nz(C[k]) / 100;
   const tratt = (C.tratt || []).filter(salTrattOk).map(t => ({ n: t.n || "Trattenuta", val: t.tipo === "perc" ? lordo * nz(t.v) / 100 : nz(t.v) * (frac == null ? 1 : frac) })), tTot = tratt.reduce((a, t) => a + t.val, 0) + nz(M && M.altreTratt);
-  if (C.mode !== "dettagliato") return { netto: (lordo - esente) * (nz(C.nettoPerc) || 72) / 100 + esente - tTot, D: null, tratt };
+  // calcolo semplice (anche quando il dettagliato è stato acceso da solo dall'import della busta): percentuale dalle buste vere, tenuta tra 55% e 88%
+  if (C.mode !== "dettagliato" || !C.modeMan) { const pb = salPercBuste(), perc = Math.min(88, Math.max(55, pb || nz(C.nettoPerc) || 72)); return { netto: (lordo - esente) * perc / 100 + esente - tTot, D: null, tratt, perc }; }
   const tax = lordo - esente, inps = Math.round(tax) * PC("inps"), fondo = nz(C.fondoBase) * PC("fondoPerc");
   const sb = sostBase * (1 - PC("inps")), sost = sb * PC("sost");
   const imp = Math.max(0, tax - inps - fondo - sb), s1 = 28000 / 12, s2 = 50000 / 12;
@@ -5578,7 +5583,7 @@ function renderSal() {
       <details class="more"><summary>📄 Dettaglio delle voci</summary><div class="saldet">${salDet(all, MM)}</div>
         <div class="fgrid"><div><label>Altre competenze del mese</label><input data-mm="altreComp" inputmode="decimal" value="${esc(MM.altreComp || "")}" placeholder="0"></div><div><label>Altre trattenute del mese</label><input data-mm="altreTratt" inputmode="decimal" value="${esc(MM.altreTratt || "")}" placeholder="0"></div></div></details>`;
   }
-  { const fb = salFissoBusta(m || null); if (fb || !(nz(C.fisso) > 400)) h += fb ? `<div class="salwarn">ℹ️ Paga fissa presa dall'ultima busta (${esc(MESI_L[+fb.k.slice(5) - 1])} ${fb.k.slice(0, 4)}): <b>${eur(fb.v)}</b> lordi (${fb.da === "retribuzione" ? "voce Retribuzione della busta" : "paga base, contingenza, scatti"}). Le buste degli anni passati restano nell'archivio delle voci ma non entrano nel calcolo. Quando carichi la busta nuova, il prospetto si aggiorna da solo.</div>` : `<div class="salwarn err">⚠️ Manca la <b>retribuzione mensile fissa</b>: per questo lo stipendio stimato è troppo basso. Carica l'ultima busta paga oppure scrivila in ⚙️ Dati della busta paga → Retribuzione mensile lorda.</div>`; }
+  { const fb = salFissoBusta(m || null); if (fb || !(nz(C.fisso) > 400)) h += fb ? `<div class="salwarn">ℹ️ Paga fissa presa dall'ultima busta (${esc(MESI_L[+fb.k.slice(5) - 1])} ${fb.k.slice(0, 4)}): <b>${eur(fb.v)}</b> lordi (${fb.da === "retribuzione" ? "voce Retribuzione della busta" : "paga base, contingenza, scatti"}).${(fb.voci || []).length ? `<details style="margin:4px 0"><summary style="cursor:pointer">Da quali voci</summary>${fb.voci.map(x => `<div class="row" style="justify-content:space-between"><span>${esc(x.n)}</span><b>${eur(x.v)}</b></div>`).join("")}</details>` : ""}${Math.abs(salFisso(C, m) - fb.v) > 1 ? ` <b>Nel calcolo uso ${eur(salFisso(C, m))}</b> (${salFissoLivello(C) && fb.v < salFissoLivello(C) * 0.8 ? "il minimo del tuo livello, perché la cifra della busta è molto più bassa: se sei part-time o il livello è sbagliato, correggilo in Dati della busta paga" : "la cifra scritta in Dati della busta paga"}).` : ""} Le buste degli anni passati restano nell'archivio delle voci ma non entrano nel calcolo. Quando carichi la busta nuova, il prospetto si aggiorna da solo.</div>` : `<div class="salwarn err">⚠️ Manca la <b>retribuzione mensile fissa</b>: per questo lo stipendio stimato è troppo basso. Carica l'ultima busta paga oppure scrivila in ⚙️ Dati della busta paga → Retribuzione mensile lorda.</div>`; }
   h += salTariffeHtml();
   h += salBusteHtml();
   h += `<details class="more" id="salcfg"><summary>⚙️ Dati della busta paga</summary>${salCfgHtml()}</details>
@@ -5670,7 +5675,7 @@ function salDet(a, MM) {
 function salCfgHtml() {
   const C = SAL.cfg, f = (k, l, ph, cls, txt) => `<div class="${cls || ""}"><label>${l}</label><input data-sc="${k}" ${txt ? "" : 'inputmode="decimal"'} value="${esc(C[k] == null ? "" : C[k])}" placeholder="${ph || ""}"></div>`;
   return `<div class="stbtn" style="margin:4px 0"><button class="btn ghost" id="salgocar">📥 Carica la busta paga (dalla pagina Carica)</button></div><div id="salimp"></div><p class="muted" style="font-size:13px">Oppure copia le voci dal tuo cedolino: ogni busta è diversa (livello, maggiorazioni, indennità, cessione del quinto…). Lascia vuoto quello che non hai.</p>
-    <div class="ovtypes" style="margin-top:6px"><span class="chip ${C.mode !== "dettagliato" ? "sel" : ""}" data-sm="semplice">Calcolo semplice</span><span class="chip ${C.mode === "dettagliato" ? "sel" : ""}" data-sm="dettagliato">Calcolo dettagliato</span></div>
+    <div class="ovtypes" style="margin-top:6px"><span class="chip ${C.mode !== "dettagliato" || !C.modeMan ? "sel" : ""}" data-sm="semplice">Calcolo semplice</span><span class="chip ${C.mode === "dettagliato" && C.modeMan ? "sel" : ""}" data-sm="dettagliato">Calcolo dettagliato</span></div>
     <div class="sec">Retribuzione</div><div class="fgrid">${f("livello", "Livello / qualifica", "es. 4° livello", "", 1)}${f("fisso", "Retribuzione mensile lorda €", "es. 1650")}${f("pagaOra", "Paga oraria lorda €", "es. 10,50")}${f("soglia", "Ore ordinarie massime al giorno", "8")}${f("giornoPaga", "Giorno di pagamento (mese dopo)", "10")}</div>
     <div class="sec">Maggiorazioni sulle ore di turno (+%)</div><div class="fgrid">${f("percNott", "Notturno", "es. 25")}${f("percDom", "Domenica", "es. 30")}${f("percFest", "Festivo", "es. 50")}${f("percNottDom", "Notte di domenica", "se vuoto: somma")}${f("percNottFest", "Notte festiva", "se vuoto: somma")}${f("patrono", "Patrono (giorno/mese)", "es. 29/6", "", 1)}</div>
     <div class="sec">Ore in più (+%)</div><div class="fgrid">${f("percAll", "Allungo entro le ore ordinarie", "0 = paga normale")}${f("percStr", "Straordinario diurno", "es. 25")}${f("percStrNott", "Straordinario notturno", "se vuoto: somma")}${f("percStrFest", "Straordinario festivo/domenica", "se vuoto: somma")}${f("percMR1", "Mancato R1 (riposo R1)", "es. 50 (vuoto = come straord. festivo)")}${f("percMR2", "Mancato R2 (riposo R2)", "es. 30 (vuoto = come straord. festivo)")}</div>
@@ -5696,7 +5701,7 @@ function salCfgBind(out) {
     w.querySelector("#salreccp").onclick = () => { SAL.buste = SAL.buste || {}; M.forEach((b, m) => { if (!SAL.buste[m]) SAL.buste[m] = b; }); try { SAL.cfg.tarV = 0; salTarDaArchivio(); SAL.cfg.tarV = 2; } catch (e) {} salSave(); try { localStorage.setItem(SALKEY || SALK(), JSON.stringify(SAL)); } catch (e) {} renderSal(); }; });
   if ($("salrecb")) $("salrecb").onclick = () => { const n = salBusteRecupera(); renderSal(); const w = document.createElement("div"); w.className = "salwarn"; w.innerHTML = `✓ Recuperate ${n} buste paga.`; const o = $("sal"); if (o) o.prepend(w); };
   out.querySelectorAll("[data-tcok],[data-tcno]").forEach(b => b.onclick = () => { const i = +(b.dataset.tcok ?? b.dataset.tcno), x = (C.tarConf || [])[i]; if (!x) return; if (b.dataset.tcok != null) { if (x.k.startsWith("x:")) { const e = (C.tarExtra || []).find(y => (y.n || "").toUpperCase() === x.k.slice(2).toUpperCase()); if (e) { e.v = x.busta; e.man = 0; } } else { C[x.k] = x.busta; if (C.tarMan) delete C.tarMan[x.k]; } } C.tarConf.splice(i, 1); salSave(); renderSal(); });
-  out.querySelectorAll("[data-sm]").forEach(c => c.onclick = () => { C.mode = c.dataset.sm; re(); });
+  out.querySelectorAll("[data-sm]").forEach(c => c.onclick = () => { C.mode = c.dataset.sm; C.modeMan = c.dataset.sm === "dettagliato" ? 1 : 0; re(); });
   out.querySelectorAll("[data-vn]").forEach(i => i.oninput = () => { C.voci[+i.dataset.vn].n = i.value; upd(); });
   out.querySelectorAll("[data-vv]").forEach(i => i.oninput = () => { C.voci[+i.dataset.vv].v = i.value.trim(); C.voci[+i.dataset.vv].man = 1; upd(); });
   out.querySelectorAll("[data-vt]").forEach(i => i.onchange = () => { C.voci[+i.dataset.vt].tipo = i.value; upd(); });
