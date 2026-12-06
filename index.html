@@ -2064,7 +2064,7 @@ function pollCreate(box, m, o, res, opts) {
     const sel = L.filter((x, k) => box.querySelector(`[data-plo="${k}"]`).checked); if (sel.length < 2) { $("plmsg").textContent = "Scegli almeno due date."; return; }
     const g = $("plgr").value, gd = CC.groups.get(g) || {}, poll = { id: "p" + Date.now().toString(36), titolo: $("pltit").value.trim() || "Quando usciamo?", opz: sel.map(x => ({ d: x.d, when: x.when })), voti: {}, da: P.name || "", uid: ST.uid, creato: new Date().toISOString() };
     poll.voti[ST.uid] = {}; sel.forEach(x => poll.voti[ST.uid][x.d] = "si");
-    try { await ST.db.doc("gruppi/" + g).update({ sondaggi: (gd.sondaggi || []).filter(p => !p.chiuso || Date.now() - new Date(p.creato).getTime() < 30 * 864e5).concat([poll]) }); box.innerHTML = `<p class="muted">✓ Sondaggio inviato in ${esc(gd.nome || "gruppo")}: lo trovate in 👥 Gruppi, ognuno vota ✅ 🤔 ❌.</p>`; }
+    try { await ST.db.doc("gruppi/" + g).update({ sondaggi: (await e2ePollsEnc(g, (gd.sondaggi || []).filter(p => !p.chiuso || Date.now() - new Date(p.creato).getTime() < 30 * 864e5).concat([poll]))).concat(gd._pollLock || []) }); box.innerHTML = `<p class="muted">✓ Sondaggio inviato in ${esc(gd.nome || "gruppo")}: lo trovate in 👥 Gruppi, ognuno vota ✅ 🤔 ❌.</p>`; }
     catch (e) { $("plmsg").textContent = "Non riesco a inviarlo: riprova tra poco."; }
   };
   box.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2087,7 +2087,7 @@ document.addEventListener("click", async e => {
   const [g, id, d, v] = (b.dataset.pv || b.dataset.pc).split("|"), gd = CC.groups.get(g); if (!gd) return;
   const arr = JSON.parse(JSON.stringify(gd.sondaggi || [])), p = arr.find(x => x.id === id); if (!p) return;
   if (b.dataset.pc) p.chiuso = true; else { p.voti = p.voti || {}; p.voti[ST.uid] = p.voti[ST.uid] || {}; p.voti[ST.uid][d] = p.voti[ST.uid][d] === v ? "" : v; }
-  b.disabled = true; try { await ST.db.doc("gruppi/" + g).update({ sondaggi: arr }); } catch (er) { b.disabled = false; }
+  b.disabled = true; try { await ST.db.doc("gruppi/" + g).update({ sondaggi: (await e2ePollsEnc(g, arr)).concat(gd._pollLock || []) }); } catch (er) { b.disabled = false; }
 });
 // ================= SECONDA POSSIBILITÀ: un piccolo cambio di orario =================
 function findShifts(o, ok, m, okDays) {
@@ -2505,7 +2505,7 @@ async function pushPing(uids, why, sig, msg) {
   if (!pushReady() || !uids || !uids.length) return;
   if (sig != null) { if (PUSHQ.last[why] === sig) return; PUSHQ.last[why] = sig; try { localStorage.setItem("inturno.pushLast", JSON.stringify(PUSHQ.last)); } catch {} }
   const to = [...new Set(uids)].filter(u => u && u !== ST.uid).slice(0, 50); if (!to.length) return;
-  try { const tok = await pushToken(); if (!tok) return; await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ to, tipo: String(why).split(":")[0], msg: msg || undefined }) }); } catch (e) {}
+  try { const tok = await pushToken(); if (!tok) return; await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ to, tipo: String(why).split(":")[0], msg: pushGenerico(why) }) }); } catch (e) {}
 }
 setTimeout(() => { try { if (pushReady() && NTF.seen.__off !== true && typeof Notification !== "undefined" && Notification.permission === "granted" && localStorage.getItem("inturno.pushSub") !== isoDay(new Date())) setTimeout(() => pushSubscribe().catch(() => {}), 8000); } catch (e) {} }, 0);
 async function pushTest() {
@@ -2705,24 +2705,27 @@ function propBind(root) {
     const ids = [...root.querySelectorAll("#propl input:checked")].map(i => i.value).filter(Boolean), txt = root.querySelector("#proptxt").value.trim().slice(0, 200);
     if (!ids.length) return msg("Spunta almeno una persona."); if (!txt) return msg("Scrivi il messaggio.");
     if (!ST.db || !ST.uid) return msg("Non sei collegata al servizio: riprova tra un momento.");
-    try { await ST.db.collection("proposte").add({ da: ST.uid, daNome: P.name || "", a: ids, testo: txt, creato: new Date().toISOString(), risposte: {} });
+    try { const c = await e2ePerPersone(ids, { daNome: P.name || "", testo: txt }); const ok = ids.filter(u => !c.senza.includes(u));
+      if (!ok.length) return msg("Non posso inviarla cifrata: queste persone non hanno ancora la cifratura (devono aprire l'app nella versione nuova).");
+      await ST.db.collection("proposte").add({ da: ST.uid, a: ok, creato: new Date().toISOString(), risposte: {}, enc: c.enc, kw: c.kw, pk: c.pk });
+      if (ok.length < ids.length) msg("Inviata solo a chi ha già la cifratura: gli altri devono aprire l'app nella versione nuova.");
       pushPing(ids, "proposta", Date.now()); msg("✓ Proposta inviata."); root.querySelector("#propl").innerHTML = propListHtml(); }
     catch (e) { msg("Non inviata: " + (e && e.message || e)); }
   };
 }
 function propListen() {
   if (!ST.db || !ST.uid || PROP.unsub) return;
-  PROP.unsub = ST.db.collection("proposte").where("a", "array-contains", ST.uid).onSnapshot(snap => {
-    const now = Date.now(), list = []; (snap.docs || []).forEach(d => { const x = Object.assign({ id: d.id }, d.data()); if (now - new Date(x.creato) < 2 * 864e5) list.push(x); });
+  PROP.unsub = ST.db.collection("proposte").where("a", "array-contains", ST.uid).onSnapshot(snap => { (async () => {
+    const now = Date.now(), list = []; for (const d of snap.docs || []) { let x = Object.assign({ id: d.id }, d.data()); if (!(now - new Date(x.creato) < 2 * 864e5)) continue; if (x.enc) { const p = await e2eDaPersona(x); if (!p) continue; x = Object.assign(x, p); } list.push(x); }
     PROP.inc = list.sort((a, b) => String(b.creato).localeCompare(String(a.creato)));
     PROP.inc.filter(x => !(x.risposte || {})[ST.uid] && !PROP.seen.includes(x.id) && now - new Date(x.creato) < 36e5).forEach(x => { PROP.seen.push(x.id); ntfSend(x.tipo === "statino" ? "📋 Statino condiviso" : "☕ " + (x.daNome || "Proposta"), x.testo, "prop:" + x.id); });
     try { localStorage.setItem("inturno.propSeen", JSON.stringify(PROP.seen.slice(-200))); } catch {}
     try { oggiRender(); } catch {}
-  }, e => console.warn("proposte", e));
-  PROP.unsubOut = ST.db.collection("proposte").where("da", "==", ST.uid).onSnapshot(snap => {
-    const list = []; (snap.docs || []).forEach(d => list.push(Object.assign({ id: d.id }, d.data()))); PROP.out = list.sort((a, b) => String(b.creato).localeCompare(String(a.creato)));
+  })(); }, e => console.warn("proposte", e));
+  PROP.unsubOut = ST.db.collection("proposte").where("da", "==", ST.uid).onSnapshot(snap => { (async () => {
+    const list = []; for (const d of snap.docs || []) { let x = Object.assign({ id: d.id }, d.data()); if (x.enc) { const p = await e2eDaPersona(x); if (p) x = Object.assign(x, p); } list.push(x); } PROP.out = list.sort((a, b) => String(b.creato).localeCompare(String(a.creato)));
     const o = $("propout"); if (o) o.innerHTML = propOutHtml();
-  }, e => console.warn("proposte inviate", e));
+  })(); }, e => console.warn("proposte inviate", e));
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest && ev.target.closest("[data-pr]"); if (!b || !ST.db) return;
@@ -3523,7 +3526,7 @@ function renderFAQ() {
 // pubblica di chi la riceve (ECDH P-256), dentro il documento del gruppo di chi la consegna. Nessuna regola Firebase da cambiare.
 const E2E = { ready: null, priv: null, pub: null, fp: "", g: {}, kw: {}, k: {} };
 const e2eK = () => "inturno.e2e." + (ST.uid || "locale");
-function e2eSave() { try { localStorage.setItem(e2eK(), JSON.stringify({ priv: E2E.privJwk, pub: E2E.pub, fp: E2E.fp, g: E2E.g, kw: E2E.kw })); } catch (e) {} }
+function e2eSave() { try { let me = E2E.meRaw; if (!me) { try { me = (JSON.parse(localStorage.getItem(e2eK()) || "{}") || {}).me; } catch (e) {} } localStorage.setItem(e2eK(), JSON.stringify({ priv: E2E.privJwk, pub: E2E.pub, fp: E2E.fp, g: E2E.g, kw: E2E.kw, me })); } catch (e) {} }
 async function e2eFp(pub) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pub.x + "." + pub.y)); return [...new Uint8Array(h)].slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join(""); }
 function e2eInit() {
   if (E2E.ready && E2E.uid === ST.uid) return E2E.ready; E2E.uid = ST.uid;
@@ -3547,7 +3550,7 @@ async function e2eAesDec(key, b64) { const a = bkUnB64(b64); return new Uint8Arr
 async function e2eAddKey(g, kid, rawU8) { (E2E.g[g] = E2E.g[g] || {})[kid] = bkB64(rawU8); (E2E.k[g] = E2E.k[g] || {})[kid] = await crypto.subtle.importKey("raw", rawU8, "AES-GCM", false, ["encrypt", "decrypt"]); e2eSave(); }
 // guarda i documenti degli altri membri: prende la chiave se qualcuno l'ha consegnata a me, la crea se nel gruppo non c'è ancora, la consegna a chi non ce l'ha
 async function e2eGroup(g, docs) {
-  if (!(await e2eInit())) return false; let cambiato = false;
+  if (!(await e2eInit())) return false; let cambiato = false; try { e2eRicordaPk(docs); } catch (e) {}
   for (const [u, d] of docs) { const w = d && d.kw && d.kw[ST.uid]; if (!w || w.fp !== E2E.fp || !d.pk || (E2E.k[g] || {})[w.kid]) continue;
     try { const raw = await e2eAesDec(await e2eShared(d.pk), w.w); await e2eAddKey(g, w.kid, raw); cambiato = true; } catch (e) { console.warn("e2e chiave", u, e); } }
   const altri = [...docs.values()].filter(Boolean), qualcunoHa = altri.some(d => d.enc || (d.kw && Object.keys(d.kw).length));
@@ -3567,6 +3570,37 @@ async function e2eDec(g, enc) { try { const k = ((E2E.k || {})[g] || {})[enc.kid
 async function e2eTxtEnc(g, obj) { const x = await e2eEnc(g, obj); return x ? "e2e1:" + x.kid + ":" + x.d : null; }
 async function e2eTxtDec(g, s) { const m = /^e2e1:([^:]+):(.+)$/.exec(String(s || "")); if (!m) return null; await e2eInit(); return e2eDec(g, { kid: m[1], d: m[2] }); }
 function e2eStato(g) { return e2eKid(g) ? "🔒 Cifrato end-to-end" : "⏳ Cifratura in attivazione: serve che un altro membro apra l'app"; }
+// ---- chiave personale: cifra l'archivio online di ogni persona (griglie, ferie, modifiche, statini…): solo i suoi telefoni la hanno (passa con il backup)
+async function e2eMeKey() { await e2eInit(); if (!E2E.meK) { let raw = null; try { const s = JSON.parse(localStorage.getItem(e2eK()) || "{}"); if (s.me) raw = bkUnB64(s.me); } catch (e) {}
+    if (!raw) { raw = crypto.getRandomValues(new Uint8Array(32)); try { const s = JSON.parse(localStorage.getItem(e2eK()) || "{}"); s.me = bkB64(raw); localStorage.setItem(e2eK(), JSON.stringify(s)); } catch (e) {} }
+    E2E.meRaw = bkB64(raw); E2E.meK = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]); } return E2E.meK; }
+// la raccolta personale su Firebase, vista dall'app sempre in chiaro ma salvata cifrata
+function e2eCol(raw) {
+  return {
+    doc: id => ({ set: async o => raw.doc(id).set({ e2e: await e2eAes(await e2eMeKey(), new TextEncoder().encode(JSON.stringify(o))) }), delete: () => raw.doc(id).delete() }),
+    onSnapshot: (cb, err) => { let ver = 0; return raw.onSnapshot(snap => { const v = ++ver; (async () => { const k = await e2eMeKey(), docs = [], ids = [], chiusi = [];
+        for (const d of snap.docs) { ids.push(d.id); const x = d.data(); if (x && typeof x.e2e === "string") { try { const p = JSON.parse(new TextDecoder().decode(await e2eAesDec(k, x.e2e))); docs.push({ id: d.id, data: () => p }); } catch (e) { chiusi.push(d.id); } } else { docs.push({ id: d.id, data: () => x }); if (x && !snap.metadata.fromCache) { try { raw.doc(d.id).set({ e2e: await e2eAes(k, new TextEncoder().encode(JSON.stringify(x))) }).catch(() => {}); } catch (e) {} } } }
+        if (v !== ver) return; E2E.chiusi = chiusi; cb({ docs, ids, metadata: snap.metadata, chiusi }); })().catch(e => console.warn("e2e archivio", e)); }, err); }
+  };
+}
+// ---- messaggi a singole persone (proposte e statini inviati): chiave casuale per messaggio, consegnata a ognuno con la sua chiave pubblica
+E2E.pk = E2E.pk || {};
+function e2eRicordaPk(docs) { for (const [u, d] of docs) if (d && d.pk && d.fp) E2E.pk[u] = { pk: d.pk, fp: d.fp }; try { localStorage.setItem("inturno.e2e.pk", JSON.stringify(E2E.pk)); } catch (e) {} }
+try { E2E.pk = JSON.parse(localStorage.getItem("inturno.e2e.pk") || "{}") || {}; } catch (e) {}
+async function e2ePerPersone(ids, obj) { await e2eInit(); const raw = crypto.getRandomValues(new Uint8Array(32)), k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  const kw = {}, senza = []; for (const u of ids.concat([ST.uid])) { const p = u === ST.uid ? { pk: E2E.pub, fp: E2E.fp } : E2E.pk[u]; if (!p) { senza.push(u); continue; } kw[u] = { fp: p.fp, w: await e2eAes(await e2eShared(p.pk), raw) }; }
+  return { enc: await e2eAes(k, new TextEncoder().encode(JSON.stringify(obj))), kw, pk: E2E.pub, senza }; }
+async function e2eDaPersona(x) { try { await e2eInit(); const w = x.kw && x.kw[ST.uid]; if (!w || !x.pk || !x.enc) return null; const raw = await e2eAesDec(await e2eShared(x.pk), w.w);
+    const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]); return JSON.parse(new TextDecoder().decode(await e2eAesDec(k, x.enc))); } catch (e) { return null; } }
+// ---- sondaggi del gruppo: testo, date e voti cifrati con la chiave del gruppo
+async function e2ePollsEnc(g, arr) { if (!(await e2eInit()) || !e2eKid(g)) return arr; const out = [];
+  for (const p of arr || []) { const voti = {}; for (const [u, v] of Object.entries(p.voti || {})) voti[u] = await e2eTxtEnc(g, v); out.push({ id: p.id, creato: p.creato, chiuso: !!p.chiuso, e2e: await e2eTxtEnc(g, { titolo: p.titolo, opz: p.opz, da: p.da, uid: p.uid }), voti }); } return out; }
+// i sondaggi che non si possono ancora leggere (chiave non arrivata) restano da parte, così chi vota non li cancella
+async function e2ePollsDec(g, arr, lock) { const out = []; for (const p of arr || []) { if (!p || !p.e2e) { out.push(p); continue; } const b = await e2eTxtDec(g, p.e2e); if (!b) { if (lock) lock.push(p); continue; } const voti = {};
+    for (const [u, v] of Object.entries(p.voti || {})) { const x = typeof v === "string" ? await e2eTxtDec(g, v) : v; if (x) voti[u] = x; } out.push(Object.assign({ id: p.id, creato: p.creato, chiuso: p.chiuso, voti }, b)); } return out; }
+// ---- notifiche push: il server che le inoltra vede solo un testo generico, mai nomi, voli o messaggi
+const PUSH_GEN = { volo: ["✈️ Stesso volo", "Un collega del tuo gruppo ha il tuo stesso volo. Apri InTurno."], bacheca: ["📌 Bacheca", "C'è un nuovo bigliettino per te. Apri InTurno."], statino: ["📋 Statino", "Un collega ha condiviso lo statino. Apri InTurno."], "statino-p": ["📋 Statino", "Un collega ha condiviso lo statino con te. Apri InTurno."], proposta: ["☕ Nuova proposta", "Hai una nuova proposta. Apri InTurno."], inv: ["👥 Invito", "Sei stata invitata in un gruppo. Apri InTurno."], dati: ["🗓️ Turni aggiornati", "Un collega ha aggiornato i turni. Apri InTurno."] };
+function pushGenerico(why) { const t = PUSH_GEN[String(why).split(":")[0]]; return t ? { t: t[0], b: t[1] } : undefined; }
 
 // ================= COLORI: tema e palette personalizzata (salvati solo sul telefono) =================
 const PAL_K = "inturno.palette";
@@ -4559,7 +4593,7 @@ function watchGroupData() {
       (async () => { let ch = false; try { ch = await e2eGroup(g, raw); } catch (e) { console.warn("e2e", e); } if (CC.e2ev[g] !== vers) return;
         const out = []; for (const [u, x0] of raw) { if (!x0 || x0.soloChiave) continue; let x = x0; if (x0.enc) { const p = await e2eDec(g, x0.enc); if (!p) continue; x = Object.assign({ nome: x0.nome, aggiornato: x0.aggiornato }, p); }
           if (window.__noStat && x && x.statini) { for (const st of Object.values(x.statini)) if (st) { delete st.voli; delete st.note; } } out.push([u, x]); }
-        CC.gdata.set(g, new Map(out)); if (ch) publishSoon(); ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {} })();
+        CC.gdata.set(g, new Map(out)); if (ch) { publishSoon(); if (CC.memSnap && CC.redoMem) CC.redoMem(); } ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {} })();
     }, () => {});
     CC.gsubs.set(g, un);
   }
@@ -4574,7 +4608,9 @@ function startCC() {
     if (gotM && gotI && !CC.live) { CC.live = true; publishMine(); } else if (CC.live) publishSoon();
     ccChanged();
   };
-  ST.db.collection("gruppi").where("membri", "array-contains", ST.uid).onSnapshot(snap => { const s2 = JSON.stringify(snap.docs.map(d => [d.id, d.data()])); if (gotM && s2 === msig) return; msig = s2; gotM = true; mem.clear(); snap.docs.forEach(d => mem.set(d.id, d.data())); merge(); }, () => {});
+  const memH = snap => { const s2 = JSON.stringify(snap.docs.map(d => [d.id, d.data()])); if (gotM && s2 === msig) return; msig = s2; CC.memSnap = snap; const vv = (CC.pv = (CC.pv || 0) + 1); (async () => { const L = []; for (const d of snap.docs) { const x = Object.assign({}, d.data()); if (Array.isArray(x.sondaggi) && x.sondaggi.some(p => p && p.e2e)) { try { await e2eInit(); const lk = []; x.sondaggi = await e2ePollsDec(d.id, x.sondaggi, lk); x._pollLock = lk; } catch (e) {} } L.push([d.id, x]); } if (vv !== CC.pv) return; gotM = true; mem.clear(); L.forEach(([k, x]) => mem.set(k, x)); merge(); })(); };
+  CC.redoMem = () => { msig = ""; memH(CC.memSnap); };
+  ST.db.collection("gruppi").where("membri", "array-contains", ST.uid).onSnapshot(memH, () => {});
   ST.db.collection("gruppi").where("invitati", "array-contains", ST.uid).onSnapshot(snap => { const s2 = JSON.stringify(snap.docs.map(d => [d.id, d.data()])); if (gotI && s2 === isig) return; isig = s2; gotI = true; inv.clear(); snap.docs.forEach(d => inv.set(d.id, d.data())); merge(); try { notifInv(inv); } catch (e) {} }, () => {});
   ST.db.collection("condivisi").onSnapshot(snap => { const s2 = JSON.stringify(snap.docs.map(d => [d.id, d.data().nome])); if (s2 === dsig) return; dsig = s2; CC.dir = new Map(snap.docs.filter(d => d.id !== ST.uid && d.data().nome).map(d => [d.id, { nome: d.data().nome }])); ccChanged(); }, () => {});
 }
@@ -6433,7 +6469,7 @@ async function initCaps() {
   try {
     let sample; [db, user, sample] = await Promise.all([C.use("db"), C.use("user"), C.use("sample")]);
     if (sample) { try { const lim = await sample.limits(); if (lim && lim.images) ST.sample = sample; } catch {} }
-    if (db && user) { const id = await user.id(); if (id) { ST.db = db; ST.uid = id; ST.user = user; ST.col = db.collection("data/users/" + id); } }
+    if (db && user) { const id = await user.id(); if (id) { ST.db = db; ST.uid = id; ST.user = user; ST.col = e2eCol(db.collection("data/users/" + id)); } }
   } catch (e) { console.warn(e); }
   const okGate = await gate(db, user);
   if (!okGate) return;
@@ -6457,7 +6493,7 @@ async function initCaps() {
         if (d.id === "profilo" && d.data().nome && !P.name) { P.name = d.data().nome; S.me = P.name; S.simWho = P.name; try { localStorage.setItem("turni.profilo", P.name); } catch {} changedMonths = true; }
       });
       if (!snap.metadata.fromCache && !ST.synced) {
-        const have = new Set(snap.docs.map(d => d.id));
+        const have = new Set(snap.ids || snap.docs.map(d => d.id));
         for (const sh of S.sheets) { const k = sheetKey(sh); if (!have.has(k) && !(k.endsWith("_PAX") && have.has("mese_" + k.slice(7, 13)))) { try { await ST.col.doc(k).set(serSheet(sh)); } catch {} } }
         if ((FER.periodi.length || FER.rot.periodi.length) && !have.has("ferie")) { try { await ST.col.doc("ferie").set({ v: FER }); } catch {} }
         if (FIX.length && !have.has("fissi")) { try { await ST.col.doc("fissi").set({ v: FIX }); } catch {} }
@@ -6467,6 +6503,7 @@ async function initCaps() {
       if (changedMonths) { rebuildMonths(); renderAll(); }
       const rids = new Set(remote.map(r => r.id));
       const pending = ST.list.filter(e => !rids.has(e.id));
+      if ((snap.chiusi || []).length) try { $("stsync").textContent = "🔒 Una parte dei tuoi dati online è cifrata con la chiave di un altro telefono: ripristina il backup per leggerla."; } catch (e) {}
       if (!snap.metadata.fromCache && !ST.synced) {
         ST.synced = true; clearTimeout(timer); stStatus();
         for (const e of pending) { try { await ST.col.doc(e.id).set(e); } catch {} }
@@ -6606,8 +6643,9 @@ async function statinoToPeople(e) {
   const ids = (e.persone || []).filter(u => u && u !== ST.uid).slice(0, 50); if (!ids.length) return;
   const nm = String(P.name || "Qualcuno").split(/[ ,]+/)[0].replace(/^(.)(.*)$/, (m, a, b) => a.toUpperCase() + b.toLowerCase());
   const body = `${nm} ha condiviso lo statino${/^T[1-5]$/.test(e.terminal || "") ? " · Terminal " + e.terminal[1] : ""}`;
-  await ref.set({ da: ST.uid, daNome: P.name || "", a: ids, tipo: "statino", testo: body, creato: new Date().toISOString(), risposte: {},
-    statino: { data: e.data || "", turno: e.turno || "", inizio: e.inizio || "", fine: e.fine || "", terminal: e.terminal || "", pausa: e.pausa || "", voli: (e.voli || []).slice(0, 40), note: e.note || "" } });
+  const c = await e2ePerPersone(ids, { daNome: P.name || "", testo: body, statino: { data: e.data || "", turno: e.turno || "", inizio: e.inizio || "", fine: e.fine || "", terminal: e.terminal || "", pausa: e.pausa || "", voli: (e.voli || []).slice(0, 40), note: e.note || "" } });
+  const ok = ids.filter(u => !c.senza.includes(u)); if (!ok.length) return;
+  await ref.set({ da: ST.uid, a: ok, tipo: "statino", creato: new Date().toISOString(), risposte: {}, enc: c.enc, kw: c.kw, pk: c.pk });
   pushPing(ids, "statino-p", e.id + ":" + (e.salvato || ""), { t: "📋 Statino condiviso", b: body });
 }
 async function delEntry(id) {
