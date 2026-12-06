@@ -27,7 +27,7 @@ async function verificaToken(tok, projectId) {
 async function vapidHeader(endpoint, env) {
   const aud = new URL(endpoint).origin, jwk = JSON.parse(env.VAPID_JWK);
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const head = b64u(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" }))), body = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "mailto:noreply@inturno.invalid" })));
+  const head = b64u(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" }))), body = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: (env.ORIGIN || "https://ellyrm83.github.io") + "/inturno/" })));
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(head + "." + body));
   return `vapid t=${head}.${body}.${b64u(sig)}, k=${env.VAPID_PUBLIC}`;
 }
@@ -81,6 +81,7 @@ export default {
     if (path === "/send") {
       const to = body.prova === true ? [uid] : [...new Set(Array.isArray(body.to) ? body.to : [])].filter(u => typeof u === "string" && u && u !== uid).slice(0, 50); if (!to.length) return out({ ok: true, inviati: 0 });
       if (!env.VAPID_JWK) return out({ errore: "manca VAPID_JWK" }, 500);
+      if (body.prova === true) { try { const j = JSON.parse(env.VAPID_JWK), raw = new Uint8Array([4, ...unb64u(j.x), ...unb64u(j.y)]); if (b64u(raw) !== String(env.VAPID_PUBLIC || "").replace(/=+$/, "")) return out({ errore: "chiavi diverse" }, 500); } catch (e) { return out({ errore: "VAPID_JWK non valida" }, 500); } }
       const ora = "r:" + uid + ":" + Math.floor(Date.now() / 3600e3), n = parseInt((await env.SUBS.get(ora)) || "0", 10);
       if (n >= 60) return out({ errore: "troppi avvisi, riprova più tardi" }, 429);
       await env.SUBS.put(ora, String(n + 1), { expirationTtl: 7200 });

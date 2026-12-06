@@ -2485,7 +2485,8 @@ async function pushTest() {
     await pushSubscribe(); const tok = await pushToken(); if (!tok) { say("Devi essere entrata con il tuo account (non in modalità solo telefono)."); return; }
     const r = await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ prova: true, tipo: "prova", msg: { t: "🔔 Prova InTurno", b: "Funziona! Le notifiche arrivano anche ad app chiusa." } }) });
     const j = await r.json().catch(() => ({}));
-    if (j.errore === "manca VAPID_JWK") say("⚠️ Sul servizio Cloudflare manca la chiave segreta <b>VAPID_JWK</b>. Scrivimelo in chat e ti dico come inserirla.");
+    if (j.errore === "chiavi diverse" || j.errore === "VAPID_JWK non valida") say("⚠️ La chiave segreta <b>VAPID_JWK</b> su Cloudflare non corrisponde a quella dell'app. Scrivimelo in chat: ti preparo una chiave nuova da incollare.");
+    else if (j.errore === "manca VAPID_JWK") say("⚠️ Sul servizio Cloudflare manca la chiave segreta <b>VAPID_JWK</b>. Scrivimelo in chat e ti dico come inserirla.");
     else if (!r.ok) say("⚠️ Il servizio ha risposto con un errore (" + r.status + (j.errore ? ": " + esc(j.errore) : "") + "). Mandami uno screenshot.");
     else if (j.inviati > 0) say("✅ Inviata! Tra pochi secondi arriva la notifica \"🔔 Prova InTurno\". Se arriva, funzionano anche ad app chiusa.");
     else if (!j.iscritti) say("⚠️ Il servizio non trova questo telefono: chiudi e riapri l'app, poi riprova.");
