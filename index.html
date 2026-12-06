@@ -1771,8 +1771,9 @@ function salRegoleDaBusta(righe, C) {
   }
   return { agg, ign };
 }
+const TAR_L = { tNott: "Notturno", tDom: "Domenica", tFest: "Festivo", tNottDom: "Notte di domenica", tNottFest: "Notte festiva", tAll: "Allungo", tStr: "Straordinario", tStrNott: "Straordinario notturno", tStrFest: "Straordinario festivo", tMR1: "Mancato R1", tMR2: "Mancato R2" };
 function impBusta(d, out, quiet) {
-  salLoad(); const C = SAL.cfg, it = s => String(s).replace(".", ","); let n = 0;
+  salLoad(); const C = SAL.cfg, it = s => String(s).replace(".", ","); let n = 0; const T0 = {}; Object.keys(TAR_L).forEach(k => T0[k] = C[k]);
   // una busta più vecchia di quelle già caricate resta archiviata ma non deve cambiare il calcolo (tariffe, % netto, fondo): il calcolo segue sempre la busta più recente
   const mk0 = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "";
   const newest = Object.keys(SAL.buste || {}).filter(k => /^\d{4}-\d{2}$/.test(k)).sort().pop(), vecchia = !!(mk0 && newest && mk0 < newest), C0 = vecchia ? JSON.parse(JSON.stringify(C)) : null;
@@ -1791,11 +1792,14 @@ function impBusta(d, out, quiet) {
   else if (d.voci && d.voci.nettoPerc) C.nettoPerc = it(d.voci.nettoPerc);
   if (d.fondo && +d.fondo.perc > 0) { C.fondoPerc = it(d.fondo.perc); if (+d.fondo.base > 0) C.fondoBase = it(d.fondo.base); n++; }
   if ((d.righe || []).length) { SAL.buste = SAL.buste || {}; const mk = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "ultima"; SAL.buste[mk] = { el: d.el || [], totEl: d.totEl || null, ratei: d.ratei || {}, righe: d.righe, lordo: d.lordo, netto: d.netto, totali: d.totali || {}, note: d.note || "" }; }
-  if (vecchia) { Object.keys(C).forEach(k => delete C[k]); Object.assign(C, C0); salSave(); try { localStorage.setItem(SALKEY || SALK(), JSON.stringify(SAL)); } catch (e) {} try { renderAll(); } catch (e) {}
-    out.innerHTML = `<p class="muted">📑 Busta di <b>${esc(d.mese || mk0)}</b> archiviata. È più vecchia dell'ultima che hai caricata (${esc(newest.slice(5) + "/" + newest.slice(0, 4))}), quindi <b>non cambia</b> il calcolo dello stipendio: lo stipendio continua a seguire la busta più recente.</p>`; return; }
+  // tariffe: ogni busta completa quelle che mancano (es. il primo mancato riposo); la busta più recente aggiorna anche quelle che ci sono già
+  const tarTxt = () => { const L = Object.keys(TAR_L).filter(k => String(C[k] || "") !== String(T0[k] || "") && String(C[k] || "").trim()); return L.length ? `<p class="muted">📋 Voci che cambiano lo stipendio aggiornate: ${L.map(k => `${TAR_L[k]} <b>${esc(C[k])} €/h</b>${String(T0[k] || "").trim() ? ` (prima ${esc(T0[k])})` : " (nuova)"}`).join(", ")}. Puoi correggerle a mano in Stipendio.</p>` : ""; };
+  if (vecchia) { Object.keys(C).forEach(k => delete C[k]); Object.assign(C, C0); for (const k of Object.keys(TAR_L)) if (!String(C[k] == null ? "" : C[k]).trim() && d.voci && d.voci[k] != null) C[k] = it(d.voci[k]); salSave(); try { localStorage.setItem(SALKEY || SALK(), JSON.stringify(SAL)); } catch (e) {} try { renderAll(); } catch (e) {}
+    out.innerHTML = `<p class="muted">📑 Busta di <b>${esc(d.mese || mk0)}</b> archiviata. È più vecchia dell'ultima che hai caricata (${esc(newest.slice(5) + "/" + newest.slice(0, 4))}), quindi <b>non cambia</b> il calcolo dello stipendio: lo stipendio continua a seguire la busta più recente.</p>${tarTxt()}`; return; }
   const RB = salRegoleDaBusta(d.righe, C); n += RB.agg.length;
+  try { salTarDaArchivio(); } catch (e) {} // le voci ancora vuote si completano anche dalle buste di prima
   C.on = true; salSave();
-  out.innerHTML = `${RB.agg.length ? `<p class="muted">➕ Nuove regole dalla busta: ${RB.agg.map(a => esc(a.n) + " = +" + a.pc + "%").join(", ")}.</p>` : ""}${RB.ign.length ? `<p class="muted">ℹ️ Voci della busta che non so ancora come calcolare: ${RB.ign.map(esc).join(", ")}.</p>` : ""}<p class="muted">✓ Busta paga importata: ${n} voci per il calcolo${(d.righe || []).length ? ` e tutte le ${d.righe.length} righe della busta` : ""}. Le trovi in 💰 Stipendio: la busta completa in 📑 Buste importate, le voci del calcolo in ⚙️ Dati della busta paga, dove puoi correggerle. I dati restano solo su questo telefono.</p>`;
+  out.innerHTML = `${tarTxt()}${RB.agg.length ? `<p class="muted">➕ Nuove regole dalla busta: ${RB.agg.map(a => esc(a.n) + " = +" + a.pc + "%").join(", ")}.</p>` : ""}${RB.ign.length ? `<p class="muted">ℹ️ Voci della busta che non so ancora come calcolare: ${RB.ign.map(esc).join(", ")}.</p>` : ""}<p class="muted">✓ Busta paga importata: ${n} voci per il calcolo${(d.righe || []).length ? ` e tutte le ${d.righe.length} righe della busta` : ""}. Le trovi in 💰 Stipendio: la busta completa in 📑 Buste importate, le voci del calcolo in ⚙️ Dati della busta paga, dove puoi correggerle. I dati restano solo su questo telefono.</p>`;
   try { localStorage.setItem(SALKEY || SALK(), JSON.stringify(SAL)); } catch (e) {}
   try { renderAll(); } catch (e) {}
   if (!quiet) setTimeout(() => { try { setMode("turni"); showTab("sal"); const B = document.querySelector("details.more:has(.salbusta)"); if (B) { B.open = true; const f = B.querySelector(".salbusta"); if (f) f.open = true; B.scrollIntoView({ behavior: "smooth", block: "start" }); } else window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {} }, 1500);
