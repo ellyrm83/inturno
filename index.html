@@ -3335,7 +3335,7 @@ function baNote(x, g, all, i) {
   const rep = all.filter(r => r.rif === x.id), mine = x.da === ST.uid, rot = [-1.6, 1.2, -.6, 1.8, -1.1, .7][i % 6], col = ["#FFF3A8", "#FFD9E1", "#D7F0DD", "#D6E8FF", "#FFE3C2"][i % 5], op = BA.open[x.id];
   return `<div class="banote" style="--r:${rot}deg;--c:${col}"><i class="bapin"></i>
     <div class="banh"><b>${esc(nome1(x.nome || "—"))}</b><small>${baOra(x.creato)}</small>${mine ? `<button class="bax" data-badel="${g}|${x.id}" title="Togli">✕</button>` : ""}</div>
-    ${x.volo ? `<div class="bavolo">✈️ ${esc(x.volo)}</div>` : ""}<div class="bat">${baTesto(x, g)}</div>
+    ${x.volo && !window.__noStat ? `<div class="bavolo">✈️ ${esc(x.volo)}</div>` : ""}<div class="bat">${baTesto(x, g)}</div>
     <button class="barep" data-baop="${x.id}">💬 ${rep.length ? rep.length + (rep.length === 1 ? " risposta" : " risposte") : "Rispondi"}</button>
     ${op ? `<div class="bareps">${rep.map(r => `<div class="bar"><b>${esc(nome1(r.nome || ""))}</b> <small>${baOra(r.creato)}</small>${r.da === ST.uid ? ` <button class="bax" data-badel="${g}|${r.id}">✕</button>` : ""}<div>${baTesto(r, g)}</div></div>`).join("")}
       <div class="barow"><input data-barin="${x.id}" maxlength="300" placeholder="Rispondi…" value="${esc(BA.draft["r" + x.id] || "")}"><button class="mini" data-basend="${x.id}">Invia</button></div></div>` : ""}</div>`;
@@ -3356,7 +3356,7 @@ function baRender() {
     <div class="bacomp">
       <div class="baq">${BA_QUICK.map(([e, t]) => `<span class="chip mini" data-baq="${esc(t)}">${e} ${esc(t.trim())}</span>`).join("")}</div>
       <textarea id="batxt" maxlength="500" rows="2" placeholder="Scrivi sulla bacheca: dove ci vediamo, a che banco sei, com'è andato il volo…">${esc(BA.draft[g] || "")}</textarea>
-      ${voli.length ? `<div class="baopt"><span class="muted">✈️ Volo:</span>${voli.map(v => `<span class="chip mini ${BA.volo === v ? "sel" : ""}" data-bavo="${esc(v)}">${esc(v)}</span>`).join("")}</div>` : ""}
+      ${voli.length && !window.__noStat ? `<div class="baopt"><span class="muted">✈️ Volo:</span>${voli.map(v => `<span class="chip mini ${BA.volo === v ? "sel" : ""}" data-bavo="${esc(v)}">${esc(v)}</span>`).join("")}</div>` : ""}
       ${M.length ? `<div class="baopt"><span class="muted">🏷️ Tagga:</span>${M.map(m => `<span class="chip mini ${BA.tag.includes(m.u) ? "sel" : ""}" data-batg="${m.u}">@${esc(m.n)}</span>`).join("")}</div>` : ""}
       <button class="btn" id="bago">📌 Appendi alla bacheca</button></div></div>`;
   box.querySelectorAll("[data-bag]").forEach(c => c.onclick = () => { BA.g = c.dataset.bag; BA.tag = []; BA.volo = ""; baRender(); });
@@ -4468,7 +4468,7 @@ function myPayload(g) {
   }
   const y = new Date(Date.now() - 864e5); const from = isoDay(y);
   const statini = {};
-  ST.list.filter(e => e.data && e.data >= from && sharesTo(e, g)).forEach(e => { statini[e.data] = { turno: e.turno || "", inizio: e.inizio || "", fine: e.fine || "", terminal: e.terminal || "", pausa: e.pausa || "", voli: (e.voli || []).slice(0, 40), note: e.note || "" }; });
+  if (!window.__noStat) ST.list.filter(e => e.data && e.data >= from && sharesTo(e, g)).forEach(e => { statini[e.data] = { turno: e.turno || "", inizio: e.inizio || "", fine: e.fine || "", terminal: e.terminal || "", pausa: e.pausa || "", voli: (e.voli || []).slice(0, 40), note: e.note || "" }; });
   return { nome: P.name || "", turni, mods, statini, occupato: g == null || CC.shareG[g] ? occOf() : {} };
 }
 function publishSoon() { clearTimeout(CC.timer); CC.timer = setTimeout(publishMine, 1500); }
@@ -4495,7 +4495,7 @@ function watchGroupData() {
     let sig = "";
     const un = ST.db.collection("gruppi/" + g + "/dati").onSnapshot(snap => {
       const ds = snap.docs.filter(d => d.id !== ST.uid); const s2 = JSON.stringify(ds.map(d => [d.id, d.data()])); if (s2 === sig) return; sig = s2;
-      CC.gdata.set(g, new Map(ds.map(d => [d.id, d.data()]))); ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {}
+      CC.gdata.set(g, new Map(ds.map(d => { const x = d.data(); if (window.__noStat && x) { delete x.statini; } return [d.id, x]; }))); ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {}
     }, () => {});
     CC.gsubs.set(g, un);
   }
@@ -6170,13 +6170,13 @@ async function redeemCode(db, raw, nome) {
   if (!nome || nome.length < 3) { say("Scrivi prima nome e cognome."); return false; }
   let iv = null; try { iv = await db.doc("inviti/" + c).get(); } catch {}
   if (iv && !iv.exists) { say("Codice non trovato: controlla di averlo scritto bene."); return false; }
-  if (iv && iv.exists) { const d = iv.data(); if (d.usatoDa) { say("Questo codice è già stato usato. Chiedine uno nuovo a chi ti ha mandato l'invito."); return false; } if (d.scade <= Date.now()) { say("Questo codice è scaduto. Chiedine uno nuovo a chi ti ha mandato l'invito."); return false; } }
+  let cond = true; if (iv && iv.exists) { const d = iv.data(); cond = d.cond !== false; if (d.usatoDa) { say("Questo codice è già stato usato. Chiedine uno nuovo a chi ti ha mandato l'invito."); return false; } if (d.scade <= Date.now()) { say("Questo codice è scaduto. Chiedine uno nuovo a chi ti ha mandato l'invito."); return false; } }
   const now = new Date().toISOString(); let email = ""; try { email = (ST.user && ST.user.email ? await ST.user.email() : "") || ""; } catch {}
   const N = nome.toUpperCase();
   try {
     const b = db.batch();
     b.update(db.doc("inviti/" + c), { usatoDa: ST.uid, usatoIl: now, nomeUsato: N });
-    b.set(db.doc("approvati/" + ST.uid), { ok: true, nome: N, email, invito: c, quando: now });
+    b.set(db.doc("approvati/" + ST.uid), { ok: true, nome: N, email, invito: c, quando: now, cond });
     b.set(db.doc("richieste/" + ST.uid), { nome: N, quando: now, stato: "entrata con invito", email });
     await b.commit();
   } catch (e) { say("Codice non valido, scaduto o già usato. Puoi chiederne uno nuovo oppure inviare una richiesta normale."); return false; }
@@ -6229,6 +6229,7 @@ function startInviti(db, anchor) {
         <div class="fgrid" style="margin-top:6px">
           <div class="full"><label>Nome e cognome (come nei turni, facoltativo)</label><input type="text" id="icnome" placeholder="es. Rossi Mario" maxlength="50" autocomplete="off"></div>
           <div><label>Quanti codici</label><select id="icn"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
+          <div class="full"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" id="iccond" checked style="width:auto;margin-top:3px"> <span><b>Condivisione degli statini (voli)</b><br><span class="muted" style="font-size:12px">Se la togli, la persona usa gruppi e turni normalmente, ma i voli non passano: non manda i suoi statini, non vede quelli dei colleghi e nella bacheca non c'è il numero del volo. Puoi cambiarlo quando vuoi da "Persone approvate".</span></span></label></div>
           <div><label>Validità</label><select id="icdur"><option value="24">24 ore</option><option value="48" selected>48 ore</option><option value="168">7 giorni</option><option value="720">30 giorni</option></select></div>
         </div>
         <p class="muted" style="font-size:12px;margin:6px 0">Con il nome, il messaggio parte con «Ciao Mario!» e il nome è già scritto quando la persona si registra. Per più codici insieme lascia il nome vuoto.</p>
@@ -6238,13 +6239,13 @@ function startInviti(db, anchor) {
       ${exp.length ? `<details class="more"><summary>⌛ Scaduti (${exp.length})</summary>${exp.map(x => `<div class="req"><span><span style="font-family:monospace">${fmtCode(x.id)}</span> <span class="muted">${esc(who(x))}</span></span><span><button class="mini" data-icr="${x.id}">Rinnova</button> <button class="mini" data-icx="${x.id}">✕</button></span></div>`).join("")}</details>` : ""}`;
     $("icnew").onclick = async () => {
       const bt = $("icnew"); bt.disabled = true; $("icerr").textContent = "";
-      const nome = $("icnome").value.trim().toUpperCase().slice(0, 50), n = nome ? 1 : (+$("icn").value || 1), h = +$("icdur").value || 48;
+      const nome = $("icnome").value.trim().toUpperCase().slice(0, 50), n = nome ? 1 : (+$("icn").value || 1), h = +$("icdur").value || 48, cond = !!($("iccond") && $("iccond").checked);
       try {
         fresh = new Set();
         for (let i = 0; i < n; i++) {
           let c = ""; for (let k = 0; k < 5; k++) { const t = newCode(); const ex = await db.doc("inviti/" + t).get(); if (!ex.exists) { c = t; break; } }
           if (!c) throw new Error("codice");
-          await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + h * 3600e3, usatoDa: null, nome, nota: nome });
+          await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + h * 3600e3, usatoDa: null, nome, nota: nome, cond });
           fresh.add(c);
         }
       } catch (e) { $("icerr").textContent = "Non riesco a creare il codice: riprova."; bt.disabled = false; }
@@ -6255,7 +6256,7 @@ function startInviti(db, anchor) {
     ib.querySelectorAll("[data-icc]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icc); try { await navigator.clipboard.writeText(invMsg(x.id, x.d.scade, x.d)); b.textContent = "Copiato ✓"; } catch { b.textContent = fmtCode(x.id); } });
     ib.querySelectorAll("[data-icv]").forEach(b => b.onclick = () => { const x = X(b.dataset.icv), el = $("icm_" + x.id); el.textContent = invMsg(x.id, x.d.scade, x.d); el.classList.toggle("hidden"); });
     ib.querySelectorAll("[data-icx]").forEach(b => b.onclick = async () => { if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma"; return; } try { await db.doc("inviti/" + b.dataset.icx).delete(); } catch {} });
-    ib.querySelectorAll("[data-icr]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icr); b.disabled = true; try { const c = newCode(); await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + 48 * 3600e3, usatoDa: null, nome: x.d.nome || "", nota: x.d.nota || "" }); await db.doc("inviti/" + x.id).delete(); fresh = new Set([c]); } catch { b.disabled = false; } });
+    ib.querySelectorAll("[data-icr]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icr); b.disabled = true; try { const c = newCode(); await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + 48 * 3600e3, usatoDa: null, nome: x.d.nome || "", nota: x.d.nota || "", cond: x.d.cond !== false }); await db.doc("inviti/" + x.id).delete(); fresh = new Set([c]); } catch { b.disabled = false; } });
   };
   db.collection("inviti").onSnapshot(s => { list = s.docs.map(d => ({ id: d.id, d: d.data() })); draw(); }, () => {});
   draw();
@@ -6274,6 +6275,8 @@ async function gate(db, user) {
     setTimeout(() => { if (!done && !shown) { shown = true; showRequest(db); } }, 9000);
     db.doc("approvati/" + ST.uid).onSnapshot(snap => {
       if (snap.exists && snap.data().ok) {
+        const ns = snap.data().cond === false, prima = !!window.__noStat; window.__noStat = ns; try { localStorage.setItem("inturno.noStat", ns ? "1" : ""); } catch (e) {}
+        if (done && prima !== ns) { setTimeout(() => location.reload(), 300); return; }
         if (!done) { done = true; unlock(); setProfile(P.name || snap.data().nome); resolve(true); }
         else unlock();
         return;
@@ -6333,13 +6336,14 @@ function startAdmin(db, user) {
     const row = (id, nome, extra, btns) => `<div class="req"><img src="${ps[id] ? ps[id].avatarUrl : ""}" alt=""><div style="flex:1;min-width:0"><b data-nm="${id}"></b><br><span class="muted" data-acc="${id}"></span>${extra}</div><span>${btns}</span></div>`;
     box.innerHTML = `<h2>🔐 Richieste di accesso ${pend.length ? `<span class="badge">${pend.length}</span>` : ""}</h2>` +
       (pend.length ? pend.map(r => row(r.id, r.d.nome, `<br><span class="muted">${new Date(r.d.quando).toLocaleString("it-IT")}</span>`, `<button class="mini" data-ok="${r.id}">Approva</button> <button class="mini" data-no="${r.id}">Rifiuta</button>`)).join("") : `<p class="muted">Nessuna richiesta in attesa.</p>`) +
-      (apps.length ? `<details style="margin-top:8px"><summary class="muted">Persone approvate (${apps.length})</summary>${apps.map(a => row(a.id, a.d.nome, `<div id="ug_${a.id}"></div>`, `<button class="mini" data-ugo="${a.id}" data-un="${esc(a.d.nome || "")}">＋ gruppo</button> <button class="mini" data-rev="${a.id}">Revoca</button>`)).join("")}</details>` : "");
+      (apps.length ? `<details style="margin-top:8px"><summary class="muted">Persone approvate (${apps.length})</summary>${apps.map(a => row(a.id, a.d.nome, `<div id="ug_${a.id}"></div>`, `<button class="mini" data-ugo="${a.id}" data-un="${esc(a.d.nome || "")}">＋ gruppo</button> <button class="mini" data-cnd="${a.id}" data-v="${a.d.cond === false ? 0 : 1}">${a.d.cond === false ? "🔒 Statini: no" : "📋 Statini: sì"}</button> <button class="mini" data-rev="${a.id}">Revoca</button>`)).join("")}</details>` : "");
     const nameOf = id => (reqs.find(r => r.id === id) || apps.find(a => a.id === id) || { d: {} }).d.nome || "";
     box.querySelectorAll("[data-nm]").forEach(el => el.textContent = nameOf(el.dataset.nm));
     box.querySelectorAll("[data-acc]").forEach(el => { const p = ps[el.dataset.acc]; const rq = reqs.find(r => r.id === el.dataset.acc) || apps.find(r => r.id === el.dataset.acc); el.textContent = (rq && rq.d.email) || (p && p.name) || ""; });
     box.querySelectorAll("[data-ok]").forEach(b => b.onclick = async () => { b.disabled = true; const id = b.dataset.ok; try { await db.doc("approvati/" + id).set({ ok: true, nome: nameOf(id), email: ((reqs.find(r => r.id === id) || {d:{}}).d.email || ""), quando: new Date().toISOString() }); await db.doc("richieste/" + id).update({ stato: "approvata" }); } catch (e) { alertBox("Approvazione non riuscita: " + (e.message || e.code)); } });
     box.querySelectorAll("[data-no]").forEach(b => b.onclick = async () => { b.disabled = true; try { await db.doc("richieste/" + b.dataset.no).update({ stato: "rifiutata" }); } catch {} });
     ugBind(box);
+    box.querySelectorAll("[data-cnd]").forEach(b => b.onclick = async () => { b.disabled = true; try { await db.doc("approvati/" + b.dataset.cnd).update({ cond: b.dataset.v !== "1" }); } catch (e) { b.disabled = false; b.textContent = "Non riuscito"; } });
     box.querySelectorAll("[data-rev]").forEach(b => b.onclick = async () => { if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma"; return; } try { await db.doc("approvati/" + b.dataset.rev).delete(); await db.doc("richieste/" + b.dataset.rev).update({ stato: "rifiutata" }).catch(() => {}); } catch {} });
   };
   const alertBox = t => { const p = document.createElement("p"); p.className = "err"; p.textContent = t; box.appendChild(p); };
