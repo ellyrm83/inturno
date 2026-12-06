@@ -35,7 +35,7 @@ function grabConst(name) {
   return src.slice(start, scan(start, false));
 }
 
-const FUNZIONI = ["salMese", "salMeseRaw", "salPrevM", "salPagaData", "salMonths", "salExtra", "festivo", "pasqua", "salPct", "maggOrd", "salNet", "salFisso", "salFissoBusta", "findIn", "matchName", "applyOv", "decode", "tH", "nightOf", "tHm", "origOf", "salRegoleDaBusta", "salProssimoAccredito"];
+const FUNZIONI = ["salMese", "salMeseRaw", "salPrevM", "salPagaData", "salMonths", "salExtra", "festivo", "pasqua", "salPct", "maggOrd", "salNet", "salFisso", "salFissoBusta", "salFissoLivello", "findIn", "matchName", "applyOv", "decode", "tH", "nightOf", "tHm", "origOf", "salRegoleDaBusta", "salProssimoAccredito"];
 const COSTANTI = ["nz", "hfx", "NIGHT"];
 
 function creaAmbiente({ cfg = {}, nome = "ELISA" } = {}) {

@@ -1770,7 +1770,7 @@ function salRegoleDaBusta(righe, C) {
   }
   return { agg, ign };
 }
-function impBusta(d, out) {
+function impBusta(d, out, quiet) {
   salLoad(); const C = SAL.cfg, it = s => String(s).replace(".", ","); let n = 0;
   // una busta più vecchia di quelle già caricate resta archiviata ma non deve cambiare il calcolo (tariffe, % netto, fondo): il calcolo segue sempre la busta più recente
   const mk0 = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "";
@@ -1789,7 +1789,7 @@ function impBusta(d, out) {
   else if (d.netto > 0 && d.lordo > es) { const p = (d.netto + tT - es) / (d.lordo - es) * 100; if (p > 40 && p < 95) { C.nettoPerc = it(Math.round(p * 10) / 10); n++; } }
   else if (d.voci && d.voci.nettoPerc) C.nettoPerc = it(d.voci.nettoPerc);
   if (d.fondo && +d.fondo.perc > 0) { C.fondoPerc = it(d.fondo.perc); if (+d.fondo.base > 0) C.fondoBase = it(d.fondo.base); n++; }
-  if ((d.righe || []).length) { SAL.buste = SAL.buste || {}; const mk = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "ultima"; SAL.buste[mk] = { el: d.el || [], ratei: d.ratei || {}, righe: d.righe, lordo: d.lordo, netto: d.netto, totali: d.totali || {}, note: d.note || "" }; }
+  if ((d.righe || []).length) { SAL.buste = SAL.buste || {}; const mk = /^(\d{1,2})\/(\d{4})$/.test(d.mese || "") ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "ultima"; SAL.buste[mk] = { el: d.el || [], totEl: d.totEl || null, ratei: d.ratei || {}, righe: d.righe, lordo: d.lordo, netto: d.netto, totali: d.totali || {}, note: d.note || "" }; }
   if (vecchia) { Object.keys(C).forEach(k => delete C[k]); Object.assign(C, C0); salSave(); try { localStorage.setItem(SALKEY || SALK(), JSON.stringify(SAL)); } catch (e) {} try { renderAll(); } catch (e) {}
     out.innerHTML = `<p class="muted">📑 Busta di <b>${esc(d.mese || mk0)}</b> archiviata. È più vecchia dell'ultima che hai caricata (${esc(newest.slice(5) + "/" + newest.slice(0, 4))}), quindi <b>non cambia</b> il calcolo dello stipendio: lo stipendio continua a seguire la busta più recente.</p>`; return; }
   const RB = salRegoleDaBusta(d.righe, C); n += RB.agg.length;
@@ -1797,7 +1797,7 @@ function impBusta(d, out) {
   out.innerHTML = `${RB.agg.length ? `<p class="muted">➕ Nuove regole dalla busta: ${RB.agg.map(a => esc(a.n) + " = +" + a.pc + "%").join(", ")}.</p>` : ""}${RB.ign.length ? `<p class="muted">ℹ️ Voci della busta che non so ancora come calcolare: ${RB.ign.map(esc).join(", ")}.</p>` : ""}<p class="muted">✓ Busta paga importata: ${n} voci per il calcolo${(d.righe || []).length ? ` e tutte le ${d.righe.length} righe della busta` : ""}. Le trovi in 💰 Stipendio: la busta completa in 📑 Buste importate, le voci del calcolo in ⚙️ Dati della busta paga, dove puoi correggerle. I dati restano solo su questo telefono.</p>`;
   try { localStorage.setItem(SALKEY || SALK(), JSON.stringify(SAL)); } catch (e) {}
   try { renderAll(); } catch (e) {}
-  setTimeout(() => { try { setMode("turni"); showTab("sal"); const B = document.querySelector("details.more:has(.salbusta)"); if (B) { B.open = true; const f = B.querySelector(".salbusta"); if (f) f.open = true; B.scrollIntoView({ behavior: "smooth", block: "start" }); } else window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {} }, 1500);
+  if (!quiet) setTimeout(() => { try { setMode("turni"); showTab("sal"); const B = document.querySelector("details.more:has(.salbusta)"); if (B) { B.open = true; const f = B.querySelector(".salbusta"); if (f) f.open = true; B.scrollIntoView({ behavior: "smooth", block: "start" }); } else window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {} }, 1500);
 }
 function impTurni(d, out) {
   const g = d.giorni || {}, keys = Object.keys(g).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
@@ -2999,7 +2999,7 @@ function bpRisHtml() {
 const BP_SUG = ["malattia", "ferie", "permessi", "104", "notturno", "festivi", "straordinario", "riposo", "tredicesima", "scatti", "TFR", "IRPEF", "cuneo", "maternità", "lutto"];
 async function renderBP() {
   const out = $("bppage"); if (!out) return;
-  if (BP.ccnl == null) { BP.ccnl = []; bpGet().then(d => { BP.ccnl = (d || []).flatMap(x => x.art || []); BP.docs = d || []; renderBP(); }); }
+  if (BP.ccnl == null) { BP.ccnl = []; bpGet().then(d => { BP.docs = (d || []).filter(x => !faqDocBusta(x)); BP.ccnl = BP.docs.flatMap(x => x.art || []); BP.busteDoc = (d || []).filter(faqDocBusta); renderBP(); }); }
   const { ks, k, b } = bpBusta();
   const sec = (id, t, body, sub) => `<details class="bpsec" data-bps="${id}" ${BP.open[id] ? "open" : ""}><summary><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</summary><div>${body}</div></details>`;
   const docs = BP.docs || [];
@@ -3443,6 +3443,9 @@ const FAQ = [
   { c: "diritti", q: "Il contratto mi tutela dalle molestie?", a: `Sì: la Parte generale ha regole contro molestie e mobbing. Puoi segnalare a un referente aziendale o all'RSA, con riservatezza.`, f: "Parte generale artt. 16–17", k: "molestie mobbing" }
 ];
 const FAQS = { q: "", cat: "" };
+// riconosce il testo di una busta paga (per non confonderla con i documenti del contratto)
+function isBustaTesto(t) { t = String(t || "").toUpperCase(); return /NETTO/.test(t) && /(COMPETENZE|C O M P E T E N Z E|SPETTANZE)/.test(t) && /(TRATTENUTE|T R A T T E N U T E|RITENUTE)/.test(t) && /(INPS|IRPEF|CONTRIBUT|IMPONIBILE)/.test(t); }
+function faqDocBusta(d) { return isBustaTesto((d.art || []).map(a => a.testo || "").join(" ").slice(0, 20000)) || /busta|cedolin/i.test(d.nome || ""); }
 function faqCerca(q, cat) {
   const w = bpNorm(q).split(" ").filter(x => x.length > 1);
   let L = FAQ.map((x, i) => ({ x, i, s: 1 }));
@@ -3453,7 +3456,7 @@ function faqCerca(q, cat) {
 function faqItem(x, open) { const c = FAQ_CAT.find(z => z[0] === x.c); return `<details class="faqi" ${open ? "open" : ""}><summary><span class="faqc">${c ? c[1] : ""}</span>${esc(x.q)}</summary><div class="faqa">${x.a}${x.f ? `<p class="muted bpf">Fonte: ${esc(x.f)}</p>` : ""}</div></details>`; }
 function renderFAQ() {
   const box = $("faqpage"); if (!box) return;
-  if (BP.ccnl == null) { BP.ccnl = []; bpGet().then(d => { BP.ccnl = (d || []).flatMap(x => x.art || []); BP.docs = d || []; renderFAQ(); }); }
+  if (BP.ccnl == null) { BP.ccnl = []; bpGet().then(d => { BP.docs = (d || []).filter(x => !faqDocBusta(x)); BP.ccnl = BP.docs.flatMap(x => x.art || []); BP.busteDoc = (d || []).filter(faqDocBusta); renderFAQ(); }); }
   const q = FAQS.q.trim(), L = faqCerca(q, FAQS.cat), arts = q ? bpCerca(q).a : [];
   const groups = q || FAQS.cat ? [["", L]] : FAQ_CAT.map(c => [c, L.filter(x => x.c === c[0])]);
   box.innerHTML = `<p class="muted" style="margin-top:0">Domande e risposte sul tuo contratto: CCNL Trasporto Aereo e Sezione Handlers. Scrivi una parola o scegli un argomento.</p>
@@ -3464,17 +3467,25 @@ function renderFAQ() {
   <details class="bpsec" style="margin-top:14px"><summary><b>📄 I documenti</b><small>${(BP.docs || []).length ? (BP.docs || []).length + " documento/i caricato/i: la ricerca trova anche quello che c'è scritto" : "Contratto nazionale e il tuo contratto di lavoro"}</small></summary><div>
     <p style="font-size:14px">Carica i PDF ufficiali del contratto nazionale e, se vuoi, <b>il tuo contratto di lavoro</b> o la lettera di assunzione. L'app li legge sul telefono (se sono scansioni la prima volta ci vuole qualche minuto) e li tiene solo qui: non vanno online.</p>
     <div class="stbtn" style="flex-wrap:wrap">${BP_LINK.map(l => `<a class="mini" href="${l[1]}" target="_blank" rel="noopener">⬇️ ${esc(l[0])}</a>`).join("")}</div>
-    <div class="stbtn"><button class="btn" id="faqload">📄 Carica un PDF</button><input type="file" id="faqfile" accept="application/pdf,.pdf" class="hidden"></div><div id="faqmsg" class="muted" style="font-size:13px"></div>
+    <div class="stbtn"><button class="btn" id="faqload">📄 Carica un PDF</button><input type="file" id="faqfile" accept="application/pdf,.pdf" multiple class="hidden"></div><div id="faqmsg" class="muted" style="font-size:13px"></div>
     ${(BP.docs || []).map(d => `<div class="muted" style="font-size:13px">📄 ${esc(d.nome)} · ${(d.art || []).length} parti</div>`).join("")}</div></details>
+  ${(BP.busteDoc || []).length ? `<div class="salwarn err" style="margin-top:10px">⚠️ Tra i documenti ci sono <b>${BP.busteDoc.length} buste paga</b> (${BP.busteDoc.map(d => esc(d.nome)).join(", ")}). Qui le avevo salvate come testo del contratto, quindi in Stipendio non risultano. Ricaricale con <b>📥 Carica un documento</b> nella pagina Carica (puoi selezionarle tutte insieme): le archivio come buste, in ordine di mese.<div class="stbtn"><button class="btn ghost" id="faqbx">Togli le buste dai documenti</button><button class="btn" id="faqbgo">📥 Vai a Carica</button></div></div>` : ""}
   <details class="bpsec"><summary><b>📊 Minimi per livello</b><small>Paga base + contingenza dal 1° giugno 2026</small></summary><div>${(() => { try { return bpContrattoHtml(bpBusta().b); } catch (e) { return ""; } })()}</div></details>
   <p class="muted" style="font-size:11px;margin-top:10px">Risposte semplificate, aggiornate a dicembre 2026. Per il tuo caso fanno fede il testo del contratto, gli accordi aziendali e la busta: per dubbi chiedi all'ufficio del personale o all'RSA.</p>`;
   const qi = $("faqq"); qi.oninput = () => { FAQS.q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { const p = qi.selectionStart; renderFAQ(); const n = $("faqq"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch (e) {} } }, 300); };
   box.querySelectorAll("[data-faqc]").forEach(c => c.onclick = () => { FAQS.cat = FAQS.cat === c.dataset.faqc ? "" : c.dataset.faqc; renderFAQ(); });
   $("faqload").onclick = () => $("faqfile").click();
-  $("faqfile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const say = t => { const m = $("faqmsg"); if (m) m.innerHTML = `<span class="busy"></span>${esc(t)}`; }; $("faqload").disabled = true;
-    try { const tx = await bpLeggiPdf(f, say), nome = f.name.replace(/\.pdf$/i, ""), art = bpArticoli(nome, tx); if (!art.length) throw new Error("non ho trovato testo leggibile");
-      const d = (await bpGet()).filter(x => x.nome !== nome); d.push({ nome, art }); await bpPut(d); BP.docs = d; BP.ccnl = d.flatMap(x => x.art); renderFAQ(); const m = $("faqmsg"); if (m) m.textContent = `✓ Letto: ${art.length} parti.`;
-    } catch (err) { const m = $("faqmsg"); if (m) m.innerHTML = `<span class="err">Non sono riuscita a leggerlo: ${esc(err.message || String(err))}</span>`; const b = $("faqload"); if (b) b.disabled = false; } };
+  if ($("faqbgo")) $("faqbgo").onclick = () => showTab("car");
+  if ($("faqbx")) $("faqbx").onclick = async () => { const nomi = new Set(BP.busteDoc.map(d => d.nome)); const d = (await bpGet()).filter(x => !nomi.has(x.nome)); await bpPut(d); BP.ccnl = null; BP.busteDoc = []; renderFAQ(); };
+  $("faqfile").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return; const say = t => { const m = $("faqmsg"); if (m) m.innerHTML = `<span class="busy"></span>${esc(t)}`; }; $("faqload").disabled = true;
+    const buste = [], docs = [];
+    for (const f of fs) { let b = /busta|cedolin/i.test(f.name || ""); if (!b) { try { b = isBustaTesto((await salPdfLines(f)).join(" ")); } catch (er) {} } (b ? buste : docs).push(f); }
+    let html = "";
+    if (buste.length) { const r = await salImportMolte(buste, say); html += r.html.replace("<p>", "<p>💰 Erano buste paga, non documenti del contratto: le ho messe in Stipendio. "); }
+    for (const f of docs) { try { const tx = await bpLeggiPdf(f, say), nome = f.name.replace(/\.pdf$/i, ""), art = bpArticoli(nome, tx); if (!art.length) throw new Error("non ho trovato testo leggibile");
+        const d = (await bpGet()).filter(x => x.nome !== nome); d.push({ nome, art }); await bpPut(d); html += `<p>✓ ${esc(nome)}: ${art.length} parti.</p>`;
+      } catch (err) { html += `<p class="err">${esc(f.name)}: non sono riuscita a leggerlo (${esc(err.message || String(err))}).</p>`; } }
+    BP.ccnl = null; renderFAQ(); const m = $("faqmsg"); if (m) m.innerHTML = html; };
 }
 
 // ================= COLORI: tema e palette personalizzata (salvati solo sul telefono) =================
@@ -5127,7 +5138,7 @@ const SAL_DEF = () => ({ cfg: { on: false, mode: "semplice", livello: "", fisso:
 let SALLIVE = null, SAL = SAL_DEF(), SALT = false, SALU = false, SALM = null, SALKEY = "";
 function salLoad() { if (SALKEY === SALK()) return; SALKEY = SALK(); SAL = SAL_DEF(); try { const o = JSON.parse(localStorage.getItem(SALK()) || "null"); if (o) { SAL.cfg = Object.assign(SAL.cfg, o.cfg || {}); SAL.mesi = o.mesi || {}; SAL.buste = o.buste || {}; if (String(SAL.cfg.soglia) === "6" && !SAL.cfg.s8) { SAL.cfg.soglia = 8; SAL.cfg.s8 = 1; } } } catch (e) {} }
 let salTm = null; function salSave() { clearTimeout(salTm); const k = SALKEY || SALK(); salTm = setTimeout(() => { try { localStorage.setItem(k, JSON.stringify(SAL)); } catch (e) {} }, 300); }
-const nz = v => { const x = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isFinite(x) ? x : 0; };
+const nz = v => { if (typeof v === "number") return isFinite(v) ? v : 0; let t = String(v == null ? "" : v).trim().replace(/[€\s]/g, ""); if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, ""); const x = parseFloat(t.replace(",", ".")); return isFinite(x) ? x : 0; };
 const eur = v => (Math.round(v * 100) / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const eur0 = v => Math.round(v).toLocaleString("it-IT", { useGrouping: "always" }) + "\u00a0€";
 const hfx = v => (Math.round(v * 100) / 100).toString().replace(".", ",");
@@ -5249,12 +5260,18 @@ function salMeseRaw(m, opt) {
 // Paga fissa del mese: somma degli elementi fissi (paga base, contingenza, scatti, E.D.R.…) dell'ultima busta caricata fino a quel mese.
 function salFissoBusta(m) {
   const B = (SAL && SAL.buste) || {}, lim = m ? m.year + "-" + String(m.month).padStart(2, "0") : "9999-99";
-  const ks = Object.keys(B).filter(k => /^\d{4}-\d{2}$/.test(k) && k <= lim).sort(); const ks2 = ks.length ? ks : Object.keys(B).filter(k => /^\d{4}-\d{2}$/.test(k)).sort();
-  for (let i = ks2.length - 1; i >= 0; i--) { const el = (B[ks2[i]].el || []).filter(e => e && +e.v > 0); const t = el.reduce((a, e) => a + (+e.v || 0), 0); if (t > 400) return { v: Math.round(t * 100) / 100, k: ks2[i] }; }
+  const all = Object.keys(B).filter(k => /^\d{4}-\d{2}$/.test(k)).sort(), ks = all.filter(k => k <= lim), ord = (ks.length ? ks : all).slice().reverse();
+  const val = b => { const el = (b.el || []).filter(e => e && nz(e.v) > 0), t = el.reduce((a, e) => a + nz(e.v), 0); if (t > 400) return { v: t, da: "elementi fissi" };
+    if (nz(b.totEl) > 400) return { v: nz(b.totEl), da: "elementi fissi" };
+    const rr = (b.righe || []).filter(r => r && nz(r.piu) > 0 && (r.cat === "fissa" || /RETRIBUZ(?!.*TFR)|STIPENDIO|PAGA BASE|MINIMO|CONTINGENZA|SCATTI|SUPER ?MINIMO|E\.?D\.?R|AD PERSONAM/i.test(r.n || "")) && !/TFR|ARRETR|UNA TANTUM|13|14|MENSILIT/i.test(r.n || ""));
+    const t2 = rr.reduce((a, r) => a + nz(r.piu), 0); if (t2 > 400) return { v: t2, da: "retribuzione" }; return null; };
+  for (const k of ord) { const x = val(B[k]); if (x) return { v: Math.round(x.v * 100) / 100, k, da: x.da }; }
   return null;
 }
+// paga fissa dalla tabella dei minimi per livello (se non c'è ancora una busta con la paga base)
+function salFissoLivello(C) { try { const L = String(C.livello || "").toUpperCase().replace(/^LIV\.?\s*|°/g, "").trim(); const r = (typeof BP_MINIMI !== "undefined" ? BP_MINIMI.righe : []).find(x => x[0] === L); return r ? r[1] : 0; } catch (e) { return 0; } }
 // prospetto: si parte dalla busta in essere (quella del mese, se caricata, altrimenti la più recente prima); quando arriva la nuova busta, si aggiorna da sola
-function salFisso(C, m) { const b = salFissoBusta(m); if (b) return b.v; return nz(C.fisso); }
+function salFisso(C, m) { const b = salFissoBusta(m); if (b) return b.v; const c = nz(C.fisso); if (c > 400) return c; const l = salFissoLivello(C); return l || c; }
 function salNet(lordo, sostBase, esente, month, M, frac) {
   const C = SAL.cfg, PC = k => nz(C[k]) / 100;
   const tratt = (C.tratt || []).map(t => ({ n: t.n || "Trattenuta", val: t.tipo === "perc" ? lordo * nz(t.v) / 100 : nz(t.v) * (frac == null ? 1 : frac) })), tTot = tratt.reduce((a, t) => a + t.val, 0) + nz(M && M.altreTratt);
@@ -5330,7 +5347,7 @@ function renderSal() {
       <details class="more"><summary>📄 Dettaglio delle voci</summary><div class="saldet">${salDet(all, MM)}</div>
         <div class="fgrid"><div><label>Altre competenze del mese</label><input data-mm="altreComp" inputmode="decimal" value="${esc(MM.altreComp || "")}" placeholder="0"></div><div><label>Altre trattenute del mese</label><input data-mm="altreTratt" inputmode="decimal" value="${esc(MM.altreTratt || "")}" placeholder="0"></div></div></details>`;
   }
-  { const fb = salFissoBusta(m || null); if (fb || !(nz(C.fisso) > 400)) h += fb ? `<div class="salwarn">ℹ️ Paga fissa presa dall'ultima busta (${esc(MESI_L[+fb.k.slice(5) - 1])} ${fb.k.slice(0, 4)}): <b>${eur(fb.v)}</b> lordi (paga base, contingenza, scatti). Le buste degli anni passati restano nell'archivio delle voci ma non entrano nel calcolo. Quando carichi la busta nuova, il prospetto si aggiorna da solo.</div>` : `<div class="salwarn err">⚠️ Manca la <b>retribuzione mensile fissa</b>: per questo lo stipendio stimato è troppo basso. Carica l'ultima busta paga oppure scrivila in ⚙️ Dati della busta paga → Retribuzione mensile lorda.</div>`; }
+  { const fb = salFissoBusta(m || null); if (fb || !(nz(C.fisso) > 400)) h += fb ? `<div class="salwarn">ℹ️ Paga fissa presa dall'ultima busta (${esc(MESI_L[+fb.k.slice(5) - 1])} ${fb.k.slice(0, 4)}): <b>${eur(fb.v)}</b> lordi (${fb.da === "retribuzione" ? "voce Retribuzione della busta" : "paga base, contingenza, scatti"}). Le buste degli anni passati restano nell'archivio delle voci ma non entrano nel calcolo. Quando carichi la busta nuova, il prospetto si aggiorna da solo.</div>` : `<div class="salwarn err">⚠️ Manca la <b>retribuzione mensile fissa</b>: per questo lo stipendio stimato è troppo basso. Carica l'ultima busta paga oppure scrivila in ⚙️ Dati della busta paga → Retribuzione mensile lorda.</div>`; }
   h += salBusteHtml();
   h += `<details class="more" id="salcfg"><summary>⚙️ Dati della busta paga</summary>${salCfgHtml()}</details>
     <details class="more"><summary>🔐 PIN e copia di sicurezza</summary>
@@ -5451,7 +5468,7 @@ function salCfgBind(out) {
   out.querySelectorAll("[data-tpre]").forEach(b => b.onclick = () => { C.tratt = C.tratt || []; C.tratt.push({ n: b.dataset.tpre, v: "", tipo: "fisso", man: 1 }); re(); });
   document.querySelectorAll("[data-bdel]").forEach(b => b.onclick = () => { if (SAL.buste) { delete SAL.buste[b.dataset.bdel]; salSave(); renderSal(); } });
   if ($("salgocar")) $("salgocar").onclick = () => { try { showTab("car"); renderCar(); } catch (e) {} };
-  if ($("salpdf")) $("salpdf").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) salImport(f); };
+  if ($("salpdf")) $("salpdf").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length === 1) salImport(fs[0]); else if (fs.length > 1) { const box = $("salimp"), say = t => { const b = $("salimp"); if (b) b.innerHTML = `<p class="muted"><span class="busy"></span>${esc(t)}</p>`; }; const r = await salImportMolte(fs, say); renderSal(); const b = $("salimp"); if (b) b.innerHTML = r.html; else { const m = document.createElement("div"); m.className = "salwarn"; m.innerHTML = r.html; const o = $("sal"); if (o) o.prepend(m); } } };
   if (SALIMP) { salImpDraw(); const d = $("salcfg"); if (d) d.open = true; }
   if (SALZU) { salZuDraw(); const d = $("salcfg"); if (d) d.open = true; }
 }
@@ -5518,6 +5535,20 @@ function salParseBusta(lines) {
   if (fisso) { add("fisso", "Retribuzione mensile lorda (" + fissoParts.length + " voci fisse)", fisso); if (divisore && !out.some(o => o.key === "pagaOra")) add("pagaOra", "Paga oraria (fisso ÷ " + divisore + ")", Math.round(fisso / divisore * 10000) / 10000); }
   if (netto && lordo && netto < lordo) add("nettoPerc", `Netto ≈ % del lordo (${netto.toLocaleString("it-IT")} su ${lordo.toLocaleString("it-IT")})`, Math.round(netto / lordo * 1000) / 10);
   return out;
+}
+// più buste insieme (anche degli anni passati): le leggo una per una sul telefono e le archivio in ordine di mese, dalla più vecchia alla più recente
+async function salImportMolte(fs, say) {
+  say = say || (() => {}); salLoad(); if (!SAL.cfg.on) { SAL.cfg.on = true; salSave(); }
+  const ok = [], ko = [];
+  for (let i = 0; i < fs.length; i++) { const f = fs[i]; say(`Leggo la busta ${i + 1} di ${fs.length}: ${f.name || ""}`);
+    try { const z = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || "") ? salParseZucchetti(await salPdfRows(f)) : null; if (z && z.righe.length > 3) { const d = salZuToImport(z); ok.push({ d, f, k: d.mese && /^(\d{1,2})\/(\d{4})$/.test(d.mese) ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "0000-00" }); } else ko.push(f.name || "file"); }
+    catch (e) { console.warn(e); ko.push(f.name || "file"); } }
+  ok.sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0);
+  const fatte = [];
+  for (const x of ok) { try { impBusta(x.d, document.createElement("div"), true); fatte.push(x.k); } catch (e) { console.warn(e); ko.push(x.f.name || "file"); } }
+  try { salLoad(); } catch (e) {} try { renderAll(); } catch (e) {}
+  const lab = k => /^\d{4}-\d{2}$/.test(k) ? MESI_L[+k.slice(5) - 1].slice(0, 3) + " " + k.slice(0, 4) : "senza mese";
+  return { ok: fatte, ko, html: `${fatte.length ? `<p>✓ <b>${fatte.length} buste paga archiviate</b>: ${fatte.map(lab).join(", ")}. Lo stipendio segue la più recente.</p>` : ""}${ko.length ? `<p class="err">Non sono riuscita a leggere come busta: ${ko.map(esc).join(", ")}. Se sono foto, prova con il PDF originale.</p>` : ""}` };
 }
 async function salImport(f) {
   const box = $("salimp"); if (!box) return; box.innerHTML = `<p class="muted"><span class="busy"></span>Leggo la busta paga qui sul telefono…</p>`;
@@ -5646,7 +5677,7 @@ function salParseZucchetti(pages) {
 }
 function salZuToImport(z) {
   const num2 = s => +String(s).replace(/\./g, "").replace(",", ".");
-  const R = z.righe, d = { el: z.el || [], ratei: z.ratei || {}, fonte: "zu", tipo: "busta", mese: z.mese ? z.mese.slice(5) + "/" + z.mese.slice(0, 4) : null, voci: {}, competenze: [], tratt: [], righe: [], totali: z.totali, lordo: z.totComp, netto: z.netto, note: "" };
+  const R = z.righe, d = { el: z.el || [], totEl: z.totEl || null, ratei: z.ratei || {}, fonte: "zu", tipo: "busta", mese: z.mese ? z.mese.slice(5) + "/" + z.mese.slice(0, 4) : null, voci: {}, competenze: [], tratt: [], righe: [], totali: z.totali, lordo: z.totComp, netto: z.netto, note: "" };
   const cat = r => { const n = r.n.toUpperCase();
     if (r.sec === "contrib" || (r.comp == null && /INPS|\bIVS\b|FPLD|CONTRIB|\bFIS\b|CIGS/.test(n))) return /PREVAER|FONDO|PENS|COMETA|FON\.?TE|PREVI/.test(n) ? "fondo" : "contributi"; if (/PREVAER|FONDO PENS|COMETA|FON\.?TE/.test(n) && r.tratt != null) return "fondo"; if (r.sec === "dedu") return "fondo";
     if (r.sec === "addiz" || /IMP\.?\s?SOST|IRPEF|IMPOSTA/.test(n)) return "tasse"; if (r.sec === "irpef") return /207|CUNEO|BONUS|TRATT\. INTEGR/.test(n) ? "indennita" : "tasse";
@@ -6444,6 +6475,7 @@ function renderCar() {
       if (!isB && (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || ""))) { try { const t = (await salPdfLines(f)).join(" ").toUpperCase(); isB = /NETTO/.test(t) && /(COMPETENZE|C O M P E T E N Z E|SPETTANZE)/.test(t) && /(TRATTENUTE|T R A T T E N U T E|RITENUTE)/.test(t) && /(INPS|IRPEF|CONTRIBUT|IMPONIBILE)/.test(t); } catch (er) {} }
       (isB ? busta : griglie).push(f); }
     if (griglie.length) { msg.textContent = griglie.length > 1 ? `📄 ${griglie.length} griglie dei turni: le carico.` : "📄 È una griglia dei turni: la carico."; await loadFiles(griglie); }
+    if (busta.length > 1) { const r = await salImportMolte(busta, t => { msg.innerHTML = `<span class="busy"></span>${esc(t)}`; }); msg.innerHTML = r.html + `<div class="stbtn"><button class="btn ghost" id="cargosal">💰 Vai a Stipendio</button></div>`; const g = $("cargosal"); if (g) g.onclick = () => { setMode("turni"); showTab("sal"); }; return; }
     if (busta.length) { msg.textContent = "💰 È una busta paga: la leggo e ti porto in Stipendio per controllarla."; const f = busta[0]; try { salLoad(); if (!SAL.cfg.on) { SAL.cfg.on = true; salSave(); } } catch (er) {} showTab("sal"); renderSal(); setTimeout(() => { const d = $("salcfg"); if (d) d.open = true; salImport(f); const m = $("salimp"); if (m) m.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }
   };
   $("carlet").onclick = e => { e.preventDefault(); impPanel(); };
