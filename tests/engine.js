@@ -35,7 +35,7 @@ function grabConst(name) {
   return src.slice(start, scan(start, false));
 }
 
-const FUNZIONI = ["salMese", "salMeseRaw", "salPrevM", "salPagaData", "salMonths", "salExtra", "festivo", "pasqua", "salPct", "maggOrd", "salNet", "salFisso", "salFissoBusta", "salFissoLivello", "salTrattOk", "salT", "salMaggVal", "salStrVal", "findIn", "matchName", "applyOv", "decode", "tH", "nightOf", "tHm", "origOf", "salRegoleDaBusta", "salProssimoAccredito"];
+const FUNZIONI = ["salMese", "salMeseRaw", "salPrevM", "salPagaData", "salMonths", "salExtra", "festivo", "pasqua", "salPct", "maggOrd", "salNet", "salFisso", "salFissoBusta", "salFissoLivello", "salTrattOk", "salT", "salMaggVal", "salStrVal", "salTarDaRighe", "salTarDaArchivio", "findIn", "matchName", "applyOv", "decode", "tH", "nightOf", "tHm", "origOf", "salRegoleDaBusta", "salProssimoAccredito"];
 const COSTANTI = ["nz", "hfx", "NIGHT", "TRATT_FISSE"];
 
 function creaAmbiente({ cfg = {}, nome = "ELISA" } = {}) {
@@ -54,7 +54,7 @@ function creaAmbiente({ cfg = {}, nome = "ELISA" } = {}) {
     ${parti.join("\n")}
     // nel test le variazioni sono salvate come OV["<chiave mese>:<giorno 0-based>"]
     function codesOf(m, name) { return (m.people.get(name) || []).map((code, i) => { const o = OV[m.key + ":" + i]; return o ? applyOv(decode(code), o) : decode(code); }); }
-    globalThis.__api = { S, SAL, OV, P, SET, salMese, salMeseRaw, salPagaData, salPrevM, nz, salRegoleDaBusta, salProssimoAccredito };
+    globalThis.__api = { S, SAL, OV, P, SET, salMese, salMeseRaw, salPagaData, salPrevM, nz, salRegoleDaBusta, salProssimoAccredito, salTarDaArchivio };
   `;
   vm.runInContext(codice, ctx, { filename: "app(index.html)" });
   return ctx.__api;

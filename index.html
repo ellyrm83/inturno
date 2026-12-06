@@ -5137,7 +5137,23 @@ setTimeout(() => { let m = null; try { m = localStorage.getItem("turni.modo"); }
 const SALK = () => { let u = ""; try { u = ST.uid || ""; } catch (e) {} return "inturno.stip." + (u || "locale"); };
 const SAL_DEF = () => ({ cfg: { on: false, mode: "semplice", livello: "", fisso: "", pagaOra: "", soglia: 8, percAll: 0, percStr: "", percStrNott: "", percStrFest: "", percNott: "", percDom: "", percFest: "", percNottDom: "", percNottFest: "", ind1: "", ind1n: "Indennità turno", ind2: "", ind2n: "Altra indennità", voci: [], buonoVal: "", nettoPerc: 72, inps: 9.19, sost: 15, fondoBase: "", fondoPerc: "", detr: "", addiz: "", l207: "", tratt: [], posticipo: false, patrono: "", pin: "" }, mesi: {} });
 let SALLIVE = null, SAL = SAL_DEF(), SALT = false, SALU = false, SALM = null, SALKEY = "";
-function salLoad() { if (SALKEY === SALK()) return; SALKEY = SALK(); SAL = SAL_DEF(); try { const o = JSON.parse(localStorage.getItem(SALK()) || "null"); if (o) { SAL.cfg = Object.assign(SAL.cfg, o.cfg || {}); SAL.mesi = o.mesi || {}; SAL.buste = o.buste || {}; if (String(SAL.cfg.soglia) === "6" && !SAL.cfg.s8) { SAL.cfg.soglia = 8; SAL.cfg.s8 = 1; } } } catch (e) {} }
+// tariffe in € (all'ora) delle voci variabili, dalla colonna "importo unitario" della busta: notturno, domenica, festivo, allungo, straordinari, mancati riposi
+function salTarDaRighe(rows) { const out = {};
+  const TAR = [[/STRAORD.*NOTT|NOTT.*STRAORD/i, "tStrNott"], [/STRAORD.*(FEST|DOM)|(FEST|DOM).*STRAORD/i, "tStrFest"], [/STRAORD/i, "tStr"], [/ALLUNG|SUPPLEMENT|ECCEDENT|ORE\s+(ORD\w*\s+)?AGG|LAV\w*\s+AGG/i, "tAll"],
+    [/(MANC|RIP|R\.?\s?2).*(R\.?\s?2\b|\b2\b)|\bMR\s?2\b/i, "tMR2"], [/(MANC|RIP|R\.?\s?1).*(R\.?\s?1\b|\b1\b)|\bMR\s?1\b/i, "tMR1"], [/MANC\w*\.?\s*RIP|RIP\w*\.?\s*(MANC|LAVOR)/i, "tMR"],
+    [/NOTT.*FEST|FEST.*NOTT/i, "tNottFest"], [/NOTT.*DOM|DOM.*NOTT/i, "tNottDom"], [/NOTT/i, "tNott"], [/DOMEN/i, "tDom"], [/FESTIV/i, "tFest"]];
+  for (const r of rows || []) { const u = typeof r.unit === "number" ? r.unit : nz(r.unit); if (!r.n || !(u > 0 && u < 200) || r.comp == null || /(^|[^A-Z])IND(\.|ENNIT)|EX\s*FEST|FERIE|PERM|ROL\b|BUON|TICKET|104/i.test(r.n)) continue;
+    const e = TAR.find(([re]) => re.test(r.n)); if (e && out[e[1]] == null) out[e[1]] = Math.round(u * 10000) / 10000; }
+  if (out.tMR != null) { if (out.tMR1 == null) out.tMR1 = out.tMR; if (out.tMR2 == null) out.tMR2 = out.tMR; delete out.tMR; }
+  return out; }
+// buste già caricate prima delle tariffe: le riprendo dall'archivio (dalla più recente all'indietro), senza toccare le caselle già scritte
+function salTarDaArchivio() { const B = SAL.buste || {}, C = SAL.cfg; let n = 0;
+  const ks = Object.keys(B).sort((a, b) => (a === "ultima" ? "0000" : a) < (b === "ultima" ? "0000" : b) ? 1 : -1);
+  for (const k of ks) { const t = salTarDaRighe((B[k].righe || []).filter(r => r && r.base != null && !/^imponibile/i.test(String(r.base))).map(r => ({ n: r.n, unit: r.base, comp: r.piu })));
+    for (const [key, v] of Object.entries(t)) if (String(C[key] == null ? "" : C[key]).trim() === "") { C[key] = String(v).replace(".", ","); n++; } }
+  return n; }
+function salLoad() { if (SALKEY === SALK()) return; SALKEY = SALK(); SAL = SAL_DEF(); try { const o = JSON.parse(localStorage.getItem(SALK()) || "null"); if (o) { SAL.cfg = Object.assign(SAL.cfg, o.cfg || {}); SAL.mesi = o.mesi || {}; SAL.buste = o.buste || {}; if (String(SAL.cfg.soglia) === "6" && !SAL.cfg.s8) { SAL.cfg.soglia = 8; SAL.cfg.s8 = 1; } } } catch (e) {}
+  try { if (!SAL.cfg.tarV) { salTarDaArchivio(); SAL.cfg.tarV = 1; salSave(); } } catch (e) {} }
 let salTm = null; function salSave() { clearTimeout(salTm); const k = SALKEY || SALK(); salTm = setTimeout(() => { try { localStorage.setItem(k, JSON.stringify(SAL)); } catch (e) {} }, 300); }
 const nz = v => { if (typeof v === "number") return isFinite(v) ? v : 0; let t = String(v == null ? "" : v).trim().replace(/[€\s]/g, ""); if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, ""); const x = parseFloat(t.replace(",", ".")); return isFinite(x) ? x : 0; };
 const eur = v => (Math.round(v * 100) / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -5725,12 +5741,7 @@ function salZuToImport(z) {
   const nott = body.find(r => /NOTT/i.test(r.n) && /%/.test(r.n) && !/STRAORD/i.test(r.n) && r.unit); if (nott) { const p = +(nott.n.match(/(\d{1,3})\s*%/) || [])[1]; if (p) { d.voci.percNott = p; d.voci.pagaOra = Math.round(nott.unit / (p / 100) * 100) / 100; } }
   for (const [re, k] of [[/NOTT.*(DOM)|DOM.*NOTT/i, "percNottDom"], [/NOTT.*FEST|FEST.*NOTT/i, "percNottFest"], [/DOMENIC/i, "percDom"], [/FESTIV/i, "percFest"], [/STRAORD.*NOT/i, "percStrNott"], [/STRAORD.*FEST/i, "percStrFest"], [/STRAORD/i, "percStr"]]) { const r = body.find(r => re.test(r.n) && /%/.test(r.n) && (k.startsWith("percStr") || !/STRAORD/i.test(r.n)) && (k.includes("Nott") || k.startsWith("percStr") || !/NOTT/i.test(r.n))); if (r && !d.voci[k]) { const p = +(r.n.match(/(\d{1,3})\s*%/) || [])[1]; if (p) d.voci[k] = p; if (!d.voci.pagaOra && r.unit && p) d.voci.pagaOra = Math.round(r.unit / (p / 100) * 100) / 100; } }
   // tariffe in € (all'ora) delle voci variabili, prese dalla colonna "importo unitario" della busta: notturno, domenica, festivo, allungo, straordinari, mancati riposi
-  const TAR = [[/STRAORD.*NOTT|NOTT.*STRAORD/i, "tStrNott"], [/STRAORD.*(FEST|DOM)|(FEST|DOM).*STRAORD/i, "tStrFest"], [/STRAORD/i, "tStr"], [/ALLUNG|SUPPLEMENT|ECCEDENT|ORE\s+(ORD\w*\s+)?AGG|LAV\w*\s+AGG/i, "tAll"],
-    [/(MANC|RIP|R\.?\s?2).*(R\.?\s?2\b|\b2\b)|\bMR\s?2\b/i, "tMR2"], [/(MANC|RIP|R\.?\s?1).*(R\.?\s?1\b|\b1\b)|\bMR\s?1\b/i, "tMR1"], [/MANC\w*\.?\s*RIP|RIP\w*\.?\s*(MANC|LAVOR)/i, "tMR"],
-    [/NOTT.*FEST|FEST.*NOTT/i, "tNottFest"], [/NOTT.*DOM|DOM.*NOTT/i, "tNottDom"], [/NOTT/i, "tNott"], [/DOMEN/i, "tDom"], [/FESTIV/i, "tFest"]];
-  for (const r of body) { if (r.unit == null || r.comp == null || !(r.unit > 0 && r.unit < 200) || paired.has(r) || /(^|[^A-Z])IND(\.|ENNIT)|EX\s*FEST|FERIE|PERM|ROL\b|BUON|TICKET/i.test(r.n)) continue;
-    const e = TAR.find(([re]) => re.test(r.n)); if (e && d.voci[e[1]] == null) d.voci[e[1]] = Math.round(r.unit * 10000) / 10000; }
-  if (d.voci.tMR != null) { if (d.voci.tMR1 == null) d.voci.tMR1 = d.voci.tMR; if (d.voci.tMR2 == null) d.voci.tMR2 = d.voci.tMR; delete d.voci.tMR; }
+  Object.assign(d.voci, salTarDaRighe(body.filter(r => !paired.has(r)).map(r => ({ n: r.n, unit: r.unit, comp: r.comp }))));
   if (z.scatto) d.voci.prossScatto = z.scatto;
   // contributi a carico dipendente
   const aliq = r => { const p = r.n.match(/(\d{1,2},\d{1,3})\s*%/); if (p) return num2(p[1]); const v = r.fig != null ? r.fig : r.unit; return v != null && v < 15 ? v : (r.tratt && r.unit > 100 ? Math.round(r.tratt / r.unit * 100000) / 1000 : null); };

@@ -154,3 +154,11 @@ test("tariffe in € dalla busta: notturno, allungo, straordinario, mancato R1 e
   api.SAL.cfg.tNott = "3"; const t1 = api.salMese(ott); vicino(t1.mNott, 3, "1 ora notturna × 3 €");
   api.SAL.cfg.malPerc = "50"; const t2 = api.salMese(ott); vicino(t1.lordo - t2.lordo, 1650 / 26 / 2, "metà quota giornaliera tolta per 1 giorno di malattia");
 });
+
+test("tariffe riprese dalle buste già in archivio, senza toccare quelle scritte a mano", () => {
+  const api = nuovo();
+  api.SAL.buste = { "2026-10": { righe: [{ n: "Magg. Nott. 20%", q: "12", base: "2,85", piu: 34.2 }, { n: "Straordinario 25%", q: "2", base: "14,1", piu: 28.2 }, { n: "Mancato riposo R1", q: "6", base: "17,5", piu: 105 }, { n: "Contributo IVS", base: "imponibile 2000", meno: 183 }] } };
+  api.SAL.cfg.tStr = "15";
+  api.salTarDaArchivio();
+  vicino(api.nz(api.SAL.cfg.tNott), 2.85, "notturno dalla busta"); vicino(api.nz(api.SAL.cfg.tStr), 15, "quello scritto a mano resta"); vicino(api.nz(api.SAL.cfg.tMR1), 17.5, "mancato R1");
+});
