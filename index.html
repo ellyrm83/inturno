@@ -5906,6 +5906,19 @@ async function redeemCode(db, raw, nome) {
   setTimeout(() => { try { location.replace(location.pathname); } catch (e) { location.reload(); } }, 1200);
   return true;
 }
+function ugBind(root) {
+  root.querySelectorAll("[data-ugo]").forEach(b => b.onclick = () => {
+    const uid = b.dataset.ugo, box = document.getElementById("ug_" + uid); if (!box) return; if (box.innerHTML) { box.innerHTML = ""; return; }
+    let gs = []; try { gs = (CC.mine || []).filter(g => CC.groups.has(g)).map(g => [g, CC.groups.get(g)]); } catch (e) {}
+    if (!gs.length) { box.innerHTML = `<p class="muted" style="font-size:13px;margin:6px 0">Non ho trovato nessun tuo gruppo: apri Gruppi per vedere se ci sono, oppure creane uno, poi torna qui.</p>`; return; }
+    const st = g => (g[1].membri || []).includes(uid) ? "già nel gruppo" : (g[1].invitati || []).includes(uid) ? "già invitato" : "";
+    box.innerHTML = `<div style="margin:8px 0;display:flex;flex-direction:column;gap:6px"><label style="font-size:13px">Aggiungi ${esc(b.dataset.un)} al gruppo</label><select id="ugs_${esc(uid)}" style="width:100%">${gs.map(g => `<option value="${esc(g[0])}">${esc(g[1].nome)}${st(g) ? " (" + st(g) + ")" : ""}</option>`).join("")}</select><div class="stbtn"><button class="btn" id="ugb_${esc(uid)}">Invita nel gruppo</button></div><p class="muted" id="ugm_${esc(uid)}" style="font-size:12px;margin:0">Riceve l'invito e lo accetta con un tocco in Gruppi.</p></div>`;
+    document.getElementById("ugb_" + uid).onclick = async () => { const g = document.getElementById("ugs_" + uid).value, d = CC.groups.get(g) || {}, m = document.getElementById("ugm_" + uid), bt = document.getElementById("ugb_" + uid); bt.disabled = true;
+      if ((d.membri || []).includes(uid)) { m.textContent = "È già nel gruppo."; return; } if ((d.invitati || []).includes(uid)) { m.textContent = "È già stato invitato: deve solo accettare in Gruppi."; return; }
+      try { await ST.db.doc("gruppi/" + g).update({ invitati: [...new Set((d.invitati || []).concat(uid))] }); m.textContent = "✓ Invitato in «" + (d.nome || "gruppo") + "». Deve accettare in Gruppi."; try { pushPing([uid], "inv:" + g + uid, null, { t: "📨 Nuovo invito in un gruppo", b: `Ti hanno invitato in "${d.nome || "gruppo"}". Apri Gruppi per entrare.` }); } catch (e) {} }
+      catch (e) { m.textContent = "Non riuscito (" + ((e && (e.code || e.message)) || "errore") + "). Se il gruppo non è tuo, fallo invitare da un suo membro."; bt.disabled = false; } };
+  });
+}
 function startInviti(db, anchor) {
   let ib = $("invbox");
   if (!ib) { ib = document.createElement("div"); ib.id = "invbox"; ib.className = String(anchor.className || "").replace(/\bhidden\b/, "").trim(); anchor.after(ib); }
@@ -5948,16 +5961,7 @@ function startInviti(db, anchor) {
         }
       } catch (e) { $("icerr").textContent = "Non riesco a creare il codice: riprova."; bt.disabled = false; }
     };
-    ib.querySelectorAll("[data-ugo]").forEach(b => b.onclick = () => {
-      const uid = b.dataset.ugo, box = $("ug_" + uid); if (!box) return; if (box.innerHTML) { box.innerHTML = ""; return; }
-      let gs = []; try { gs = (CC.mine || []).filter(g => CC.groups.has(g)).map(g => [g, CC.groups.get(g)]); } catch (e) {}
-      if (!gs.length) { box.innerHTML = `<p class="muted" style="font-size:13px;margin:6px 0">Non hai ancora nessun gruppo: creane uno in Gruppi, poi torna qui.</p>`; return; }
-      const st = g => (g[1].membri || []).includes(uid) ? "è già nel gruppo" : (g[1].invitati || []).includes(uid) ? "già invitato" : "";
-      box.innerHTML = `<div style="margin:8px 0;display:flex;flex-direction:column;gap:6px"><label style="font-size:13px">Aggiungi ${esc(b.dataset.un)} al gruppo</label><select id="ugs_${esc(uid)}" style="width:100%">${gs.map(g => `<option value="${esc(g[0])}">${esc(g[1].nome)}${st(g) ? " (" + st(g) + ")" : ""}</option>`).join("")}</select><div class="stbtn"><button class="btn" id="ugb_${esc(uid)}">Invita nel gruppo</button></div><p class="muted" id="ugm_${esc(uid)}" style="font-size:12px;margin:0">Riceve l'invito e lo accetta con un tocco in Gruppi.</p></div>`;
-      $("ugb_" + uid).onclick = async () => { const g = $("ugs_" + uid).value, d = CC.groups.get(g) || {}, m = $("ugm_" + uid); $("ugb_" + uid).disabled = true;
-        if ((d.membri || []).includes(uid) || (d.invitati || []).includes(uid)) { m.textContent = "È già nel gruppo o già invitato."; return; }
-        try { await groupUpdate(g, { invitati: [...new Set((d.invitati || []).concat(uid))] }); m.textContent = "✓ Invitato in «" + (d.nome || "gruppo") + "»."; } catch (e) { m.textContent = "Non riuscito: riprova."; $("ugb_" + uid).disabled = false; } };
-    });
+    ugBind(ib);
     const X = id => list.find(y => y.id === id);
     ib.querySelectorAll("[data-ics]").forEach(b => b.onclick = () => share(X(b.dataset.ics), b));
     ib.querySelectorAll("[data-icc]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icc); try { await navigator.clipboard.writeText(invMsg(x.id, x.d.scade, x.d)); b.textContent = "Copiato ✓"; } catch { b.textContent = fmtCode(x.id); } });
@@ -6041,12 +6045,13 @@ function startAdmin(db, user) {
     const row = (id, nome, extra, btns) => `<div class="req"><img src="${ps[id] ? ps[id].avatarUrl : ""}" alt=""><div style="flex:1;min-width:0"><b data-nm="${id}"></b><br><span class="muted" data-acc="${id}"></span>${extra}</div><span>${btns}</span></div>`;
     box.innerHTML = `<h2>🔐 Richieste di accesso ${pend.length ? `<span class="badge">${pend.length}</span>` : ""}</h2>` +
       (pend.length ? pend.map(r => row(r.id, r.d.nome, `<br><span class="muted">${new Date(r.d.quando).toLocaleString("it-IT")}</span>`, `<button class="mini" data-ok="${r.id}">Approva</button> <button class="mini" data-no="${r.id}">Rifiuta</button>`)).join("") : `<p class="muted">Nessuna richiesta in attesa.</p>`) +
-      (apps.length ? `<details style="margin-top:8px"><summary class="muted">Persone approvate (${apps.length})</summary>${apps.map(a => row(a.id, a.d.nome, "", `<button class="mini" data-rev="${a.id}">Revoca</button>`)).join("")}</details>` : "");
+      (apps.length ? `<details style="margin-top:8px"><summary class="muted">Persone approvate (${apps.length})</summary>${apps.map(a => row(a.id, a.d.nome, `<div id="ug_${a.id}"></div>`, `<button class="mini" data-ugo="${a.id}" data-un="${esc(a.d.nome || "")}">＋ gruppo</button> <button class="mini" data-rev="${a.id}">Revoca</button>`)).join("")}</details>` : "");
     const nameOf = id => (reqs.find(r => r.id === id) || apps.find(a => a.id === id) || { d: {} }).d.nome || "";
     box.querySelectorAll("[data-nm]").forEach(el => el.textContent = nameOf(el.dataset.nm));
     box.querySelectorAll("[data-acc]").forEach(el => { const p = ps[el.dataset.acc]; const rq = reqs.find(r => r.id === el.dataset.acc) || apps.find(r => r.id === el.dataset.acc); el.textContent = (rq && rq.d.email) || (p && p.name) || ""; });
     box.querySelectorAll("[data-ok]").forEach(b => b.onclick = async () => { b.disabled = true; const id = b.dataset.ok; try { await db.doc("approvati/" + id).set({ ok: true, nome: nameOf(id), email: ((reqs.find(r => r.id === id) || {d:{}}).d.email || ""), quando: new Date().toISOString() }); await db.doc("richieste/" + id).update({ stato: "approvata" }); } catch (e) { alertBox("Approvazione non riuscita: " + (e.message || e.code)); } });
     box.querySelectorAll("[data-no]").forEach(b => b.onclick = async () => { b.disabled = true; try { await db.doc("richieste/" + b.dataset.no).update({ stato: "rifiutata" }); } catch {} });
+    ugBind(box);
     box.querySelectorAll("[data-rev]").forEach(b => b.onclick = async () => { if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma"; return; } try { await db.doc("approvati/" + b.dataset.rev).delete(); await db.doc("richieste/" + b.dataset.rev).update({ stato: "rifiutata" }).catch(() => {}); } catch {} });
   };
   const alertBox = t => { const p = document.createElement("p"); p.className = "err"; p.textContent = t; box.appendChild(p); };
