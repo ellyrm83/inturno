@@ -421,6 +421,7 @@ html.xmas #hbach .board{border-color:#2E7D4F}
 .faqi{border-top:1px solid var(--line);padding:2px 0}.faqi>summary{cursor:pointer;padding:10px 2px;font-weight:600;font-size:15px;list-style:none;display:flex;gap:8px}.faqi>summary::-webkit-details-marker{display:none}.faqi[open]>summary{color:var(--acc)}.faqc{flex:none}.faqa{padding:0 4px 10px 28px;font-size:14px;line-height:1.45}
 .dlask{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9999}.dlbox{background:var(--card,#fff);border-radius:16px;padding:18px;max-width:300px;text-align:center;display:flex;flex-direction:column;gap:8px}
 #salkpi{display:block}.salkt{display:flex;flex-direction:column;gap:2px}.salkr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dotted color-mix(in srgb,var(--ink) 18%,transparent)}.salkr span{display:flex;flex-direction:column;font-size:14px}.salkr small{font-size:11px;opacity:.7}.salkr b{white-space:nowrap;font-size:16px}.salkr.neg b{color:var(--acc)}.salkr.sub{font-weight:600}.salkr.pos b{color:#2e7d4f}.salkr.tot{border-bottom:0;border-top:2px solid color-mix(in srgb,var(--ink) 30%,transparent);margin-top:2px}.salkr.tot b{font-size:20px}
+.oggib.comp{background:color-mix(in srgb,#f6c445 22%,var(--card,#fff));display:flex;flex-direction:column;gap:2px}
 </style>
 <script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");if(_p.xmas)document.documentElement.classList.add("xmas");}var _d=new Date(),_m=_d.getMonth()+1,_k=_m===12?String(_d.getFullYear()):(_m===1&&_d.getDate()<=6?String(_d.getFullYear()-1):"");if(_k&&!(_p&&_p.xmasNo===_k))document.documentElement.classList.add("xmas");}catch(e){}</script>
 </head>
@@ -2478,7 +2479,7 @@ function ticketBind() {
     tk.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { HOFF += dx < 0 ? 1 : -1; oggiRender(); } }, { passive: true }); }
   document.querySelectorAll("[data-tk]").forEach(x => x.onclick = () => { const k = x.dataset.tk; if (k === "car") return document.querySelector('.tab[data-t="car"]').click();
   if (k === "who") { const h = $("hcoll"); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); return; } document.querySelector('.tab[data-t="st"]').click(); if (k === "foto") $("stfile").click(); else $("stman").click(); }); const b = $("oggibk"); if (b) b.onclick = () => { showTab("pan"); $("tbtitle").textContent = "Impostazioni"; openSettings("backup"); setTimeout(() => { const s = $("bksec"); if (s) s.scrollIntoView({ behavior: "smooth", block: "center" }); }, 150); }; }
-function oggiRender() { const o = $("oggi"); if (!o) return; try { const ae = document.activeElement; if (ae && ae.closest && ae.closest("#hbach") && /INPUT|TEXTAREA/.test(ae.tagName)) return; } catch (e) {} try { const hh = oggiHtml() + propInHtml(); o.innerHTML = hh; const ho = $("home-oggi"); if (ho) ho.innerHTML = ticketHtml() + statinoOggiHtml() + baHtml() + propInHtml() + collOggiHtml() + homeExtra(); try { baListen(); baRender(); } catch (e) { console.warn("bacheca", e); } const hl = $("home-hello"); if (hl) hl.innerHTML = helloHtml(); ticketBind(); propListen(); } catch (e) { o.innerHTML = ""; console.warn(e); }
+function oggiRender() { const o = $("oggi"); if (!o) return; try { const ae = document.activeElement; if (ae && ae.closest && ae.closest("#hbach") && /INPUT|TEXTAREA/.test(ae.tagName)) return; } catch (e) {} try { const hh = oggiHtml() + propInHtml(); o.innerHTML = hh; const ho = $("home-oggi"); if (ho) ho.innerHTML = ticketHtml() + compOggiHtml() + statinoOggiHtml() + baHtml() + propInHtml() + collOggiHtml() + homeExtra(); try { baListen(); baRender(); } catch (e) { console.warn("bacheca", e); } const hl = $("home-hello"); if (hl) hl.innerHTML = helloHtml(); ticketBind(); propListen(); } catch (e) { o.innerHTML = ""; console.warn(e); }
   const b = $("oggibk"); if (b) b.onclick = () => { showTab("pan"); $("tbtitle").textContent = "Impostazioni"; openSettings("backup"); setTimeout(() => { const s = $("bksec"); if (s) s.scrollIntoView({ behavior: "smooth", block: "center" }); }, 100); }; }
 setInterval(() => { if (["me", "home"].includes(document.body.dataset.tab) && !document.hidden) oggiRender(); }, 120000);
 
@@ -3381,7 +3382,8 @@ function baRender() {
 }
 async function baPost(g, giorno, testo, tag, volo, rif) {
   try { let t = testo.slice(0, 500), v = String(volo || "").slice(0, 12);
-    if (await e2eInit() && e2eKid(g)) { const c = await e2eTxtEnc(g, { t: testo.slice(0, 300), v }); if (c && c.length <= 500) { t = c; v = ""; } else if (c) { alert("Il messaggio è troppo lungo per essere cifrato: accorcialo un po'."); return null; } }
+    if (!(await e2eInit()) || !e2eKid(g)) { alert("La bacheca di questo gruppo si attiva appena arriva la chiave di cifratura: serve che un altro membro apra l'app."); return null; }
+    { const c = await e2eTxtEnc(g, { t: testo.slice(0, 300), v }); if (!c) return null; if (c.length > 500) { alert("Il messaggio è troppo lungo per essere cifrato: accorcialo un po'."); return null; } t = c; v = ""; }
     const r = await ST.db.collection("gruppi/" + g + "/bacheca").add({ da: ST.uid, nome: String(P.name || "").slice(0, 60), testo: t, giorno, tag: tag.slice(0, 20), volo: v, rif: rif || "", creato: Date.now() }); return r.id; }
   catch (e) { alert(/permission|invalid_argument/i.test(e && e.code || "") ? "La bacheca non è ancora attiva (servono le nuove regole Firebase)." : "Non sono riuscita ad appendere il bigliettino: riprova."); return null; }
 }
@@ -3602,6 +3604,42 @@ async function e2ePollsDec(g, arr, lock) { const out = []; for (const p of arr |
 // ---- notifiche push: il server che le inoltra vede solo un testo generico, mai nomi, voli o messaggi
 const PUSH_GEN = { volo: ["✈️ Stesso volo", "Un collega del tuo gruppo ha il tuo stesso volo. Apri InTurno."], bacheca: ["📌 Bacheca", "C'è un nuovo bigliettino per te. Apri InTurno."], statino: ["📋 Statino", "Un collega ha condiviso lo statino. Apri InTurno."], "statino-p": ["📋 Statino", "Un collega ha condiviso lo statino con te. Apri InTurno."], proposta: ["☕ Nuova proposta", "Hai una nuova proposta. Apri InTurno."], inv: ["👥 Invito", "Sei stata invitata in un gruppo. Apri InTurno."], dati: ["🗓️ Turni aggiornati", "Un collega ha aggiornato i turni. Apri InTurno."] };
 function pushGenerico(why) { const t = PUSH_GEN[String(why).split(":")[0]]; return t ? { t: t[0], b: t[1] } : undefined; }
+
+// ================= COMPLEANNI =================
+// Il proprio compleanno (solo giorno e mese) si condivide con i gruppi, cifrato come il resto; quelli dei colleghi si possono anche scrivere a mano (restano sul telefono).
+const COMP = { me: "", share: true, man: [] };
+try { Object.assign(COMP, JSON.parse(localStorage.getItem("inturno.compleanni") || "{}")); } catch (e) {}
+function compSave() { try { localStorage.setItem("inturno.compleanni", JSON.stringify(COMP)); } catch (e) {} try { publishSoon(); } catch (e) {} }
+const compGm = s => { const m = /^(\d{4}-)?(\d{2})-(\d{2})$/.exec(String(s || "")); return m ? m[2] + "-" + m[3] : ""; };
+function compLista() { const L = [], vis = new Set();
+  try { for (const [u, d] of (CC.comp || new Map())) { const gm = compGm(d && d.gm); if (!gm || vis.has(u) || u === ST.uid) continue; vis.add(u); L.push({ nome: d.nome || "", gm, da: "gruppo" }); } } catch (e) {}
+  (COMP.man || []).forEach(x => { const gm = compGm(x.gm); if (gm && x.nome && !L.some(y => matchName(y.nome, x.nome))) L.push({ nome: x.nome, gm, da: "mano" }); });
+  return L; }
+function compGiorni(gm) { const t = new Date(); t.setHours(0, 0, 0, 0); let d = new Date(t.getFullYear(), +gm.slice(0, 2) - 1, +gm.slice(3)); if (d < t) d = new Date(t.getFullYear() + 1, +gm.slice(0, 2) - 1, +gm.slice(3)); return Math.round((d - t) / 864e5); }
+function compNome(n) { try { return nome1(n); } catch (e) { return String(n || "").split(/[ ,]+/)[0]; } }
+// in Home: oggi e domani (e il tuo)
+function compOggiHtml() { const L = compLista().map(x => Object.assign(x, { g: compGiorni(x.gm) })).filter(x => x.g <= 1).sort((a, b) => a.g - b.g);
+  const mio = COMP.me && compGiorni(compGm(COMP.me)) === 0;
+  if (!L.length && !mio) return "";
+  return `<div class="oggib comp">${mio ? `<div>🎉 <b>Buon compleanno!</b></div>` : ""}${L.map(x => `<div>🎂 ${x.g === 0 ? "Oggi" : "Domani"} è il compleanno di <b>${esc(compNome(x.nome))}</b></div>`).join("")}</div>`; }
+// avviso una volta al giorno
+function compAvvisa() { try { const oggi = isoDay(new Date()), k = "inturno.compAvv"; if (localStorage.getItem(k) === oggi) return; const L = compLista().map(x => Object.assign(x, { g: compGiorni(x.gm) })).filter(x => x.g <= 1); if (!L.length) return;
+    localStorage.setItem(k, oggi); L.forEach(x => ntfSend(x.g === 0 ? "🎂 Compleanno oggi" : "🎂 Compleanno domani", `${x.g === 0 ? "Oggi" : "Domani"} è il compleanno di ${compNome(x.nome)}.`, "comp-" + x.nome + oggi)); } catch (e) {} }
+setTimeout(compAvvisa, 6000); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(compAvvisa, 3000); });
+// sezione in Gruppi
+function compSecHtml() { const L = compLista().map(x => Object.assign(x, { g: compGiorni(x.gm) })).sort((a, b) => a.g - b.g), gmL = gm => { const [m, d] = gm.split("-"); return +d + " " + MESI_L[+m - 1]; };
+  return `<details class="more" id="compsec"><summary>🎂 Compleanni${L.length ? ` <span class="muted">· prossimo: ${esc(compNome(L[0].nome))} ${L[0].g === 0 ? "oggi" : L[0].g === 1 ? "domani" : "tra " + L[0].g + " giorni"}</span>` : ""}</summary>
+    <div class="fgrid" style="margin-top:6px"><div><label>Il mio compleanno (giorno e mese)</label><input type="date" id="compme" value="${esc(COMP.me ? "2000-" + compGm(COMP.me) : "")}"></div>
+      <div><label class="row" style="gap:6px;margin-top:22px"><input type="checkbox" id="compsh" ${COMP.share !== false ? "checked" : ""} style="width:auto"> <span>Fallo sapere ai miei gruppi</span></label></div></div>
+    <p class="muted" style="font-size:12px">Si condividono solo giorno e mese, mai l'anno, e passano cifrati come il resto. Il giorno prima e il giorno stesso ricevi un avviso quando apri l'app.</p>
+    ${L.length ? `<div class="sec">In arrivo</div>` + L.map(x => `<div class="req"><span>🎂 <b>${esc(compNome(x.nome))}</b> <span class="muted">${esc(x.nome)} · ${gmL(x.gm)}${x.da === "mano" ? " · scritto da te" : ""}</span></span><span>${x.g === 0 ? "<b>oggi</b>" : x.g === 1 ? "domani" : "tra " + x.g + " gg"}${x.da === "mano" ? ` <button class="mini" data-compx="${esc(x.nome)}">✕</button>` : ""}</span></div>`).join("") : `<p class="muted">Nessun compleanno ancora: quando i colleghi dei tuoi gruppi scrivono il loro, compare qui. Puoi anche aggiungerli tu.</p>`}
+    <div class="sec">Aggiungi a mano</div><div class="fgrid"><div><label>Nome</label><input id="compn" placeholder="es. Serena"></div><div><label>Giorno e mese</label><input type="date" id="compd"></div></div>
+    <div class="stbtn"><button class="btn ghost" id="compadd">+ Aggiungi</button></div></details>`; }
+function compBind(root) { const q = s => root.querySelector(s); if (!q("#compsec")) return;
+  q("#compme").onchange = () => { COMP.me = q("#compme").value ? compGm(q("#compme").value) : ""; compSave(); };
+  q("#compsh").onchange = () => { COMP.share = q("#compsh").checked; compSave(); };
+  q("#compadd").onclick = () => { const n = q("#compn").value.trim(), d = compGm(q("#compd").value); if (!n || !d) return; COMP.man = (COMP.man || []).filter(x => x.nome !== n).concat([{ nome: n, gm: d }]); compSave(); renderCC(); setTimeout(() => { const s = $("compsec"); if (s) s.open = true; }, 50); };
+  root.querySelectorAll("[data-compx]").forEach(b => b.onclick = () => { COMP.man = (COMP.man || []).filter(x => x.nome !== b.dataset.compx); compSave(); renderCC(); setTimeout(() => { const s = $("compsec"); if (s) s.open = true; }, 50); }); }
 
 // ================= COLORI: tema e palette personalizzata (salvati solo sul telefono) =================
 const PAL_K = "inturno.palette";
@@ -4560,7 +4598,7 @@ function myPayload(g) {
   const statini = {};
   // chi ha gli statini "solo orari" manda e vede solo orari, terminal e pausa: niente voli né note
   ST.list.filter(e => e.data && e.data >= from && sharesTo(e, g)).forEach(e => { statini[e.data] = window.__noStat ? { turno: e.turno || "", inizio: e.inizio || "", fine: e.fine || "", terminal: e.terminal || "", pausa: e.pausa || "" } : { turno: e.turno || "", inizio: e.inizio || "", fine: e.fine || "", terminal: e.terminal || "", pausa: e.pausa || "", voli: (e.voli || []).slice(0, 40), note: e.note || "" }; });
-  return { nome: P.name || "", turni, mods, statini, occupato: g == null || CC.shareG[g] ? occOf() : {} };
+  return { nome: P.name || "", turni, mods, statini, occupato: g == null || CC.shareG[g] ? occOf() : {}, compleanno: COMP.share !== false && COMP.me ? COMP.me : "" };
 }
 function publishSoon() { clearTimeout(CC.timer); CC.timer = setTimeout(publishMine, 1500); }
 async function publishMine() {
@@ -4574,9 +4612,10 @@ async function publishMine() {
     const ref = ST.db.doc("gruppi/" + g + "/dati/" + ST.uid);
     const want = CC.shareG[g] || ST.list.some(e => e.data >= from && sharesTo(e, g));
     const e2eOk = await e2eInit(), chiavi = e2eOk ? { pk: E2E.pub, fp: E2E.fp, kw: E2E.kw[g] || {} } : {};
-    if (!want && e2eOk) { const js = "k" + JSON.stringify(chiavi); if (CC.last[g] === js) continue; try { await ref.set(Object.assign({ nome: P.name || "", soloChiave: true, aggiornato: new Date().toISOString() }, chiavi)); CC.last[g] = js; } catch (e) { console.warn("chiave", g, e); } continue; }
+    if (!e2eOk) continue; // senza cifratura non esce niente
+    if (!want || !e2eKid(g)) { const cmp = COMP.share !== false && COMP.me ? COMP.me : "", js = "k" + JSON.stringify(chiavi) + cmp + e2eKid(g); if (CC.last[g] === js) continue; const encC = cmp && e2eKid(g) ? await e2eEnc(g, { compleanno: cmp }) : null; try { await ref.set(Object.assign({ nome: P.name || "", soloChiave: true, aggiornato: new Date().toISOString() }, encC ? { enc: encC } : {}, chiavi)); CC.last[g] = js; } catch (e) { console.warn("chiave", g, e); } continue; }
     if (want) { const pl = myPayload(g), js = JSON.stringify(pl) + JSON.stringify(chiavi) + e2eKid(g); if (CC.last[g] === js) continue;
-      let doc = Object.assign({}, pl, chiavi); if (e2eOk && e2eKid(g)) { const enc = await e2eEnc(g, { turni: pl.turni, mods: pl.mods, statini: pl.statini, occupato: pl.occupato }); if (enc) doc = Object.assign({ nome: pl.nome, enc }, chiavi); }
+      const enc = await e2eEnc(g, { turni: pl.turni, mods: pl.mods, statini: pl.statini, occupato: pl.occupato, compleanno: pl.compleanno || "" }); if (!enc) continue; const doc = Object.assign({ nome: pl.nome, enc }, chiavi);
       try { await ref.set(Object.assign(doc, { aggiornato: new Date().toISOString() })); CC.last[g] = js; setTimeout(voliMatch, 800); if (Date.now() - (PUSHQ.st || 0) > 60000) pushPing(((CC.groups.get(g) || {}).membri || []), "dati:" + g, js.length + ":" + js.split("").reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 0)); } catch (e) { console.warn("pubblicazione", g, e); } }
     else if (CC.last[g] !== "off") { try { await ref.delete(); CC.last[g] = "off"; } catch (e) { console.warn("ritiro", g, e); } }
   }
@@ -4592,7 +4631,8 @@ function watchGroupData() {
       const ds = snap.docs.filter(d => d.id !== ST.uid); const s2 = JSON.stringify(ds.map(d => [d.id, d.data()])); if (s2 === sig) return; sig = s2;
       const raw = new Map(ds.map(d => [d.id, d.data()])), vers = (CC.e2ev = CC.e2ev || {})[g] = ((CC.e2ev || {})[g] || 0) + 1;
       (async () => { let ch = false; try { ch = await e2eGroup(g, raw); } catch (e) { console.warn("e2e", e); } if (CC.e2ev[g] !== vers) return;
-        const out = []; for (const [u, x0] of raw) { if (!x0 || x0.soloChiave) continue; let x = x0; if (x0.enc) { const p = await e2eDec(g, x0.enc); if (!p) continue; x = Object.assign({ nome: x0.nome, aggiornato: x0.aggiornato }, p); }
+        const out = []; for (const [u, x0] of raw) { if (!x0) continue; let p = null; if (x0.enc) { p = await e2eDec(g, x0.enc); if (p && p.compleanno) (CC.comp = CC.comp || new Map()).set(u, { nome: x0.nome || "", gm: p.compleanno }); }
+          if (x0.soloChiave) continue; let x = x0; if (x0.enc) { if (!p) continue; x = Object.assign({ nome: x0.nome, aggiornato: x0.aggiornato }, p); }
           if (window.__noStat && x && x.statini) { for (const st of Object.values(x.statini)) if (st) { delete st.voli; delete st.note; } } out.push([u, x]); }
         CC.gdata.set(g, new Map(out)); if (ch) { publishSoon(); if (CC.memSnap && CC.redoMem) CC.redoMem(); } ccChanged(); setTimeout(voliMatch, 500); try { if (document.body.dataset.tab === "home") setTimeout(oggiRender, 300); } catch (e) {} try { notifData(g, CC.gdata.get(g)); } catch (e) {} })();
     }, () => {});
@@ -4719,7 +4759,7 @@ async function renderCC() {
     <p class="muted" style="font-size:12px;margin:4px 0">Scegli gruppo per gruppo. I membri vedono i tuoi turni e statini solo nei gruppi che spunti; gli impegni personali compaiono solo come "occupato". Senza spunta non condividi nulla.</p>
     ${myG.map(g => `<label class="row" style="gap:8px;margin:4px 0"><input type="checkbox" data-shg="${g}" ${CC.shareG[g] ? "checked" : ""}> <span>${gEmo(CC.groups.get(g))} ${esc(CC.groups.get(g).nome)}</span></label>`).join("")}</div>`;
   h += `<p class="muted" style="font-size:12px;margin-top:8px">Il tuo nome è visibile a chi usa l'app, così possono invitarti nei gruppi.</p>`;
-  out.innerHTML = h;
+  h += compSecHtml(); out.innerHTML = h; try { compBind(out); } catch (e) { console.warn("compleanni", e); }
   out.querySelectorAll("[data-g]").forEach(c => c.onclick = () => { CC.sel = c.dataset.g; renderCC(); });
   out.querySelectorAll("[data-gnew]").forEach(bt => bt.onclick = () => openNewGroup(bt.dataset.gnew));
   function openNewGroup(t0) { $("gnewbox").innerHTML = `<div class="ovbox"><div class="fgrid"><div class="full"><label>Nome del gruppo</label><input type="text" id="gname" placeholder="es. Disagio"></div></div>
