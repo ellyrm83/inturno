@@ -5590,6 +5590,7 @@ function renderSal() {
   }
   { const fb = salFissoBusta(m || null); if (fb || !(nz(C.fisso) > 400)) h += fb ? `<div class="salwarn">ℹ️ Paga fissa presa dall'ultima busta (${esc(MESI_L[+fb.k.slice(5) - 1])} ${fb.k.slice(0, 4)}): <b>${eur(fb.v)}</b> lordi (${fb.da === "retribuzione" ? "voce Retribuzione della busta" : "paga base, contingenza, scatti"}).${(fb.voci || []).length ? `<details style="margin:4px 0"><summary style="cursor:pointer">Da quali voci</summary>${fb.voci.map(x => `<div class="row" style="justify-content:space-between"><span>${esc(x.n)}</span><b>${eur(x.v)}</b></div>`).join("")}${fb.pt ? `<div class="row" style="justify-content:space-between"><span>× part-time ${String(fb.pt).replace(".", ",")}%</span><b>${eur(fb.v)}</b></div>` : ""}</details>` : ""}${Math.abs(salFisso(C, m) - fb.v) > 1 ? ` <b>Nel calcolo uso ${eur(salFisso(C, m))}</b> (${salFissoLivello(C) && fb.v < salFissoLivello(C) * 0.8 ? "il minimo del tuo livello, perché la cifra della busta è molto più bassa: se sei part-time o il livello è sbagliato, correggilo in Dati della busta paga" : "la cifra scritta in Dati della busta paga"}).` : ""} Le buste degli anni passati restano nell'archivio delle voci ma non entrano nel calcolo. Quando carichi la busta nuova, il prospetto si aggiorna da solo.</div>` : `<div class="salwarn err">⚠️ Manca la <b>retribuzione mensile fissa</b>: per questo lo stipendio stimato è troppo basso. Carica l'ultima busta paga oppure scrivila in ⚙️ Dati della busta paga → Retribuzione mensile lorda.</div>`; }
   h += salTariffeHtml();
+  h += salConfrontoHtml();
   h += salBusteHtml();
   h += `<details class="more" id="salcfg"><summary>⚙️ Dati della busta paga</summary>${salCfgHtml()}</details>
     <details class="more"><summary>🔐 PIN e copia di sicurezza</summary>
@@ -5851,6 +5852,19 @@ async function salBusteDaCopie() { const out = new Map(); try { const ks = await
       for (const [key, v] of Object.entries(dati)) { if (!key.startsWith("inturno.stip.")) continue; let x; try { x = JSON.parse(v); } catch (e) { continue; } const B = (x && x.buste) || {};
         for (const m of Object.keys(B)) if (!(SAL.buste || {})[m] && !out.has(m) && (B[m].righe || []).length) out.set(m, B[m]); } } } catch (e) {} return out; }
 function salBusteRecupera() { const L = salBusteAltrove(); SAL.buste = SAL.buste || {}; L.forEach(x => { SAL.buste[x.m] = x.b; }); try { SAL.cfg.tarV = 0; salTarDaArchivio(); SAL.cfg.tarV = 2; } catch (e) {} salSave(); try { localStorage.setItem(SALKEY || SALK(), JSON.stringify(SAL)); } catch (e) {} return L.length; }
+// controllo: per le ultime 3 buste vere, cosa avrebbe stimato l'app e cosa c'è scritto in busta
+function salConfrontoHtml() { try {
+  const B = SAL.buste || {}, ks = Object.keys(B).filter(k => /^\d{4}-\d{2}$/.test(k) && nz(B[k].lordo) > 0).sort().reverse().slice(0, 3); if (!ks.length) return "";
+  const dif = (e, v) => { if (e == null || !v) return ""; const d = e - v, pc = Math.abs(d) / v * 100; return `<small class="${pc > 5 ? "err" : "muted"}">${d >= 0 ? "+" : "−"}${eur0(Math.abs(d))}</small>`; };
+  const rows = ks.map(k => { const b = B[k], y = +k.slice(0, 4), mo = +k.slice(5), m = S.months.find(x => x.year === y && x.month === mo);
+    const el = (b.el || []).filter(e => e && nz(e.v) > 0).reduce((a, e) => a + nz(e.v), 0) * (b.pt > 0 && b.pt < 100 ? b.pt / 100 : 1), lo = nz(b.lordo), ne = nz(b.netto);
+    let a = null; try { a = m ? salMese(m) : null; } catch (e) {}
+    const cell = (l, e, v) => `<tr><td>${l}</td><td>${e == null ? "—" : eur0(e)}</td><td>${v ? eur0(v) : "—"}</td><td>${dif(e, v)}</td></tr>`;
+    return `<div class="sec" style="margin-top:8px">${esc(MESI_L[mo - 1])} ${y}${m ? "" : ` <span class="muted" style="font-weight:400">· la griglia di ${esc(MESI_L[mo - 1])} non è caricata: l'app non può fare la stima</span>`}</div>
+      <table class="saltab"><tr><th></th><th>App</th><th>Busta</th><th></th></tr>${cell("Paga base (lordo)", a ? a.fisso : null, el)}${cell("Competenze e altro (lordo)", a ? a.lordo - a.fisso : null, el && lo ? lo - el : 0)}${cell("Lordo", a ? a.lordo : null, lo)}${cell("Netto", a ? a.netto : null, ne)}</table>`; }).join("");
+  return `<details class="more" id="salconf"><summary>🔍 Stima dell'app e busta vera (ultimi ${ks.length} mesi)</summary>${rows}
+    <p class="muted" style="font-size:12px">In rosso le differenze sopra il 5%. "Competenze e altro" in busta comprende tutto quello che non è paga base: maggiorazioni, indennità, buoni, ma anche 104, arretrati e conguagli, che l'app non può prevedere dai turni.</p></details>`;
+} catch (e) { return ""; } }
 function salBusteHtml() {
   const B = (SAL && SAL.buste) || {}, dat = Object.keys(B).filter(k => /^\d{4}-\d{2}$/.test(k)).sort().reverse(), ks = dat.concat(Object.keys(B).filter(k => !/^\d{4}-\d{2}$/.test(k)));
   const alt = salBusteAltrove(), lab = m => /^\d{4}-\d{2}$/.test(m) ? MESI_L[+m.slice(5) - 1].slice(0, 3) + " " + m.slice(0, 4) : "senza mese";
