@@ -5344,9 +5344,10 @@ function salProssimoAccredito(mesi, C, oggi) {
 }
 function salNettoBusta(m) { try { const b = (SAL.buste || {})[m.year + "-" + String(m.month).padStart(2, "0")]; return b && nz(b.netto) > 0 ? String(b.netto).replace(".", ",") : ""; } catch (e) { return ""; } }
 // parte netta di paga base e competenze (stessa proporzione tra lordo e netto, prima delle trattenute personali)
-function salNette(a) { const tr = (a.tratt || []).reduce((s, t) => s + t.val, 0), r = a.lordo > 0 ? (a.netto + tr) / a.lordo : 0; const base = a.fisso * r; return { base, comp: a.netto + tr - base, tr }; }
+// paga base netta = paga base meno la sua parte di contributi e tasse e meno le spese fisse (parcheggio, cessione del quinto…): quello che resta davvero
+function salNette(a) { const tr = (a.tratt || []).reduce((s, t) => s + t.val, 0), r = a.lordo > 0 ? (a.netto + tr) / a.lordo : 0, comp = (a.lordo - a.fisso) * r; return { base: a.netto - comp, comp, tr }; }
 function salCompoTxt(a) { const ex = a.lordo - a.fisso, tr = (a.tratt || []).reduce((s, t) => s + t.val, 0), N = salNette(a);
-  return `Netto: paga base <b>${eur0(N.base)}</b> + competenze <b>${eur0(N.comp)}</b>${tr ? ` − trattenute personali <b>${eur0(tr)}</b>` : ""} = <b>${eur0(a.netto)}</b>.<br><span style="font-size:12px">In lordo: paga base ${eur0(a.fisso)} + competenze ${eur0(ex)} = ${eur0(a.lordo)}; contributi e tasse ${eur0(a.lordo - a.netto - tr)}.</span>`; }
+  return `Netto: paga base <b>${eur0(N.base)}</b>${tr ? ` (già tolte le spese fisse: ${(a.tratt || []).map(t => esc(t.n) + " " + eur0(t.val)).join(", ")})` : ""} + competenze <b>${eur0(N.comp)}</b> = <b>${eur0(a.netto)}</b>.<br><span style="font-size:12px">In lordo: paga base ${eur0(a.fisso)} + competenze ${eur0(ex)} = ${eur0(a.lordo)}; contributi e tasse ${eur0(a.lordo - a.netto - tr)}.</span>`; }
 function salCompoTxtOld(a) { const ex = a.lordo - a.fisso, tr = (a.tratt || []).reduce((s, t) => s + t.val, 0);
   return `Lordo: paga base <b>${eur0(a.fisso)}</b> + competenze <b>${eur0(ex)}</b> = <b>${eur0(a.lordo)}</b>. Tolti contributi e tasse${tr ? ` e ${eur0(tr)} di trattenute personali` : ""}, restano <b>${eur0(a.netto)}</b> netti.`; }
 function salCompTxt(a) { const C = SAL.cfg, cm = a.compM ? MESI_L[a.compM.month - 1] : "";
@@ -5512,7 +5513,7 @@ function renderSal() {
       <div class="salbig"><span class="muted">Busta di ${esc(busta)} · netto stimato</span><div class="muted" style="font-size:13px">${pagaTxt}</div><div class="salnum" id="salnet">${eur0(all.netto)}</div>
         <div class="muted" style="font-size:13px;margin-top:4px" id="salcomp">${salCompoTxt(all)}</div>
         <div class="salbar" id="salbar">${salBar(all, fino, ob)}</div>
-        <div class="salkpi"><span><b id="salk1">${eur0(salNette(all).base)}</b><br>paga base di ${esc(busta)} (netta)</span><span><b id="salk2">+ ${eur0(salNette(all).comp)}</b><br>competenze di ${esc(all.compM ? MESI_L[all.compM.month - 1] : "")} (nette)</span><span><b id="salk3">${eur0(all.netto)}</b><br>netto in busta${salNette(all).tr ? ` (già tolte ${eur0(salNette(all).tr)} di trattenute)` : ""}</span></div>
+        <div class="salkpi"><span><b id="salk1">${eur0(salNette(all).base)}</b><br>paga base di ${esc(busta)} (netta, senza spese fisse)</span><span><b id="salk2">+ ${eur0(salNette(all).comp)}</b><br>competenze di ${esc(all.compM ? MESI_L[all.compM.month - 1] : "")} (nette)</span><span><b id="salk3">${eur0(all.netto)}</b><br>netto in busta</span></div>
         <div class="muted" style="font-size:13px;margin-top:6px" id="salwork">${salLavTxt(fino)}</div>
         ${salFineHtml(m)}
         <div class="muted" style="font-size:13px;margin-top:6px" id="salbuo">${salCompTxt(all)}</div>
