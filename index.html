@@ -423,6 +423,9 @@ html.xmas #hbach .board{border-color:#2E7D4F}
 #salkpi{display:block}.salkt{display:flex;flex-direction:column;gap:2px}.salkr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dotted color-mix(in srgb,var(--ink) 18%,transparent)}.salkr span{display:flex;flex-direction:column;font-size:14px}.salkr small{font-size:11px;opacity:.7}.salkpi .salkr b{white-space:nowrap;font-size:16px;order:0}.salkr.neg b{color:var(--acc)}.salkr.sub{font-weight:600}.salkr.pos b{color:#2e7d4f}.salkr.tot{border-bottom:0;border-top:2px solid color-mix(in srgb,var(--ink) 30%,transparent);margin-top:2px}.salkr.tot b{font-size:20px}
 .oggib.comp{background:color-mix(in srgb,#f6c445 22%,var(--card,#fff));display:flex;flex-direction:column;gap:2px}
 [data-mens],[data-pv],[data-pc],[data-pr],#alccnl,.chip{cursor:pointer}
+.mgbox{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;background:var(--card,#fff)}.mgt{font-weight:700;margin-bottom:4px}.mgtag{font-size:11px;font-weight:600;background:#e3f4ea;color:#16794a;border-radius:8px;padding:1px 6px;margin-left:4px}.mgsteps{margin:4px 0 8px;padding-left:20px;font-size:13.5px;line-height:1.45}.mgsteps li{margin:3px 0}.mgok{color:#16794a;font-weight:700}
+#mgbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:8px;justify-content:space-between;background:#fff4d6;border-bottom:1px solid #edd796;padding:8px 12px;font-size:13.5px}#mgbar button{border:none;background:var(--acc,#0E5A8A);color:#fff;border-radius:10px;padding:7px 12px;font-weight:700;flex:none}
+.mgover{position:fixed;inset:0;z-index:9999;background:rgba(20,28,40,.55);display:flex;align-items:center;justify-content:center;padding:18px}.mgover.solid{background:var(--bg,#F3F5F8)}.mgcard{background:var(--card,#fff);color:var(--ink,#1d2733);border-radius:18px;max-width:440px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-size:15px;line-height:1.5}.mgcard h3{margin:4px 0 8px;font-size:21px}.mgbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}.mgdots{display:flex;gap:6px;margin-bottom:6px}.mgdots i{width:26px;height:5px;border-radius:3px;background:#dfe4ec}.mgdots i.on{background:var(--acc,#0E5A8A)}.mgspin{width:34px;height:34px;border:4px solid #dfe4ec;border-top-color:var(--acc,#0E5A8A);border-radius:50%;animation:mgsp 1s linear infinite;margin:8px auto}@keyframes mgsp{to{transform:rotate(360deg)}}
 </style>
 <script>try{var _p=JSON.parse(localStorage.getItem("inturno.palette")||"null");if(_p&&_p.v){for(var _k in _p.v)document.documentElement.style.setProperty(_k,_p.v[_k]);if(_p.dark)document.documentElement.classList.add("dark");if(_p.xmas)document.documentElement.classList.add("xmas");}var _d=new Date(),_m=_d.getMonth()+1,_k=_m===12?String(_d.getFullYear()):(_m===1&&_d.getDate()<=6?String(_d.getFullYear()-1):"");if(_k&&!(_p&&_p.xmasNo===_k))document.documentElement.classList.add("xmas");}catch(e){}</script>
 </head>
@@ -2238,14 +2241,16 @@ function bkAgo() { let t = null; try { t = localStorage.getItem(BKLAST); } catch
 function bkHtml() {
   const ago = bkAgo();
   const bka = `<div class="setsec"><b>🔄 Copie automatiche</b><p class="muted" style="font-size:12px">Ogni giorno l'app salva da sola una copia dei tuoi dati su questo telefono (le ultime 7). Servono se cancelli o cambi qualcosa per sbaglio. Se perdi il telefono servono invece il backup cifrato qui sotto, da salvare su File o Drive.</p><div id="bkalist" class="muted" style="font-size:12px">Controllo…</div><div id="bkamsg" class="muted"></div></div>`;
-  return bka + `<div class="setsec" id="bksec"><b>💾 Backup cifrato</b><p class="muted" style="font-size:12px">Una copia di tutto: griglie, modifiche, ferie, impostazioni, <b>stipendio e buste</b>, statini${"" } e, se vuoi, le foto. Il file è protetto da una password che scegli tu: tienila a mente, senza non si può aprire. Salvalo dove preferisci (File, Drive, una chiavetta).</p>
+  return (window.mgHtml ? mgHtml() : "") + bka + `<div class="setsec" id="bksec"><b>💾 Backup cifrato</b><p class="muted" style="font-size:12px">Una copia di tutto: griglie, modifiche, ferie, impostazioni, <b>stipendio e buste</b>, statini${"" } e, se vuoi, le foto. Il file è protetto da una password che scegli tu: tienila a mente, senza non si può aprire. Salvalo dove preferisci (File, Drive, una chiavetta).</p>
     <p class="muted" style="font-size:12px;margin:2px 0">${ago == null ? "Non hai ancora fatto un backup su questo telefono." : ago === 0 ? "Ultimo backup: oggi." : `Ultimo backup: ${ago} giorn${ago === 1 ? "o" : "i"} fa.`}</p>
     <div class="fgrid"><div><label>Password del backup</label><input id="bkpw" type="password" autocomplete="new-password"></div><div><label>Ripeti la password</label><input id="bkpw2" type="password" autocomplete="new-password"></div></div>
     <label class="row" style="gap:6px;margin-top:6px"><input type="checkbox" id="bkfoto" checked> <span>Includi le foto degli statini (il file diventa più grande)</span></label>
     <div class="stbtn" style="margin-top:6px"><button class="btn ghost" id="bkout">Scarica backup</button><label class="btn ghost" for="bkin">Ripristina backup</label><input type="file" id="bkin" accept=".json,.inturno,application/json" hidden></div>
     <div id="bkask"></div><div id="bkmsg" class="muted"></div></div>`;
 }
+window.bkCollect = bkCollect; window.bkRestore = bkRestore; // usati dal trasferimento (migra.js)
 function bkBind(root) {
+  if (window.mgBind) mgBind(root);
   const q = s => root.querySelector(s), msg = t => { q("#bkmsg").textContent = t; };
   (async () => { const box = q("#bkalist"); if (!box) return; const ks = await bkaList(); const am = t => { q("#bkamsg").textContent = t; };
     if (!ks.length) { box.textContent = "Nessuna copia ancora: la prima si crea da sola alla prossima apertura."; return; }
@@ -6793,6 +6798,7 @@ function renderCar() {
 }
 })();
 </script>
+<script src="migra.js"></script>
 <script>if ("serviceWorker" in navigator && !window.claude) addEventListener("load", () => { try { navigator.serviceWorker.register("sw.js").then(r => { try { r.update(); } catch (e) {} }).catch(() => {}); let rl = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (rl || !navigator.serviceWorker.controller) return; rl = true; location.reload(); }); } catch (e) {} });</script>
 </body>
 </html>
