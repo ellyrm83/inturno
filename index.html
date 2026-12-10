@@ -2354,7 +2354,8 @@ function bcBusta(b) {
     dom: R.filter(r => /DOMENIC/i.test(r.n) && !NOT.test(r.n) && !STR.test(r.n) && r.q != null).reduce((s, r) => s + bcN(r.q), 0), pDom: price(/DOMENIC/i),
     fest: R.filter(r => /FESTIV/i.test(r.n) && !NOT.test(r.n) && !STR.test(r.n) && !/EX|SOPPR|PERM|GODUT/i.test(r.n) && r.q != null).reduce((s, r) => s + bcN(r.q), 0), pFest: price(/FESTIV/i),
     str: sum(STR), pStr: price(STR), all: sum(/ALLUNG|SUPPLEM|ECCEDEN/i), pAll: price(/ALLUNG|SUPPLEM|ECCEDEN/i),
-    mal: max(/MALATT/i), l104: max(/104/), buoni: sum(/BUONI?\s*PASTO|TICKET/i) };
+    // malattia: giorni INPS/integrazione (stessi giorni su più righe → il massimo) + giorni di carenza (primi 3, su una riga a parte)
+    mal: R.filter(r => /MALATT/i.test(r.n) && !/CARENZ/i.test(r.n) && r.q != null).reduce((s, r) => Math.max(s, bcN(r.q)), 0) + max(/CARENZ/i), l104: max(/104/), buoni: sum(/BUONI?\s*PASTO|TICKET/i) };
 }
 // regola fissa: nella busta del mese M le voci variabili (presenze, notturni, festivi, allunghi, straordinari, malattia, 104, buoni) sono dei turni del mese M−1
 function bcTurni(mB) {
@@ -2367,7 +2368,9 @@ function bcCheck(k) {
   const y = +k.slice(0, 4), mo = +k.slice(5), B = bcBusta(b), rif = (SAL.cfg.bcRif || {})[k];
   const mB = S.months.find(x => x.year === y && x.month === mo && !x.predicted) || S.months.find(x => x.year === y && x.month === mo);
   const T = mB && bcMonth(y, mo - 1) ? bcTurni(mB) : null, cands = T ? [T] : []; if (!T) return { B, T: null };
-  const items = [["Giorni di presenza", "pres", "gg", 0], ["Ore notturne", "nott", "h", B.pNott], ["Ore domenicali", "dom", "h", B.pDom], ["Ore festive", "fest", "h", B.pFest],
+  // domenicali e festive: molte buste le mettono sotto un'unica voce «festivo» → le confronto insieme
+  B.domfest = (B.dom || 0) + (B.fest || 0); T.domfest = (T.dom || 0) + (T.fest || 0);
+  const items = [["Giorni di presenza", "pres", "gg", 0], ["Ore notturne", "nott", "h", B.pNott], ["Ore domenicali e festive", "domfest", "h", B.pDom || B.pFest],
     ["Allunghi", "all", "h", B.pAll], ["Straordinari", "str", "h", B.pStr], ["Giorni di malattia", "mal", "gg", 0], ["Giorni L.104", "l104", "gg", 0], ["Buoni pasto", "buoni", "", 0]]
     .filter(([, f]) => B[f] > 0 || T[f] > 0).filter(([, f]) => f !== "buoni" || B.buoni > 0).filter(([, f]) => !((f === "str" || f === "all") && !B[f] && !T.extra))
     .map(([n, f, u, pr]) => { const d = Math.round((T[f] - B[f]) * 100) / 100; return { n, f, u, b: B[f], t: T[f], d, eur: d > 0 && pr ? d * pr : 0 }; });
