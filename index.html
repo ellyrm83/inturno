@@ -301,6 +301,11 @@ body[data-tab=home] .topbar{display:none}
 .hgrp{margin:0 0 14px}.hgrp>span{display:block;font-size:14px;font-weight:600;color:var(--mut);padding:0 6px 8px}
 .hlist{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
 .hrow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px;border:0;border-top:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.hrow:first-child{border-top:0}.hrow:active{background:var(--accs)}
+.inbn{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#d33;color:#fff;font:600 12px/19px system-ui;font-style:normal;text-align:center}
+.inbl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.inbi{display:flex;gap:10px;align-items:flex-start;width:100%;padding:11px 12px;border:0;border-top:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.inbi:first-child{border-top:0}
+.inbi .inbd{width:9px;height:9px;border-radius:50%;margin-top:7px;flex-shrink:0;background:transparent}.inbi.nuova .inbd{background:var(--acc)}.inbi.nuova{background:var(--accs)}
+.inbi .inbx{display:flex;flex-direction:column;gap:2px;min-width:0}.inbi .inbx b{font-weight:500}.inbi.nuova .inbx b{font-weight:700}.inbi .inbx span{font-size:14px;color:var(--ink)}.inbi .inbx i{font-size:12px;color:var(--mut);font-style:normal}
 .hrow .hi{width:40px;height:40px;border-radius:12px;background:var(--accs);display:grid;place-items:center;flex-shrink:0}.hrow .hi svg{stroke:var(--acc)}
 .hrow .hx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.hrow .hx b{font-size:17px;font-weight:600}.hrow .hx span{font-size:14px;color:var(--mut)}
 .hrow>svg{stroke:var(--mut);flex-shrink:0}
@@ -1216,11 +1221,12 @@ function homeTiles() {
   const nt = typeof ntfOn === "function" && ntfOn();
   const G = [["Il mio lavoro", [["me", "Turni", "Oggi e griglia del mese"], ["faq", "Consulta contratto", "Cerca nel CCNL Trasporto Aereo e nella Sezione Handlers"], ["st", "Statini", "Voli, diario, condivisione"], ["sal", "Stipendio", "Busta e obiettivo"], ["bp", "Busta paga", "Le voci della tua busta spiegate"], ["fp", "Ferie e permessi", "Quante te ne restano"], ["ct", "Cambi turno", "Chi ha il turno che ti serve"], ["cl", "Colleghi per i cambi", "Con chi puoi cambiare i turni"], ["car", "Carica", "Griglie, foto, variazioni"], ["stats", "Statistiche", "I tuoi numeri"]]],
     ["Insieme alle colleghe", [["usc", "Uscite", "Agenda, incroci, impegni"], ["cc", "Gruppi", "Colleghi e inviti"], ...(window.__isOwner ? [["inv", "Inviti", "Codici, richieste e persone"]] : [])]],
-    ["App", [["ntf", "Notifiche", nt ? "Attive su questo telefono" : "Toccala per attivarle"], ["fb", window.__isOwner ? "Suggerimenti" : "Suggerimenti", window.__isOwner ? "Cosa dicono i tester" : "Scrivi cosa ne pensi o cosa vorresti"], ["set", "Impostazioni", "Account, lavoro, sicurezza"]]]];
+    ["App", [["ntf", "Notifiche", INB.n ? `${INB.n} da leggere` : nt ? "Tutte lette · avvisi e impostazioni" : "Toccala per attivarle"], ["fb", window.__isOwner ? "Suggerimenti" : "Suggerimenti", window.__isOwner ? "Cosa dicono i tester" : "Scrivi cosa ne pensi o cosa vorresti"], ["set", "Impostazioni", "Account, lavoro, sicurezza"]]]];
   const box = $("tiles"); if (!box) return;
   box.innerHTML = G.map(g => { const it = g[1].filter(x => !["me", "st", "sal", "usc", "cc", "car", "stats"].includes(x[0]) || vis(x[0])); return it.length ? `<div class="hgrp"><span>${g[0]}</span><div class="hlist">${it.map(x => `<button class="hrow" data-go="${x[0]}"><span class="hi">${icoSvg(x[0])}</span><span class="hx"><b>${x[1]}</b><span>${x[2]}</span></span>${chevSvg}</button>`).join("")}</div></div>` : ""; }).join("");
+  try { const nb = box.querySelector('.hrow[data-go="ntf"] .hi'); if (nb) { nb.style.position = "relative"; nb.insertAdjacentHTML("beforeend", `<em class="inbn hidden" data-inbn></em>`); } inbBadge(); } catch (e) {}
   box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { const k = b.dataset.go;
-    if (k === "inv") return showTab("inv"); if (k === "ntf" || k === "fb" || k === "set") { showTab("pan"); $("tbtitle").textContent = k === "ntf" ? "Notifiche" : k === "fb" ? (window.__isOwner ? "Suggerimenti" : "Suggerimenti") : "Impostazioni"; if (k === "ntf") ntfPanel(); else if (k === "fb") fbPanel(); else openSettings(); return; }
+    if (k === "inv") return showTab("inv"); if (k === "ntf" || k === "fb" || k === "set") { showTab("pan"); $("tbtitle").textContent = k === "ntf" ? "Notifiche" : k === "fb" ? (window.__isOwner ? "Suggerimenti" : "Suggerimenti") : "Impostazioni"; if (k === "ntf") inbPanel("tutte"); else if (k === "fb") fbPanel(); else openSettings(); return; }
     const tb = document.querySelector(`.tab[data-t="${k}"]`); if (tb) tb.click(); else showTab(k); });
 }
 try { const xo = $("xpanel"); if (xo) new MutationObserver(() => { if (document.body.dataset.tab === "pan" && !xo.children.length && !xo.textContent.trim()) showTab("home"); }).observe(xo, { childList: true }); } catch (e) {}
@@ -1665,7 +1671,37 @@ function ntfSave() { try { localStorage.setItem("turni.notif", JSON.stringify(NT
 function ntfOn() { return typeof Notification !== "undefined" && Notification.permission === "granted" && NTF.seen.__off !== true; }
 function ntfToast(t) { let el = $("ntftoast"); if (!el) { el = document.createElement("div"); el.id = "ntftoast"; el.className = "ntft"; document.body.appendChild(el); }
   el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 5000); }
+// ---- casella delle notifiche: tutto ciò che arriva resta qui (anche gli avvisi ad app chiusa, salvati dal service worker) ----
+const INB = { db: null, n: 0 };
+function inbDb() { return INB.db || (INB.db = new Promise((ok, ko) => { const r = indexedDB.open("inturno-inbox", 1); r.onupgradeneeded = () => r.result.createObjectStore("n", { keyPath: "id", autoIncrement: true }); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); })); }
+async function inbTx(mode, fn) { const db = await inbDb(); return new Promise((ok, ko) => { const tx = db.transaction("n", mode), st = tx.objectStore("n"); let out; Promise.resolve(fn(st)).then(v => out = v); tx.oncomplete = () => ok(out); tx.onerror = () => ko(tx.error); }); }
+const inbReq = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+async function inbAll() { try { const l = await inbTx("readonly", st => inbReq(st.getAll())); return (l || []).sort((a, b) => b.quando - a.quando); } catch (e) { return []; } }
+async function inbAdd(t, b, fonte) { try { await inbTx("readwrite", st => { st.add({ t: String(t || "InTurno").slice(0, 120), b: String(b || "").slice(0, 300), quando: Date.now(), letto: false, fonte: fonte || "app" }); }); const l = await inbAll(); if (l.length > 300) await inbTx("readwrite", st => { l.slice(300).forEach(x => st.delete(x.id)); }); } catch (e) {} inbBadge(); }
+async function inbSegna(ids, letto) { try { const set = new Set(ids), l = (await inbAll()).filter(x => set.has(x.id)); await inbTx("readwrite", st => { l.forEach(x => { x.letto = letto; st.put(x); }); }); } catch (e) {} inbBadge(); }
+async function inbSvuota() { try { await inbTx("readwrite", st => { st.clear(); }); } catch (e) {} inbBadge(); }
+async function inbBadge() { const l = await inbAll(); INB.n = l.filter(x => !x.letto).length; document.querySelectorAll("[data-inbn]").forEach(e => { e.textContent = INB.n ? String(INB.n) : ""; e.classList.toggle("hidden", !INB.n); });
+  const r = document.querySelector('.hrow[data-go="ntf"] .hx span'); if (r) r.textContent = INB.n ? `${INB.n} da leggere` : "Tutte lette · avvisi e impostazioni"; try { if (navigator.setAppBadge) INB.n ? navigator.setAppBadge(INB.n) : navigator.clearAppBadge(); } catch (e) {} }
+try { navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.inbox) { inbBadge(); if (document.body.dataset.tab === "pan" && $("inbl")) inbPanel(); } }); } catch (e) {}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") inbBadge(); });
+const inbQuando = ms => { const d = new Date(ms), oggi = new Date(), ieri = new Date(Date.now() - 864e5), hm = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === oggi.toDateString() ? "oggi " + hm : d.toDateString() === ieri.toDateString() ? "ieri " + hm : d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " " + hm; };
+async function inbPanel(filtro) {
+  const box = $("xpanel"); if (!box) return; filtro = filtro || box.dataset.inbf || "tutte"; box.dataset.inbf = filtro;
+  const tutte = await inbAll(), l = filtro === "nonlette" ? tutte.filter(x => !x.letto) : tutte, nl = tutte.filter(x => !x.letto).length;
+  box.innerHTML = `<div class="ovbox"><div class="row" style="justify-content:space-between;align-items:center"><b>📬 Le tue notifiche</b><button class="mini" id="inbset">⚙️ Impostazioni</button></div>
+    <div class="row" style="gap:6px;margin:10px 0"><button class="chip ${filtro === "tutte" ? "sel" : ""}" data-inbf="tutte">Tutte (${tutte.length})</button><button class="chip ${filtro === "nonlette" ? "sel" : ""}" data-inbf="nonlette">Da leggere (${nl})</button></div>
+    ${l.length ? `<div class="inbl" id="inbl">${l.map(x => `<button class="inbi ${x.letto ? "" : "nuova"}" data-inb="${x.id}"><span class="inbd"></span><span class="inbx"><b>${esc(x.t)}</b>${x.b ? `<span>${esc(x.b)}</span>` : ""}<i>${inbQuando(x.quando)}${x.fonte === "push" ? " · arrivata ad app chiusa" : ""}</i></span></button>`).join("")}</div>`
+      : `<p class="muted" id="inbl">${filtro === "nonlette" ? "Nessuna notifica da leggere. 🎉" : "Ancora nessuna notifica. Qui ritroverai tutti gli avvisi: inviti, statini, stesso volo, bacheca, compleanni…"}</p>`}
+    ${tutte.length ? `<div class="stbtn" style="margin-top:10px">${nl ? `<button class="btn ghost" id="inball">✓ Segna tutte come lette</button>` : ""}<button class="btn ghost" id="inbclr">🗑 Svuota</button></div><p class="muted" style="font-size:12px">Tocca una notifica per segnarla come letta (o di nuovo come da leggere). Restano solo su questo telefono.</p>` : ""}</div>`;
+  box.querySelectorAll("[data-inbf]").forEach(b => b.onclick = () => inbPanel(b.dataset.inbf));
+  box.querySelectorAll("[data-inb]").forEach(b => b.onclick = async () => { const id = +b.dataset.inb, x = tutte.find(y => y.id === id); await inbSegna([id], !(x && x.letto)); inbPanel(); });
+  if ($("inball")) $("inball").onclick = async () => { await inbSegna(tutte.filter(x => !x.letto).map(x => x.id), true); inbPanel(); };
+  if ($("inbclr")) $("inbclr").onclick = async e => { const b = e.currentTarget; if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Confermi? Tocca di nuovo"; return; } await inbSvuota(); inbPanel(); };
+  $("inbset").onclick = () => { $("tbtitle").textContent = "Impostazioni notifiche"; ntfPanel(); };
+}
 async function ntfSend(title, body, tag) {
+  inbAdd(title, body, "app");
   ntfToast(title + (body ? " · " + body : ""));
   if (!ntfOn() || (document.visibilityState === "visible" && document.hasFocus())) return;
   try { const r = await navigator.serviceWorker.ready; await r.showNotification(title, { body, tag: tag || title, icon: "icon-192.png", badge: "icon-192.png", data: { url: location.href } }); }
