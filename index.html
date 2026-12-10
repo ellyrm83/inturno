@@ -556,6 +556,7 @@ html.xmas #hbach .board{border-color:#2E7D4F}
     <!-- CONFRONTO -->
     <section id="t-cmp" class="card hidden">
       <h2>Confronta più persone</h2>
+      <div id="cmpg"></div>
       <input type="text" id="q2" placeholder="Aggiungi una persona…" autocomplete="off">
       <div id="s2" class="sug hidden"></div>
       <div id="sel" class="chips"></div>
@@ -1139,7 +1140,19 @@ function similar(a, b, tol) {
   if (a.kind === "lavoro" && b.kind === "lavoro" && Math.abs(a.start - b.start) <= tol) return "work";
   return null;
 }
+// scelta rapida per gruppi: uno o più gruppi insieme → le loro persone (più te) nel confronto
+const CMPG = { gs: [] };
+function cmpGruppiHtml() { let myG = []; try { myG = CC.mine.filter(g => CC.groups.has(g)); } catch (e) {} if (!myG.length) return "";
+  return `<div class="gchips" style="margin:2px 0 8px">${myG.map(g => `<span class="gchip ${CMPG.gs.includes(g) ? "on" : ""}" data-cmpg="${g}" style="background:${gColor(g)}">${gEmo(CC.groups.get(g))} ${esc(CC.groups.get(g).nome)}</span>`).join("")}</div>
+    <p class="muted" style="font-size:12px;margin:-4px 0 8px">Tocca uno o più gruppi per confrontare i loro turni, oppure cerca una persona qui sotto.</p>`; }
+function cmpGruppiApplica() { const m = month(); if (!m) return; const nomi = [], manca = [];
+  for (const g of CMPG.gs) { const gd = CC.groups.get(g) || {};
+    [...groupMembers(g).map(x => x.d.nome), ...(GUEST[g] || [])].forEach(n => { const f = findIn(m, n); if (f) nomi.push(f); else manca.push(nome1(n)); });
+    [...(gd.invitati || []).map(u => nameOfU(u)), ...(window.__invAttesa || []).filter(x => !x.d.usatoDa && invG(x.id).includes(g)).map(x => x.d.nome)].filter(Boolean).forEach(n => manca.push(nome1(n) + " (non ancora nel gruppo)")); }
+  const me = findIn(m, P.name || ""); S.sel = [...new Set([me, ...nomi].filter(Boolean))]; saveSel();
+  if (CMPG.gs.length && manca.length) ntfToast("Turni non disponibili per: " + [...new Set(manca)].join(", ")); }
 function renderCmp() {
+  try { const gb = $("cmpg"); if (gb) { gb.innerHTML = cmpGruppiHtml(); gb.querySelectorAll("[data-cmpg]").forEach(c => c.onclick = () => { const g = c.dataset.cmpg, k = CMPG.gs.indexOf(g); if (k >= 0) CMPG.gs.splice(k, 1); else CMPG.gs.push(g); cmpGruppiApplica(); renderCmp(); }); } } catch (e) {}
   const m = month(), out = $("cmp"), tol = +$("tol").value;
   $("sel").innerHTML = S.sel.map((n, i) => `<span class="chip" data-i="${i}">${esc(n)} <b>✕</b></span>`).join("");
   $("sel").querySelectorAll(".chip").forEach(c => c.onclick = () => { S.sel.splice(+c.dataset.i, 1); saveSel(); renderCmp(); });
@@ -1516,7 +1529,7 @@ function calExportHtml() {
     <label class="row" style="gap:6px;margin-top:6px"><input type="checkbox" id="cxf" checked> <span class="muted">Con i riposi includi anche ferie e assenze</span></label>
     <label class="row" style="gap:6px"><input type="checkbox" id="cxp"> <span class="muted">Includi i riposi previsti (schema a rotazione)</span></label>
     <label class="row" style="gap:6px"><input type="checkbox" id="cxn" checked> <span class="muted">Solo quelli non ancora aggiunti (niente doppioni)</span></label>
-    <div class="stbtn" style="margin-top:10px"><button class="btn" data-cx="turni">🕘 Aggiungi turni</button><button class="btn ghost" data-cx="riposi">🌿 Aggiungi riposi</button><button class="btn ghost" data-cx="tutto">📅 Turni + riposi</button></div>
+    <div class="stbtn" style="margin-top:10px"><button class="btn" data-cx="turni">🕘 Aggiungi turni</button><button class="btn ghost" data-cx="riposi">🌿 Aggiungi riposi</button><button class="btn ghost" data-cx="tutto">📅 Turni + riposi</button><button class="btn ghost" data-cx="uscite">🎉 Aggiungi uscite</button></div>
     <label class="row" style="gap:6px;margin-top:8px"><span class="muted">Formato file:</span><select id="cxfmt"><option value="ics">iPhone / Apple / Outlook (.ics)</option><option value="csv">Google Calendar (.csv)</option></select></label>
     <div id="cxmsg" class="muted" style="margin-top:8px"></div>
     <details class="more"><summary>Come si importa</summary><div class="muted" style="font-size:13px">1. Apri <b>calendar.google.com</b> dal computer (o dal browser del telefono in versione desktop).<br>2. ⚙️ Impostazioni → <b>Importa ed esporta</b> → scegli il file scaricato.<br>3. Scegli il calendario: conviene crearne uno apposta, es. "Turni", così puoi cancellarlo e rifarlo in un attimo.<br>4. Sull'iPhone: Impostazioni → Calendario → Account → aggiungi Google, e i turni compaiono anche nel calendario iPhone.</div></details>
@@ -1553,7 +1566,15 @@ function bindCalExport(root, m0, name0) {
         rows.push(row); keys.push(key);
       });
     }
-    if (!rows.length) { msg.textContent = onlyNew ? "Niente di nuovo da aggiungere: è già tutto nel calendario." : "Nessun turno da esportare nei mesi scelti."; return; }
+    if (what === "uscite") { let evs = []; try { evs = allEvents(); } catch (e) {}
+      const da = range === "all" ? "" : `${m0.year}-${pad(m0.month)}-01`, a = range === "cur" ? `${m0.year}-${pad(m0.month)}-31` : "9999";
+      evs.filter(e => e.data && e.data >= da && e.data <= a).forEach(e => { const [y, mo, d] = e.data.split("-").map(Number), tit = String(e.titolo || "Uscita");
+        const key = `${e.data}|U|${tit}`; if (onlyNew && EXPD[key]) return; const ora = /^\d{1,2}:\d{2}$/.test(e.ora || "") ? tHm(e.ora) : null, gg = Math.max(1, e.giorni || 1);
+        const nota = e.priv ? "" : "Con " + (e.gname || "il gruppo");
+        if (ora == null) { const fine = new Date(y, mo - 1, d + gg - 1); rows.push([tit, gD(y, mo, d), "", gD(fine.getFullYear(), fine.getMonth() + 1, fine.getDate()), "", "True", nota, "True"]); }
+        else { const fh = ora + 2.5, fd = new Date(y, mo - 1, d + (fh >= 24 ? 1 : 0)); rows.push([tit, gD(y, mo, d), gT(ora), gD(fd.getFullYear(), fd.getMonth() + 1, fd.getDate()), gT(fh), "False", nota, "True"]); }
+        keys.push(key); }); }
+    if (!rows.length) { msg.textContent = onlyNew ? "Niente di nuovo da aggiungere: è già tutto nel calendario." : what === "uscite" ? "Nessuna uscita nei mesi scelti." : "Nessun turno da esportare nei mesi scelti."; return; }
     const fmt = root.querySelector("#cxfmt") ? root.querySelector("#cxfmt").value : "csv";
     let fileData = null, ext = "csv";
     if (fmt === "ics") {
@@ -1567,7 +1588,7 @@ function bindCalExport(root, m0, name0) {
       fileData = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//InTurno//IT", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Turni", ...ev, "END:VCALENDAR"].join("\r\n") + "\r\n"; ext = "ics";
     }
     const csv = "\ufeffSubject,Start Date,Start Time,End Date,End Time,All Day Event,Description,Private\r\n" + rows.map(r => r.map(q).join(",")).join("\r\n") + "\r\n";
-    const lab = { turni: "turni", riposi: "riposi", tutto: "turni-e-riposi" }[what];
+    const lab = { turni: "turni", riposi: "riposi", tutto: "turni-e-riposi", uscite: "uscite" }[what];
     let dl = null; try { const CL = window.__inturno || window.claude; dl = ((CL && await CL.use("downloads").catch(() => null)) || dlFallback()); } catch {}
     if (!dl) { msg.textContent = "Download non disponibile in questo browser."; return; }
     try {
@@ -1748,7 +1769,7 @@ function calGoogle(ev) {
   return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(ev.titolo) + "&dates=" + dates + "&ctz=Europe/Rome" + (ev.nota ? "&details=" + encodeURIComponent(ev.nota) : "");
 }
 const CALEV = [];
-function calBtns(ev, cls) { const k = CALEV.push(ev) - 1; return `<button class="${cls || "mini"}" data-calev="${k}">📅 Calendario</button><a class="mini" href="${esc(calGoogle(ev))}" target="_blank" rel="noopener" title="Google Calendar">G</a>`; }
+function calBtns(ev, cls) { const k = CALEV.push(ev) - 1; return `<button class="${cls || "mini"}" data-calev="${k}">📅 Apple / iPhone</button><a class="${cls || "mini"} ghost" href="${esc(calGoogle(ev))}" target="_blank" rel="noopener" title="Google Calendar">🗓️ Google</a>`; }
 async function calSave(ev) {
   const data = ev.ics || calIcs(ev), name = "InTurno-" + String(ev.titolo || "evento").replace(/[^\wàèéìòù -]/gi, "").trim().replace(/\s+/g, "-").slice(0, 40) + ".ics";
   let dl = null; try { const CL = window.__inturno || window.claude; dl = ((CL && await CL.use("downloads").catch(() => null)) || dlFallback()); } catch (e) {}
@@ -5217,8 +5238,15 @@ async function addEvent(e, gid) {
   e.id = "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); e.creato = new Date().toISOString();
   if (gid) { try { const d = CC.groups.get(gid); e.da = P.name || ""; await groupUpdate(gid, { eventi: (d.eventi || []).concat(e) }); d.eventi = (d.eventi || []).concat(e); } catch { EVP.push(e); await saveEvP(); } }
   else { EVP.push(e); await saveEvP(); }
-  renderAg();
+  renderAg(); try { evCalPop(e, gid); } catch (x) {}
 }
+// appena creata l'uscita: proposta di aggiungerla al calendario (Apple/iPhone con il file, Google con il link)
+function evCalPop(e, gid) { const old = $("evcalpop"); if (old) old.remove(); const ok = e.ora && /^\d{1,2}:\d{2}$/.test(e.ora);
+  const gn = gid && CC.groups.get(gid) ? CC.groups.get(gid).nome : "";
+  const ev = { titolo: String(e.titolo || "Uscita").replace(/^\S+\s/, ""), data: new Date(e.data + "T12:00"), inizio: ok ? tHm(e.ora) : null, fine: ok ? tHm(e.ora) + 2.5 : null, giorni: e.giorni || 1, nota: gn ? "Con " + gn : "" };
+  const d = document.createElement("div"); d.id = "evcalpop"; d.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9999;background:var(--card,#fff);border-radius:16px;padding:14px;box-shadow:0 8px 30px #0003";
+  d.innerHTML = `<b>✅ Uscita creata</b><p class="muted" style="margin:4px 0 8px">Vuoi aggiungerla al tuo calendario?</p><div class="stbtn">${calBtns(ev, "btn")}<button class="btn ghost" id="evcalno">Non ora</button></div>`;
+  document.body.appendChild(d); $("evcalno").onclick = () => d.remove(); d.querySelectorAll("a,[data-calev]").forEach(x => x.addEventListener("click", () => setTimeout(() => d.remove(), 800))); }
 async function delEvent(id, gid) {
   if (gid) { const d = CC.groups.get(gid); if (d) { d.eventi = (d.eventi || []).filter(x => x.id !== id); await groupUpdate(gid, { eventi: d.eventi }); } }
   else { EVP = EVP.filter(x => x.id !== id); await saveEvP(); }
