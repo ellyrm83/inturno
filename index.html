@@ -5007,7 +5007,11 @@ async function renderCC() {
     $("gname").focus(); $("gok").onclick = async () => { const n = $("gname").value.trim(); if (!n) return; $("gok").disabled = true; try { await createGroup(n.slice(0, 40), tipo); } catch (e) { $("gnewbox").innerHTML = `<p class="err">Non riesco a creare il gruppo.</p>`; } }; }
   if ($("gorg")) $("gorg").onclick = () => {
     const g = CC.sel, m = month(); if (!m) return;
-    const names = [P.name, ...groupMembers(g).map(x => x.d.nome), ...(GUEST[g] || [])].map(n => findIn(m, n)).filter(Boolean);
+    const gd = CC.groups.get(g) || {}, attesa = (window.__invAttesa || []).filter(x => !x.d.usatoDa && invG(x.id).includes(g)).map(x => x.d.nome);
+    const tutti = [...groupMembers(g).map(x => x.d.nome), ...(gd.invitati || []).map(u => nameOfU(u)), ...attesa, ...(GUEST[g] || [])].filter(Boolean);
+    const trovati = tutti.map(n => [n, findIn(m, n)]), manca = trovati.filter(x => !x[1]).map(x => nome1(x[0]));
+    const names = [findIn(m, P.name), ...trovati.map(x => x[1])].filter(Boolean);
+    if (manca.length) ntfToast(`Non ho ancora i turni di ${manca.join(", ")}: compariranno quando entrano nell'app e li condividono${attesa.length ? "" : ", oppure caricali tu"}.`);
     S.sel = [...new Set(names)]; saveSel(); S.outShown = true; showTab("cmp"); renderCmp();
     setTimeout(() => { const ob = document.querySelector(".outbox"); if (ob) ob.scrollIntoView({ behavior: "smooth" }); }, 100);
   };
