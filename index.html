@@ -2374,21 +2374,24 @@ function bcCheck(k) {
   const y = +k.slice(0, 4), mo = +k.slice(5), B = bcBusta(b), rif = (SAL.cfg.bcRif || {})[k];
   const mB = S.months.find(x => x.year === y && x.month === mo && !x.predicted) || S.months.find(x => x.year === y && x.month === mo);
   const T = mB && bcMonth(y, mo - 1) ? bcTurni(mB) : null, cands = []; if (!T) return { B, T: null };
+  // per verificare la regola: le stesse maggiorazioni lette dai turni del mese della busta
+  const Ts = bcMonth(y, mo) ? bcTurniStesso(mB) : null; if (Ts) Ts.domfest = (Ts.dom || 0) + (Ts.fest || 0);
   // domenicali e festive: molte buste le mettono sotto un'unica voce «festivo» → le confronto insieme
   B.domfest = (B.dom || 0) + (B.fest || 0); T.domfest = (T.dom || 0) + (T.fest || 0);
   const items = [["Giorni di presenza", "pres", "gg", 0], ["Ore notturne", "nott", "h", B.pNott], ["Ore domenicali e festive", "domfest", "h", B.pDom || B.pFest],
     ["Allunghi", "all", "h", B.pAll], ["Straordinari", "str", "h", B.pStr], ["Giorni di malattia", "mal", "gg", 0], ["Giorni L.104", "l104", "gg", 0], ["Buoni pasto", "buoni", "", 0]]
     .filter(([, f]) => B[f] > 0 || T[f] > 0).filter(([, f]) => f !== "buoni" || B.buoni > 0).filter(([, f]) => !((f === "str" || f === "all") && !B[f] && !T.extra))
     .map(([n, f, u, pr]) => { const d = Math.round((T[f] - B[f]) * 100) / 100; return { n, f, u, b: B[f], t: T[f], d, eur: d > 0 && pr ? d * pr : 0 }; });
-  return { B, T, items, cands, warn: items.filter(x => Math.abs(x.d) >= 0.5) };
+  if (Ts) items.forEach(x => { if (!["mal", "l104"].includes(x.f)) x.s = Ts[x.f]; });
+  return { B, T, Ts, items, cands, warn: items.filter(x => Math.abs(x.d) >= 0.5) };
 }
 function bcHtml(k) {
   const r = bcCheck(k); if (!r) return "";
   if (!r.T) { const mo = +k.slice(5), pl = MESI_L[(mo + 10) % 12]; return `<div class="bcbox"><b>🔎 Controllo busta</b><p class="muted" style="font-size:12px">Le voci variabili della busta di ${esc(MESI_L[mo - 1])} (presenze, notturni, malattia, 104, buoni…) vengono dai turni di <b>${esc(pl)}</b>: carica i turni di ${esc(pl)} per confrontarla.</p></div>`; }
   const lbl = m => esc(monthLabel(m)), miss = r.warn.filter(x => x.d > 0), tot = miss.reduce((s, x) => s + x.eur, 0);
-  return `<div class="bcbox ${r.warn.length ? "warn" : "ok"}"><b>🔎 Controllo busta</b> <span class="muted">· maggiorazioni dai turni di ${lbl(r.T.m)}, malattia e 104 di ${lbl(r.T.mB)}</span>
+  return `<div class="bcbox ${r.warn.length ? "warn" : "ok"}"><b>🔎 Controllo busta</b> <span class="muted">· maggiorazioni dai turni di ${lbl(r.T.m)}, malattia e 104 di ${lbl(r.T.mB)}</span>${r.Ts ? `<p class="muted" style="font-size:12px;margin:4px 0">La colonna <b>Verifica</b> mostra le stesse voci contate sui turni di ${lbl(r.Ts.m)}: se lì i numeri coincidono con la busta (✓) e nella colonna «Dai turni» no, le maggiorazioni sono pagate nel mese stesso. Dimmelo e cambio la regola.</p>` : ""}
         <p style="margin:6px 0">${r.warn.length ? `⚠️ <b>${r.warn.length} ${r.warn.length === 1 ? "voce non torna" : "voci non tornano"}</b>${tot ? ` · circa <b>${eur(tot)}</b> in meno` : ""}` : "✅ Tutto torna con i tuoi turni."}</p>
-    <table class="saltab"><tr><td class="muted">Voce</td><td class="muted">In busta</td><td class="muted">Dai turni</td><td></td></tr>${r.items.map(x => `<tr class="${Math.abs(x.d) >= 0.5 ? (x.d > 0 ? "bcneg" : "bcpos") : ""}"><td>${x.n}</td><td>${bcH(x.b)}${x.u ? " " + x.u : ""}</td><td>${bcH(x.t)}${x.u ? " " + x.u : ""}</td><td>${Math.abs(x.d) < 0.5 ? "✓" : x.d > 0 ? `mancano ${bcH(x.d)}${x.eur ? `<br><span class="muted">≈ ${eur(x.eur)}</span>` : ""}` : `+${bcH(-x.d)} in busta`}</td></tr>`).join("")}</table>
+    <table class="saltab"><tr><td class="muted">Voce</td><td class="muted">In busta</td><td class="muted">Dai turni</td>${r.Ts ? `<td class="muted">Verifica: turni di ${lbl(r.Ts.m)}</td>` : ""}<td></td></tr>${r.items.map(x => `<tr class="${Math.abs(x.d) >= 0.5 ? (x.d > 0 ? "bcneg" : "bcpos") : ""}"><td>${x.n}</td><td>${bcH(x.b)}${x.u ? " " + x.u : ""}</td><td>${bcH(x.t)}${x.u ? " " + x.u : ""}</td>${r.Ts ? `<td class="muted">${x.s == null ? "—" : bcH(x.s) + (x.u ? " " + x.u : "") + (Math.abs(x.s - x.b) < 0.5 ? " ✓" : "")}</td>` : ""}<td>${Math.abs(x.d) < 0.5 ? "✓" : x.d > 0 ? `mancano ${bcH(x.d)}${x.eur ? `<br><span class="muted">≈ ${eur(x.eur)}</span>` : ""}` : `+${bcH(-x.d)} in busta`}</td></tr>`).join("")}</table>
     <p class="muted" style="font-size:11px;margin:4px 0 0">Paga base del mese della busta; voci variabili (presenze, notturni, domeniche, festivi, allunghi, straordinari, buoni) dei turni del mese prima; <b>malattia e 104 del mese stesso</b>. Allunghi e straordinari li vedo solo se li hai segnati nei giorni. Se qualcosa non torna, chiedi verifica all'ufficio del personale.</p></div>`;
 }
 
