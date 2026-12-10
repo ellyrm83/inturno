@@ -1,6 +1,6 @@
 // Service worker: l'app si apre anche senza rete (i dati si sincronizzano appena torna la connessione)
-const CACHE = "inturno-v203";
-const FILES = ["./", "index.html", "config.js", "adapter.js", "migra.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png", "privacy.html"];
+const CACHE = "inturno-v204";
+const FILES = ["./", "index.html", "config.js", "adapter.js", "migra.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png", "privacy.html", "icon-180-natale.png", "icon-192-natale.png", "icon-512-natale.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 // file calendario (.ics) preparati dall'app: su iPhone si aprono con «Aggiungi al calendario»
