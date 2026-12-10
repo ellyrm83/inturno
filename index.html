@@ -304,6 +304,8 @@ body[data-tab=home] .topbar{display:none}
 .bvt{width:100%;border-collapse:collapse;font-size:13px}.bvt th,.bvt td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}.bvt .pos{color:#2f7a4a}.bvt .neg{color:#b3402f}.bvt td:nth-child(n+3){text-align:right;white-space:nowrap}
 .salreg{margin:0 0 10px;font-size:13px}.salreg .chip{margin:4px 4px 0 0}
 .salins{display:flex;gap:10px;align-items:center;margin:0 0 10px}.salins .btn{cursor:pointer}
+.gstat{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0}.gvoli{margin-top:6px}.gvoli td:nth-child(n+3){text-align:left}
+.gfoto{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-top:8px;cursor:zoom-in;border:1px solid var(--line)}
 .ovstoria{margin:8px 0;font-size:13px}.ovstoria ol{margin:6px 0 0;padding-left:20px}.ovstoria li{margin:3px 0}.ovstoria .ovcur{color:var(--acc)}
 .elfov{position:fixed;inset:0;z-index:9999;background:rgba(40,12,10,.45);display:grid;place-items:center;animation:elfin .25s ease}.elfov.via{opacity:0;transition:opacity .3s}
 .elfob{width:min(320px,86vw);background:#FFF8EE;border-radius:26px;padding:18px 18px 16px;text-align:center;box-shadow:0 20px 50px -10px rgba(0,0,0,.5);border:3px solid #B3262E;animation:elfpop .5s cubic-bezier(.2,1.6,.4,1)}
@@ -1307,11 +1309,13 @@ function ovPut(k, o) {
   if (prev && OV_ASS.includes(prev.tipo) && !OV_ASS.includes(nuovo.tipo)) { const cur = Object.assign({}, prev); delete cur.storia; OV[k] = Object.assign(cur, { storia: (prev.storia || []).concat([nuovo]) }); return false; }
   OV[k] = Object.assign(nuovo, storia.length ? { storia } : {}); return true;
 }
-function ovStoriaHtml(orig, cur) { if (!cur) return ""; const all = (cur.storia || []).concat([cur]); if (all.length < 2 && !cur.quando) return "";
+function ovStoriaHtml(orig, cur) { const oT = orig.kind === "lavoro" ? hhmm(orig.start) + "–" + hhmm(orig.end) + (orig.label ? " (" + orig.label + ")" : "") : (orig.label || "—");
+  if (!cur) return `<details class="ovstoria" open><summary>🕓 Storico del giorno</summary><ol><li class="ovcur"><span class="muted">Turno della griglia</span> <b>${esc(oT)}</b> ← <b>vale questo</b> <span class="muted">(nessun cambio)</span></li></ol></details>`;
+  const all = (cur.storia || []).concat([cur]);
   const lab = o => { const t = OVT[o.tipo] ? OVT[o.tipo].label : o.tipo; return o.tipo === "variazione" ? `${o.mr ? "🔁 Mancato " + o.mr : "⏱️ Variazione"} ${esc(o.inizio || "")}–${esc(o.fine || "")}` : o.tipo === "cambio" ? `🔁 Cambio → ${esc(o.codice || "")}` : o.tipo === "permesso" ? `⏳ Permesso ${esc(o.ore || "")} h` : esc(t); };
   const dt = o => o.quando ? new Date(o.quando).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   return `<details class="ovstoria" open><summary>🕓 Storico del giorno (${all.length + 1})</summary><ol>
-    <li><span class="muted">Turno originale</span> <b>${esc(orig.kind === "lavoro" ? hhmm(orig.start) + "–" + hhmm(orig.end) + (orig.label ? " (" + orig.label + ")" : "") : (orig.label || "—"))}</b></li>
+    <li><span class="muted">Turno originale</span> <b>${esc(oT)}</b></li>
     ${(cur.storia || []).map(o => `<li><span class="muted">${dt(o)}</span> ${lab(o)}${o.nota ? ` <i class="muted">· ${esc(o.nota)}</i>` : ""}</li>`).join("")}
     <li class="ovcur"><span class="muted">${dt(cur)}</span> <b>${lab(cur)}</b> ← <b>vale questo</b>${cur.nota ? ` <i class="muted">· ${esc(cur.nota)}</i>` : ""}</li></ol>
     ${OV_ASS.includes(cur.tipo) && (cur.storia || []).some(o => !OV_ASS.includes(o.tipo)) ? `<p class="muted" style="font-size:12px;margin:4px 0 0">C'è un'assenza: vince lei anche se dopo hai inserito una variazione. Le variazioni restano qui come promemoria.</p>` : ""}</details>`; }
@@ -1320,6 +1324,15 @@ const ELFO_MR = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%
 function elfoSorpresa(mr) { try { if (!document.documentElement.classList.contains("xmas")) return; const ov = document.createElement("div"); ov.className = "elfov";
   ov.innerHTML = `<div class="elfob"><img src="${ELFO_MR}" alt=""><b>Ops! L'elfo dispettoso ha colpito 😈</b><p>Ti ha rubato il <b>riposo${mr ? " " + esc(mr) : ""}</b>… almeno questo te lo pagano come mancato riposo! 🎄</p><button class="btn">Pazienza, buon lavoro!</button></div>`;
   document.body.appendChild(ov); const via = () => { ov.classList.add("via"); setTimeout(() => ov.remove(), 300); }; ov.onclick = via; setTimeout(via, 9000); try { navigator.vibrate && navigator.vibrate([40, 60, 40]); } catch (e) {} } catch (e) {} }
+// resoconto della giornata: statino del giorno (orari, pausa, terminal, voli) e foto
+function giornoStatHtml(iso) { try { const L = (ST.list || []).filter(e => e.data === iso); if (!L.length) return `<details class="ovstoria"><summary>📋 Statino</summary><p class="muted" style="margin:6px 0 0">Nessuno statino salvato per questo giorno.</p></details>`;
+  return L.map(e => { const vs = (e.voli || []).filter(v => v.volo || v.attivita);
+    return `<details class="ovstoria" open><summary>📋 Statino${e.turno ? " · " + esc(e.turno) : ""}${e.inizio ? " · " + esc(e.inizio) + "–" + esc(e.fine || "") : ""}</summary>
+      <div class="gstat">${e.terminal ? `<span>🏢 Terminal <b>${esc(e.terminal)}</b></span>` : ""}${e.pausa ? `<span>☕ Pausa <b>${esc(e.pausa)}</b></span>` : ""}${e.rit ? `<span>📞 RIT contattato</span>` : ""}</div>
+      ${vs.length ? `<table class="bvt gvoli"><tr><th>Volo</th><th>Dest.</th><th>STD</th><th>Dove</th><th>Orario</th></tr>${vs.map(v => `<tr><td><b>${esc(v.volo || v.attivita || "")}</b></td><td>${esc(v.destinazione || "")}</td><td>${esc(v.partenza || "")}</td><td>${esc([v.terminal, v.postazione, v.gate ? "gate " + v.gate : ""].filter(Boolean).join(" · "))}</td><td>${esc(v.dalle ? v.dalle + (v.alle ? "–" + v.alle : "") : "")}</td></tr>`).join("")}</table>` : `<p class="muted" style="margin:6px 0 0">Nessun volo segnato.</p>`}
+      ${e.note ? `<p class="muted" style="margin:6px 0 0">📝 ${esc(e.note)}</p>` : ""}
+      ${e.foto ? `<img class="gfoto" data-gfoto="${esc(e.id)}" alt="Foto dello statino">` : ""}</details>`; }).join(""); } catch (x) { return ""; } }
+async function giornoFoto(root) { for (const im of root.querySelectorAll("img[data-gfoto]")) { const b = await stFotoGet(im.dataset.gfoto); if (b) { im.src = URL.createObjectURL(b); im.onclick = () => stFotoShow(im.dataset.gfoto); } else im.remove(); } }
 function applyOv(c, o) {
   if (!o) return c;
   if (o.tipo === "cambio") { const d = decode(toCode(o.codice)); return Object.assign({}, d, { mod: o, label: d.label || "?" }); }
@@ -1369,6 +1382,7 @@ function openOv(m, name, i, keep) {
         const stato = cur ? "Modificato" : orig.pred ? "Previsto" : (orig.kind === "vuoto" || orig.kind === "ignoto") ? "Da definire" : "Confermato"; const raw = (m.people.get(name) || [])[i] || "";
         return `<div class="detail"><span>Tipo: <b>${esc(tipo)}</b></span>${c.kind === "lavoro" ? `<span>Orario: <b>${hhmm(c.start)}–${hhmm(c.end)}</b></span><span>Durata: <b>${String(Math.round(c.hours * 100) / 100).replace(".", ",")} h</b></span>` : ""}<span>Codice originale: <b>${esc(raw && raw[0] !== "@" && raw !== "?" ? raw.replace("~", "") : "—")}</b></span><span>Stato: <b>${stato}</b></span>${cur && shortC(orig) && shortC(orig) !== shortC(c) ? `<span>ISO (al posto di): <b>${esc(shortC(orig))}</b></span>` : ""}</div>`; })()}
       ${ovStoriaHtml(orig, cur)}
+      ${giornoStatHtml(isoOf(m, i))}
       <div class="ovtypes">${Object.entries(Object.assign({}, { cambio: OVT.cambio, variazione: OVT.variazione, mr1: { label: "🔁 Mancato R1" }, mr2: { label: "🔁 Mancato R2" } }, OVT)).map(([t, o]) => `<span class="chip ${(t === "mr1" ? draft.tipo === "variazione" && draft.mr === "R1" : t === "mr2" ? draft.tipo === "variazione" && draft.mr === "R2" : t === "variazione" ? draft.tipo === "variazione" && !draft.mr : draft.tipo === t) ? "sel" : ""}" data-t="${t}">${o.label}</span>`).join("")}</div>
       ${draft.tipo === "cambio" ? `<div class="fgrid"><div class="full"><label>Nuovo turno: un codice (F23, R1, FER) oppure un orario (08:00-14:00)</label><input id="ovc" value="${esc(draft.codice || "")}" placeholder="F23 oppure 08:00-14:00" autocapitalize="characters" autocomplete="off"></div></div><div class="muted" id="ovprev"></div>` : ""}
       ${draft.tipo === "permesso" ? `<div class="fgrid"><div><label>Ore di permesso</label><input id="ovo" inputmode="decimal" value="${esc(draft.ore || "")}" placeholder="1"></div><div><label>Quando</label><select id="ovw" style="width:100%"><option value="fine" ${draft.dove !== "inizio" ? "selected" : ""}>Esco prima</option><option value="inizio" ${draft.dove === "inizio" ? "selected" : ""}>Entro dopo</option></select></div></div><div class="muted" id="ovprev"></div>` : ""}
@@ -1386,7 +1400,7 @@ function openOv(m, name, i, keep) {
     if ($("ovi")) $("ovi").oninput = e => { draft.inizio = e.target.value; prev(); };
     if ($("ovf")) $("ovf").oninput = e => { draft.fine = e.target.value; prev(); };
     $("ovn").oninput = e => { draft.nota = e.target.value; };
-    if (typeof salOvBind === "function") salOvBind(m, name, i);
+    if (typeof salOvBind === "function") salOvBind(m, name, i); giornoFoto(box);
     prev();
     $("ovsave").onclick = async () => {
       if (draft.tipo === "cambio" && !draft.codice) { $("ovc").focus(); return; }
