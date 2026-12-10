@@ -131,7 +131,8 @@
     const leggiOwner = async ms => { const o = await Promise.race([fs.doc("config/owner").get(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
       if (o.exists) return o.data().uid; await fs.doc("config/owner").set({ uid: u.uid, creato: new Date().toISOString() }); return u.uid; };
     if (ownerUid) leggiOwner(30000).then(v => { try { if (v && v !== ownerUid) { localStorage.setItem(OK_OWN, v); location.reload(); } } catch (e) {} }, () => {});
-    else { try { ownerUid = await leggiOwner(9000); try { localStorage.setItem(OK_OWN, ownerUid); } catch (e) {} } catch (e) { console.warn("owner", e); } }
+    else { // senza risposta non decido: riprovo con più pazienza invece di trattare la proprietaria come un'estranea
+      for (let t = 0; t < 4 && !ownerUid; t++) { try { ownerUid = await leggiOwner(t ? 20000 : 9000); try { localStorage.setItem(OK_OWN, ownerUid); } catch (e) {} } catch (e) { console.warn("owner", e); } } }
     const names = {};
     const user = {
       isOwner: async () => ownerUid === u.uid,
