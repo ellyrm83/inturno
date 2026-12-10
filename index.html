@@ -4966,7 +4966,7 @@ async function renderCC() {
       h += `<div class="gbox" style="border-color:${gColor(g)}"><div class="ph"><b style="font-size:16px">${gEmo(gd)} ${esc(gd.nome)}</b><span><button class="mini" id="gren">Rinomina</button> <button class="mini" id="gleave">${(gd.membri || []).length <= 1 ? "🗑️ Elimina gruppo" : "Esci"}</button></span></div>
         <button class="btn orgbtn" id="gorg">🎉 Organizza con ${esc(gd.nome)}</button>
         ${window.__isOwner ? `<p class="muted" style="font-size:12px;margin:4px 0">Per far entrare qualcuno di nuovo nell'app crea un invito in Home → 🎟️ Inviti e persone, poi aggiungilo al gruppo qui sotto, tra gli «Invitati che non sono ancora entrati».</p>` : ""}
-        ${(() => { const attG = window.__isOwner ? (window.__invAttesa || []).filter(x => !x.d.usatoDa && (x.d.gruppi || []).includes(g)) : [];
+        ${(() => { const attG = window.__isOwner ? (window.__invAttesa || []).filter(x => !x.d.usatoDa && invG(x.id).includes(g)) : [];
           const riga = (n, nota) => `<div class="req"><span><b>${esc(n)}</b>${nota ? ` <span class="muted" style="font-size:12px">${nota}</span>` : ""}</span></div>`;
           return `<details class="more" open><summary>👥 Chi c'è nel gruppo (${mem.length + 1}${inv.length + attG.length ? ` + ${inv.length + attG.length} in attesa` : ""})</summary>
             ${riga("Tu", "")}${mem.map(x => riga(x.d.nome, x.sh ? "" : "🔒 non condivide i turni")).join("")}
@@ -4982,9 +4982,9 @@ async function renderCC() {
           <div class="row" style="margin:6px 0"><select id="gsec">${secs.map(x => `<option>${esc(x)}</option>`).join("")}</select><input type="text" id="gsecq" placeholder="Filtra…" style="flex:1"></div>
           <div id="gsecl" class="seclist"></div></details>` : ""}
         ${(() => { const tutti = window.__invAttesa || [], entrati = new Set(tutti.filter(x => x.d.usatoDa).map(x => String(x.d.nomeUsato || x.d.nome || "").trim().toUpperCase()));
-          const att = tutti.filter(x => !x.d.usatoDa && x.d.nome && !(x.d.scade <= Date.now()) && !entrati.has(String(x.d.nome).trim().toUpperCase()) && !(x.d.gruppi || []).includes(g)); if (!window.__isOwner || !att.length) return "";
+          const att = tutti.filter(x => !x.d.usatoDa && x.d.nome && !(x.d.scade <= Date.now()) && !entrati.has(String(x.d.nome).trim().toUpperCase()) && !invG(x.id).includes(g)); if (!window.__isOwner || !att.length) return "";
           return `<details class="more"><summary>⏳ Aggiungi chi ha l'invito all'app ma non è ancora entrato (${att.length})</summary><p class="muted" style="font-size:12px">Aggiungili adesso: appena entrano con il codice ricevono l'invito a questo gruppo.</p>
-            ${att.map(x => { const dentro = (x.d.gruppi || []).includes(g), scad = x.d.scade && x.d.scade <= Date.now(); return `<div class="req"><span><b>${esc(x.d.nome)}</b> <span class="muted">${scad ? "· codice scaduto" : "· invito inviato"}</span></span><button class="mini" data-ginvatt="${esc(x.id)}" ${dentro ? "disabled" : ""}>${dentro ? "In attesa ✓" : "Aggiungi"}</button></div>`; }).join("")}</details>`; })()}
+            ${att.map(x => { const dentro = invG(x.id).includes(g), scad = x.d.scade && x.d.scade <= Date.now(); return `<div class="req"><span><b>${esc(x.d.nome)}</b> <span class="muted">${scad ? "· codice scaduto" : "· invito inviato"}</span></span><button class="mini" data-ginvatt="${esc(x.id)}" ${dentro ? "disabled" : ""}>${dentro ? "In attesa ✓" : "Aggiungi"}</button></div>`; }).join("")}</details>`; })()}
         <details class="more"><summary>➕ Invita persone che usano l'app (${cand.length})</summary><input type="text" id="ccq" placeholder="Cerca per nome…" autocomplete="off" style="margin:6px 0">
         <div id="ccl">${cand.map(([u, d]) => `<div class="req" data-nm="${esc(d.nome.toLowerCase())}"><span><b>${esc(d.nome)}</b>${acc(u)}</span><button class="mini" data-inv="${u}">Invita</button></div>`).join("") || `<p class="muted">Nessun'altra persona per ora.</p>`}</div></details></div>`;
     }
@@ -5021,7 +5021,7 @@ async function renderCC() {
   out.querySelectorAll("[data-acc]").forEach(b => b.onclick = async () => { const g = b.dataset.acc; const d = CC.groups.get(g); b.disabled = true; try { await joinGroup(g); } catch (e) { b.disabled = false; b.textContent = "Riprova"; } });
   out.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => { const g = b.dataset.dec; const d = CC.groups.get(g); b.disabled = true; await groupUpdate(g, { invitati: (d.invitati || []).filter(u => u !== ST.uid) }); });
   out.querySelectorAll("[data-ginvatt]").forEach(b => b.onclick = async () => { const g = CC.sel, x = (window.__invAttesa || []).find(y => y.id === b.dataset.ginvatt); if (!x) return; b.disabled = true;
-    try { await ST.db.doc("inviti/" + x.id).update({ gruppi: [...new Set((x.d.gruppi || []).concat(g))], gruppiFatto: false }); b.textContent = "Aggiunta ✓"; setTimeout(() => { try { renderCC(); } catch (e) {} }, 600); } catch (e) { b.disabled = false; b.textContent = "Riprova"; } });
+    try { invGSet(x.id, [...new Set(invG(x.id).concat(g))]); b.textContent = "Aggiunta ✓"; setTimeout(() => { try { renderCC(); } catch (e) {} }, 600); } catch (e) { b.disabled = false; b.textContent = "Riprova"; } });
   out.querySelectorAll("[data-inv]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "Invitato ✓"; const g = CC.sel, d = CC.groups.get(g); await groupUpdate(g, { invitati: [...new Set((d.invitati || []).concat(b.dataset.inv))] }); });
   if ($("ccprev")) { $("ccprev").onclick = () => { CC.day--; renderCC(); }; $("ccnext").onclick = () => { CC.day++; renderCC(); }; }
   if ($("ccq")) $("ccq").oninput = e => { const q = e.target.value.toLowerCase(); out.querySelectorAll("#ccl [data-nm]").forEach(r => r.style.display = r.dataset.nm.includes(q) ? "" : "none"); };
@@ -6710,7 +6710,7 @@ function startInviti(db, anchor) {
     ib.querySelectorAll("[data-icc]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icc); try { await navigator.clipboard.writeText(invMsg(x.id, x.d.scade, x.d)); b.textContent = "Copiato ✓"; } catch { b.textContent = fmtCode(x.id); } });
     ib.querySelectorAll("[data-icv]").forEach(b => b.onclick = () => { const x = X(b.dataset.icv), el = $("icm_" + x.id); el.textContent = invMsg(x.id, x.d.scade, x.d); el.classList.toggle("hidden"); });
     ib.querySelectorAll("[data-icx]").forEach(b => b.onclick = async () => { if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma"; return; } try { await db.doc("inviti/" + b.dataset.icx).delete(); } catch {} });
-    ib.querySelectorAll("[data-icr]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icr); b.disabled = true; try { const c = newCode(); await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + 48 * 3600e3, usatoDa: null, nome: x.d.nome || "", nota: x.d.nota || "", cond: x.d.cond === true, gruppi: x.d.gruppi || [] }); await db.doc("inviti/" + x.id).delete(); fresh = new Set([c]); } catch { b.disabled = false; } });
+    ib.querySelectorAll("[data-icr]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icr); b.disabled = true; try { const c = newCode(); await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + 48 * 3600e3, usatoDa: null, nome: x.d.nome || "", nota: x.d.nota || "", cond: x.d.cond === true }); invGSet(c, invG(x.id)); await db.doc("inviti/" + x.id).delete(); fresh = new Set([c]); } catch { b.disabled = false; } });
   };
   db.collection("inviti").onSnapshot(s => { list = s.docs.map(d => ({ id: d.id, d: d.data() })); window.__invAttesa = list; invSync(list, draw); draw(); invGruppiFai(db, list); invEntrati(list); try { if (document.body.dataset.tab === "cc") renderCC(); } catch (e) {} }, () => {});
   draw();
@@ -6733,10 +6733,14 @@ function invEntrati(list) { let v = {}; try { v = JSON.parse(localStorage.getIte
   (list || []).forEach(x => { if (x.d && x.d.usatoDa) v[x.id] = 1; }); try { localStorage.setItem("inturno.invEntrati", JSON.stringify(v)); } catch (e) {}
   nuovi.forEach(x => { const n = String(x.d.nomeUsato || x.d.nome || "Una persona").toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()); try { ntfSend("🎟️ Nuova persona nell'app", n + " è entrata con il tuo invito", "inv" + x.id); } catch (e) {} }); }
 // invitati all'app che sono entrati: li metto negli inviti dei gruppi scelti prima che accettassero
-async function invGruppiFai(db, list) { for (const x of list || []) { const d = x.d || {}; if (!d.usatoDa || !(d.gruppi || []).length || d.gruppiFatto) continue;
-    let ok = true; for (const g of d.gruppi) { try { const gd = await db.doc("gruppi/" + g).get(); if (!gd.exists) continue; const v = gd.data(); if ((v.membri || []).includes(d.usatoDa)) continue;
+// gruppi scelti per chi non è ancora entrato: restano sul telefono della proprietaria (è lei che li invita quando entrano)
+function invGAll() { try { return JSON.parse(localStorage.getItem("inturno.invGruppi") || "{}") || {}; } catch (e) { return {}; } }
+function invG(c) { const v = invGAll()[c]; return v && Array.isArray(v.g) ? v.g : []; }
+function invGSet(c, g, fatto) { const a = invGAll(); a[c] = { g, fatto: !!fatto }; try { localStorage.setItem("inturno.invGruppi", JSON.stringify(a)); } catch (e) {} }
+async function invGruppiFai(db, list) { for (const x of list || []) { const d = x.d || {}, gs = invG(x.id); if (!d.usatoDa || !gs.length || (invGAll()[x.id] || {}).fatto) continue;
+    let ok = true; for (const g of gs) { try { const gd = await db.doc("gruppi/" + g).get(); if (!gd.exists) continue; const v = gd.data(); if ((v.membri || []).includes(d.usatoDa)) continue;
       await db.doc("gruppi/" + g).update({ invitati: [...new Set((v.invitati || []).concat(d.usatoDa))] }); try { pushPing([d.usatoDa], "inv:" + g + d.usatoDa, null, { t: "👥 Invito in un gruppo", b: "Ti hanno invitato in un gruppo: aprilo in Gruppi" }); } catch (e) {} } catch (e) { ok = false; } }
-    if (ok) try { await db.doc("inviti/" + x.id).update({ gruppiFatto: true }); } catch (e) {} } }
+    if (ok) invGSet(x.id, gs, true); } }
 // ================= ACCESSO SU APPROVAZIONE =================
 // ---- consenso privacy: al primo accesso (e se cambia l'informativa), prima di usare l'app ----
 const PRIV = Object.assign({ titolare: "", email: "", versione: "1" }, window.INTURNO_PRIVACY || {});
