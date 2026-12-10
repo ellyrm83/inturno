@@ -25,7 +25,7 @@
     const user = { isOwner: async () => true, canEdit: async () => true, can: async () => null, id: async () => uid, me: async () => ({ id: uid, name: "", email: null, avatarUrl: "", color: "#7a68d4", isOwner: true, canEdit: true }), name: async () => "", email: async () => "", profiles: async ids => Object.fromEntries([].concat(ids || []).map(id => [id, { id, name: "", avatarUrl: "", color: "#7a68d4", email: null, isMe: id === uid, guest: false }])), search: async () => [] };
     window.__inturno = { use: async n => { if (n === "downloads" && window.claude && window.claude.use) { try { const d = await window.claude.use("downloads"); if (d) return d; } catch (e) {} } return n === "db" ? { doc: D, collection: C, batch } : n === "user" ? user : n === "downloads" ? downloads : null; } };
     window.__localMode = reason || true;
-    whenDom(() => { const b = document.createElement("div"); b.className = "localbar"; b.innerHTML = "📱 Modalità su questo telefono: i dati restano qui. Per gruppi condivisi e accesso delle colleghe collega Firebase (vedi LEGGIMI)."; const w = document.querySelector(".wrap:not(#gate)"); if (w) w.prepend(b); });
+    whenDom(() => { const b = document.createElement("div"); b.className = "localbar"; b.innerHTML = "📱 Modalità su questo telefono: i dati restano qui. Per gruppi condivisi e accesso dei colleghi collega Firebase (vedi LEGGIMI)."; const w = document.querySelector(".wrap:not(#gate)"); if (w) w.prepend(b); });
     ready();
   }
 

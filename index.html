@@ -1242,7 +1242,7 @@ function homeTiles() {
   const vis = k => { const tb = document.querySelector(`.tab[data-t="${k}"]`); return !tb || tb.style.display !== "none"; };
   const nt = typeof ntfOn === "function" && ntfOn();
   const G = [["Il mio lavoro", [["me", "Turni", "Oggi e griglia del mese"], ["faq", "Consulta contratto", "Cerca nel CCNL Trasporto Aereo e nella Sezione Handlers"], ["st", "Statini", "Voli, diario, condivisione"], ["sal", "Stipendio", "Le tue buste paga, la stima e l'obiettivo"], ["bp", "Lettura busta paga", "Come si legge la busta e cosa vuol dire ogni voce"], ["fp", "Ferie e permessi", "Quante te ne restano"], ["ct", "Cambi turno", "Chi ha il turno che ti serve"], ["cl", "Colleghi per i cambi", "Con chi puoi cambiare i turni"], ["car", "Carica", "Griglie, foto, variazioni"], ["stats", "Statistiche", "I tuoi numeri"]]],
-    ["Insieme alle colleghe", [["usc", "Uscite", "Agenda, incroci, impegni"], ["cc", "Gruppi", "Colleghi e inviti"], ...(window.__isOwner ? [["inv", "Inviti", "Codici, richieste e persone"]] : [])]],
+    ["Insieme ai colleghi", [["usc", "Uscite", "Agenda, incroci, impegni"], ["cc", "Gruppi", "Colleghi e inviti"], ...(window.__isOwner ? [["inv", "Inviti", "Codici, richieste e persone"]] : [])]],
     ["App", [["ntf", "Notifiche", INB.n ? `${INB.n} da leggere` : nt ? "Tutte lette · avvisi e impostazioni" : "Toccala per attivarle"], ["fb", window.__isOwner ? "Suggerimenti" : "Suggerimenti", window.__isOwner ? "Cosa dicono i tester" : "Scrivi cosa ne pensi o cosa vorresti"], ["set", "Impostazioni", "Account, lavoro, sicurezza"]]]];
   const box = $("tiles"); if (!box) return;
   box.innerHTML = G.map(g => { const it = g[1].filter(x => !["me", "st", "sal", "usc", "cc", "stats"].includes(x[0]) || vis(x[0])); return it.length ? `<div class="hgrp"><span>${g[0]}</span><div class="hlist">${it.map(x => `<button class="hrow" data-go="${x[0]}"><span class="hi">${icoSvg(x[0])}</span><span class="hx"><b>${x[1]}</b><span>${x[2]}</span></span>${chevSvg}</button>`).join("")}</div></div>` : ""; }).join("");
@@ -3218,7 +3218,7 @@ function renderFP() {
 // ================= CAMBI TURNO: chi ha il turno che mi serve =================
 // Cerca nelle griglie caricate. Non tutti si possono scambiare: ognuno lavora su certi sistemi CUTE
 // (SITA, Sabre, Altea, GoNow, iFly, easyJet) e, dentro un sistema, solo su certe compagnie (abilitazioni).
-// Le abilitazioni (mie e delle colleghe) le segna l'utente e restano sul telefono.
+// Le abilitazioni (mie e dei colleghi) le segna l'utente e restano sul telefono.
 // Formato: "Altea" = ha il sistema; "Altea›AZ" = abilitata alla compagnia AZ su Altea.
 const CT = { data: "", fascia: "mattina", ora: "", tol: 0, tutti: false, ed: null };
 const CT_SIS = ["SITA", "Sabre", "Altea", "GoNow", "iFly", "easyJet"];
@@ -3297,14 +3297,14 @@ function renderCT() {
       ${ed ? `<div class="cted" data-ctedn="${esc(x.n)}">${ctAbilHtml(o, t, "cx")}</div>` : ""}</div>`; };
   const grp = (t, sub, L, open) => L.length ? `<details class="ctg" ${open ? "open" : ""}><summary><b>${t}</b> <span class="muted">(${L.length})</span>${sub ? `<small>${sub}</small>` : ""}</summary>${L.map(row).join("")}</details>` : "";
   const ff = [["mattina", "🌅 Mattina", "inizio prima delle 11"], ["pomeriggio", "☀️ Pomeriggio", "inizio 11–16"], ["sera", "🌙 Sera/notte", "inizio dalle 16"], ["ora", "🕘 Orario", "un'ora precisa"]];
-  box.innerHTML = `<p class="muted" style="margin-top:0">Scegli il giorno e il turno che ti serve: ti mostro chi ce l'ha <b>solo tra le colleghe che hai messo nella tua lista</b>, controllando i CUTE.</p>
+  box.innerHTML = `<p class="muted" style="margin-top:0">Scegli il giorno e il turno che ti serve: ti mostro chi ce l'ha <b>solo tra i colleghi che hai messo nella tua lista</b>, controllando i CUTE.</p>
   <div class="fgrid"><div class="full"><label>Data</label><input type="date" id="ctdata" value="${esc(CT.data)}"></div></div>
   <div class="chips" style="margin:8px 0">${ff.map(f => `<span class="chip ${CT.fascia === f[0] ? "sel" : ""}" data-ctf="${f[0]}" title="${f[2]}">${f[1]}</span>`).join("")}</div>
   ${CT.fascia === "ora" ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="ctora" inputmode="numeric" placeholder="es. 15:00" value="${esc(CT.ora)}" style="width:110px"><span class="muted">tolleranza</span>${[0, 30, 60].map(t => `<span class="chip ${CT.tol === t ? "sel" : ""}" data-cttol="${t}">${t ? "±" + t + " min" : "esatto"}</span>`).join("")}</div>` : ""}
   <details class="ctg" id="ctmiei" ${hoMiei && !CT.mieiOpen ? "" : "open"}><summary><b>💻 I miei CUTE</b> <span class="muted">${hoMiei ? esc(ctTagTxt(o.miei)) : "tocca per sceglierli"}</span></summary><div style="padding-bottom:8px">${ctAbilHtml(o, o.miei, "cm")}<button class="mini" type="button" id="ctsadd" style="margin-top:6px">+ altro sistema</button></div></details>
   <details class="ctg" id="ctlista" ${!o.lista.length || CT.listaOpen ? "open" : ""}><summary><b>👥 Colleghi con cui posso cambiare i turni</b> <span class="muted">(${o.lista.length})</span><small>Compaiono solo loro. Le aggiungi tu, una per una.</small></summary><div id="ctlbox" style="padding-bottom:8px">${ctListaHtml(o)}</div></details>
   ${r.mio ? `<div class="ctmio">Il tuo turno quel giorno: <b>${r.mio.c.kind === "lavoro" ? `${esc(r.mio.code)} · ${ctHm(r.mio.c.start)}–${ctHm(r.mio.c.end)}` : esc(r.mio.c.label || r.mio.code || "—")}</b></div>` : ""}
-  ${!o.lista.length ? `<p class="muted">Aggiungi nella lista qui sopra le colleghe con cui puoi cambiare: solo loro compariranno nella ricerca.</p>` : r.err ? `<p class="muted">${esc(r.err)}</p>` : !rows.length ? `<p class="muted">Nessuna delle tue colleghe in lista ha questo turno in questa data.</p>` :
+  ${!o.lista.length ? `<p class="muted">Aggiungi nella lista qui sopra i colleghi con cui puoi cambiare: solo loro compariranno nella ricerca.</p>` : r.err ? `<p class="muted">${esc(r.err)}</p>` : !rows.length ? `<p class="muted">Nessuna delle tue colleghe in lista ha questo turno in questa data.</p>` :
     grp("✅ Puoi fare il suo turno", hoMiei ? "ha CUTE e compagnie che hai anche tu" : "segna i tuoi CUTE per filtrare", A, true)
     + grp("❔ Da verificare", "CUTE non ancora segnati: tocca \"+ CUTE\"", B, !A.length || B.length < 15)
     + (C.length ? (CT.tutti ? grp("⛔ Non compatibili", "lavora su sistemi o compagnie che non hai", C, true) : `<button class="mini" id="cttutti" style="margin:6px 0">Mostra anche ${C.length === 1 ? "1 non compatibile" : "i " + C.length + " non compatibili"}</button>`) : "")}
