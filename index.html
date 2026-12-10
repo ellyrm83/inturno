@@ -475,7 +475,7 @@ html.xmas #hbach .board{border-color:#2E7D4F}
       <div class="ovtypes" id="upkind" style="justify-content:center;margin-bottom:8px"><span class="chip sel" data-uk="mese">📄 Griglia del mese</span><span class="chip" data-uk="squadre">🔁 Rotazione a squadre</span><span class="chip" data-uk="anno">📆 Griglia annuale</span><span class="chip" data-uk="fisso">📅 Orario fisso o ciclo</span></div>
       <label class="btn" for="file" id="uplab">Importa griglia</label>
       <input id="file" type="file" multiple hidden>
-      <div class="muted" style="margin-top:8px" id="uphint">PDF, Excel, CSV, foto o scansione. Vedi sempre un'anteprima prima di salvare.</div>
+      <div class="muted" style="margin-top:8px" id="uphint">PDF, Excel, CSV, foto o scansione. Vedi sempre un'anteprima prima di salvare. <b>Se un mese arriva in più parti (2 PDF), caricali entrambi</b>: anche in momenti diversi, si uniscono nello stesso mese.</div>
       <div class="stbtn" style="justify-content:center;margin-top:10px">
         <label class="btn ghost hidden" for="aifile" id="aibtn">📷 Da foto o altro formato</label>
         <input id="aifile" type="file" accept="image/*,application/pdf" hidden>
@@ -958,7 +958,7 @@ function renderMonths() {
     h += `<div class="sheets"><span class="muted">Gruppi di ${esc(monthLabel(m))}:</span>` + m.sheets.map((sh, j) =>
       `<span class="chip sect" data-j="${j}"><span data-ren="${j}">⚙️ ${esc(sh.sector)}</span> <b>${sh.people.size}</b> <b data-x="${j}" title="Togli dalla memoria">✕</b></span>`).join("") +
       (FIX.length ? `<span class="chip sect" id="fixchip">Turni fissi <b>${FIX.length}</b></span>` : "") +
-      `<span class="chip sect add" data-up="${m.key}">+ altro gruppo</span></div>`;
+      `<span class="chip sect add" data-up="${m.key}">➕ Aggiungi un altro PDF di ${esc(monthLabel(m))}</span></div>`;
   } else if (FIX.length) h += `<div class="sheets"><span class="chip sect" id="fixchip">Turni fissi <b>${FIX.length}</b></span></div>`;
   $("months").innerHTML = h;
   $("ypv").onclick = () => { S.year--; renderMonths(); }; $("ynx").onclick = () => { S.year++; renderMonths(); };
@@ -1226,7 +1226,7 @@ function homeTiles() {
     ["Insieme alle colleghe", [["usc", "Uscite", "Agenda, incroci, impegni"], ["cc", "Gruppi", "Colleghi e inviti"], ...(window.__isOwner ? [["inv", "Inviti", "Codici, richieste e persone"]] : [])]],
     ["App", [["ntf", "Notifiche", INB.n ? `${INB.n} da leggere` : nt ? "Tutte lette · avvisi e impostazioni" : "Toccala per attivarle"], ["fb", window.__isOwner ? "Suggerimenti" : "Suggerimenti", window.__isOwner ? "Cosa dicono i tester" : "Scrivi cosa ne pensi o cosa vorresti"], ["set", "Impostazioni", "Account, lavoro, sicurezza"]]]];
   const box = $("tiles"); if (!box) return;
-  box.innerHTML = G.map(g => { const it = g[1].filter(x => !["me", "st", "sal", "usc", "cc", "car", "stats"].includes(x[0]) || vis(x[0])); return it.length ? `<div class="hgrp"><span>${g[0]}</span><div class="hlist">${it.map(x => `<button class="hrow" data-go="${x[0]}"><span class="hi">${icoSvg(x[0])}</span><span class="hx"><b>${x[1]}</b><span>${x[2]}</span></span>${chevSvg}</button>`).join("")}</div></div>` : ""; }).join("");
+  box.innerHTML = G.map(g => { const it = g[1].filter(x => !["me", "st", "sal", "usc", "cc", "stats"].includes(x[0]) || vis(x[0])); return it.length ? `<div class="hgrp"><span>${g[0]}</span><div class="hlist">${it.map(x => `<button class="hrow" data-go="${x[0]}"><span class="hi">${icoSvg(x[0])}</span><span class="hx"><b>${x[1]}</b><span>${x[2]}</span></span>${chevSvg}</button>`).join("")}</div></div>` : ""; }).join("");
   try { const nb = box.querySelector('.hrow[data-go="ntf"] .hi'); if (nb) { nb.style.position = "relative"; nb.insertAdjacentHTML("beforeend", `<em class="inbn hidden" data-inbn></em>`); } inbBadge(); } catch (e) {}
   box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { const k = b.dataset.go;
     if (k === "inv") return showTab("inv"); if (k === "ntf" || k === "fb" || k === "set") { showTab("pan"); $("tbtitle").textContent = k === "ntf" ? "Notifiche" : k === "fb" ? (window.__isOwner ? "Suggerimenti" : "Suggerimenti") : "Impostazioni"; if (k === "ntf") inbPanel("tutte"); else if (k === "fb") fbPanel(); else openSettings(); return; }
