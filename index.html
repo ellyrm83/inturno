@@ -2356,16 +2356,17 @@ function bcBusta(b) {
     str: sum(STR), pStr: price(STR), all: sum(/ALLUNG|SUPPLEM|ECCEDEN/i), pAll: price(/ALLUNG|SUPPLEM|ECCEDEN/i),
     mal: max(/MALATT/i), l104: max(/104/), buoni: sum(/BUONI?\s*PASTO|TICKET/i) };
 }
-function bcTurni(m) {
-  salLoad(); const R = salMese(m, {}); if (!R) return null; const cs = codesOf(m, R.name), lab = re => cs.filter(c => c && re.test(String(c.label || ""))).length;
-  return { m, pres: R.lav || 0, nott: R.nott, dom: R.dom, fest: R.fest, str: R.strH, all: R.ordH, mal: lab(/^MAL/), l104: lab(/^104/), buoni: R.buoni, extra: Object.keys((SAL.mesi[m.key] || {}).extra || {}).length };
+// regola fissa: nella busta del mese M le voci variabili (presenze, notturni, festivi, allunghi, straordinari, malattia, 104, buoni) sono dei turni del mese M−1
+function bcTurni(mB) {
+  salLoad(); const R = salMese(mB, {}); if (!R || !R.prevM) return null; const pm = R.prevM, nm = findIn(pm, P.name); if (!nm) return null;
+  const cs = codesOf(pm, nm), lab = re => cs.filter(c => c && re.test(String(c.label || ""))).length, pres = cs.filter(c => c && c.kind === "lavoro" && !c.pred).length;
+  return { m: pm, pres, nott: R.nott, dom: R.dom, fest: R.fest, str: R.strH, all: R.ordH, mal: lab(/^MAL/), l104: lab(/^104/), buoni: R.buoni, extra: Object.keys((SAL.mesi[pm.key] || {}).extra || {}).length };
 }
 function bcCheck(k) {
   const b = (SAL.buste || {})[k]; if (!b || !/^\d{4}-\d{2}$/.test(k)) return null;
   const y = +k.slice(0, 4), mo = +k.slice(5), B = bcBusta(b), rif = (SAL.cfg.bcRif || {})[k];
-  const cands = [bcMonth(y, mo - 1), bcMonth(y, mo)].filter(Boolean).map(bcTurni).filter(Boolean); if (!cands.length) return { B, T: null };
-  const score = T => (B.pres ? Math.abs(B.pres - T.pres) : 0) + Math.abs(B.nott - T.nott) / 4 + Math.abs(B.mal - T.mal);
-  let T = rif ? cands.find(t => t.m.key === rif) : null; if (!T) T = cands.slice().sort((a, b2) => score(a) - score(b2))[0];
+  const mB = S.months.find(x => x.year === y && x.month === mo && !x.predicted) || S.months.find(x => x.year === y && x.month === mo);
+  const T = mB && bcMonth(y, mo - 1) ? bcTurni(mB) : null, cands = T ? [T] : []; if (!T) return { B, T: null };
   const items = [["Giorni di presenza", "pres", "gg", 0], ["Ore notturne", "nott", "h", B.pNott], ["Ore domenicali", "dom", "h", B.pDom], ["Ore festive", "fest", "h", B.pFest],
     ["Allunghi", "all", "h", B.pAll], ["Straordinari", "str", "h", B.pStr], ["Giorni di malattia", "mal", "gg", 0], ["Giorni L.104", "l104", "gg", 0], ["Buoni pasto", "buoni", "", 0]]
     .filter(([, f]) => B[f] > 0 || T[f] > 0).filter(([, f]) => f !== "buoni" || B.buoni > 0).filter(([, f]) => !((f === "str" || f === "all") && !B[f] && !T.extra))
@@ -2374,13 +2375,13 @@ function bcCheck(k) {
 }
 function bcHtml(k) {
   const r = bcCheck(k); if (!r) return "";
-  if (!r.T) return `<div class="bcbox"><b>🔎 Controllo busta</b><p class="muted" style="font-size:12px">Per confrontarla mi servono i tuoi turni del mese della busta o di quello prima.</p></div>`;
+  if (!r.T) { const mo = +k.slice(5), pl = MESI_L[(mo + 10) % 12]; return `<div class="bcbox"><b>🔎 Controllo busta</b><p class="muted" style="font-size:12px">Le voci variabili della busta di ${esc(MESI_L[mo - 1])} (presenze, notturni, malattia, 104, buoni…) vengono dai turni di <b>${esc(pl)}</b>: carica i turni di ${esc(pl)} per confrontarla.</p></div>`; }
   const lbl = m => esc(monthLabel(m)), miss = r.warn.filter(x => x.d > 0), tot = miss.reduce((s, x) => s + x.eur, 0);
   return `<div class="bcbox ${r.warn.length ? "warn" : "ok"}"><b>🔎 Controllo busta</b> <span class="muted">· confronto con i turni di ${lbl(r.T.m)}</span>
     ${r.cands.length > 1 ? `<div class="ovtypes" style="margin:4px 0">${r.cands.map(c => `<span class="chip ${c.m.key === r.T.m.key ? "sel" : ""}" data-bcrif="${esc(k)}|${c.m.key}">${lbl(c.m)}</span>`).join("")}</div>` : ""}
     <p style="margin:6px 0">${r.warn.length ? `⚠️ <b>${r.warn.length} ${r.warn.length === 1 ? "voce non torna" : "voci non tornano"}</b>${tot ? ` · circa <b>${eur(tot)}</b> in meno` : ""}` : "✅ Tutto torna con i tuoi turni."}</p>
     <table class="saltab"><tr><td class="muted">Voce</td><td class="muted">In busta</td><td class="muted">Dai turni</td><td></td></tr>${r.items.map(x => `<tr class="${Math.abs(x.d) >= 0.5 ? (x.d > 0 ? "bcneg" : "bcpos") : ""}"><td>${x.n}</td><td>${bcH(x.b)}${x.u ? " " + x.u : ""}</td><td>${bcH(x.t)}${x.u ? " " + x.u : ""}</td><td>${Math.abs(x.d) < 0.5 ? "✓" : x.d > 0 ? `mancano ${bcH(x.d)}${x.eur ? `<br><span class="muted">≈ ${eur(x.eur)}</span>` : ""}` : `+${bcH(-x.d)} in busta`}</td></tr>`).join("")}</table>
-    <p class="muted" style="font-size:11px;margin:4px 0 0">Le voci variabili spesso si pagano il mese dopo: scelgo da sola il mese che corrisponde meglio, puoi cambiarlo toccandolo. Allunghi e straordinari li vedo solo se li hai segnati nei giorni. Se qualcosa non torna, chiedi verifica all'ufficio del personale.</p></div>`;
+    <p class="muted" style="font-size:11px;margin:4px 0 0">Paga base del mese della busta, voci variabili (presenze, notturni, festivi, malattia, 104, buoni pasto…) dei turni del mese prima. Allunghi e straordinari li vedo solo se li hai segnati nei giorni. Se qualcosa non torna, chiedi verifica all'ufficio del personale.</p></div>`;
 }
 document.addEventListener("click", ev => { const c = ev.target.closest && ev.target.closest("[data-bcrif]"); if (!c) return; const [k, mk] = c.dataset.bcrif.split("|"); SAL.cfg.bcRif = Object.assign({}, SAL.cfg.bcRif, { [k]: mk }); salSave(); renderSal(); });
 
