@@ -2371,8 +2371,8 @@ function bcCheck(k) {
   const b = (SAL.buste || {})[k]; if (!b || !/^\d{4}-\d{2}$/.test(k)) return null;
   const y = +k.slice(0, 4), mo = +k.slice(5), B = bcBusta(b), rif = (SAL.cfg.bcRif || {})[k];
   const mB = S.months.find(x => x.year === y && x.month === mo && !x.predicted) || S.months.find(x => x.year === y && x.month === mo);
-  const Tp = mB && bcMonth(y, mo - 1) ? bcTurni(mB) : null, Ts = mB && bcMonth(y, mo) ? bcTurniStesso(mB) : null, cands = [Tp, Ts].filter(Boolean);
-  const T = rif === "stesso" && Ts ? Ts : Tp || null; if (!T) return { B, T: null, Ts };
+  // segue la regola scelta (competenze dal mese prima o, in prova, dallo stesso mese): stesso calcolo dello stipendio
+  const st = !!SAL.cfg.compStesso, T = mB && bcMonth(y, st ? mo : mo - 1) ? bcTurni(mB) : null, cands = [1, 2]; if (T) T.prova = st; if (!T) return { B, T: null };
   // domenicali e festive: molte buste le mettono sotto un'unica voce «festivo» → le confronto insieme
   B.domfest = (B.dom || 0) + (B.fest || 0); T.domfest = (T.dom || 0) + (T.fest || 0);
   const items = [["Giorni di presenza", "pres", "gg", 0], ["Ore notturne", "nott", "h", B.pNott], ["Ore domenicali e festive", "domfest", "h", B.pDom || B.pFest],
@@ -2386,12 +2386,12 @@ function bcHtml(k) {
   if (!r.T) { const mo = +k.slice(5), pl = MESI_L[(mo + 10) % 12]; return `<div class="bcbox"><b>🔎 Controllo busta</b><p class="muted" style="font-size:12px">Le voci variabili della busta di ${esc(MESI_L[mo - 1])} (presenze, notturni, malattia, 104, buoni…) vengono dai turni di <b>${esc(pl)}</b>: carica i turni di ${esc(pl)} per confrontarla.</p></div>`; }
   const lbl = m => esc(monthLabel(m)), miss = r.warn.filter(x => x.d > 0), tot = miss.reduce((s, x) => s + x.eur, 0);
   return `<div class="bcbox ${r.warn.length ? "warn" : "ok"}"><b>🔎 Controllo busta</b> <span class="muted">· confronto con i turni di ${lbl(r.T.m)}</span>
-    ${r.cands.length > 1 ? `<div class="ovtypes" style="margin:4px 0">${r.cands.map(c => `<span class="chip ${c === r.T ? "sel" : ""}" data-bcrif="${esc(k)}|${c.prova ? "stesso" : "prima"}">${c.prova ? "Prova: turni di " + lbl(c.m) : "Regola: turni di " + lbl(c.m)}</span>`).join("")}</div>${r.T.prova ? `<p class="muted" style="font-size:12px;margin:2px 0">Stai guardando la <b>prova</b> con i turni dello stesso mese: serve solo a verificare. Il calcolo dello stipendio usa sempre il mese prima.</p>` : ""}` : ""}
+    <div class="ovtypes" style="margin:6px 0"><span class="muted" style="font-size:12px;width:100%">Competenze prese dai turni:</span><button class="chip ${r.T.prova ? "" : "sel"}" data-bcrif="${esc(k)}|prima">del mese prima</button><button class="chip ${r.T.prova ? "sel" : ""}" data-bcrif="${esc(k)}|stesso">dello stesso mese</button></div>${r.T.prova ? `<p class="muted" style="font-size:12px;margin:2px 0">⚗️ <b>Prova attiva</b>: paga base e competenze dello stesso mese, sia qui sia nel calcolo dello stipendio.</p>` : ""}
     <p style="margin:6px 0">${r.warn.length ? `⚠️ <b>${r.warn.length} ${r.warn.length === 1 ? "voce non torna" : "voci non tornano"}</b>${tot ? ` · circa <b>${eur(tot)}</b> in meno` : ""}` : "✅ Tutto torna con i tuoi turni."}</p>
     <table class="saltab"><tr><td class="muted">Voce</td><td class="muted">In busta</td><td class="muted">Dai turni</td><td></td></tr>${r.items.map(x => `<tr class="${Math.abs(x.d) >= 0.5 ? (x.d > 0 ? "bcneg" : "bcpos") : ""}"><td>${x.n}</td><td>${bcH(x.b)}${x.u ? " " + x.u : ""}</td><td>${bcH(x.t)}${x.u ? " " + x.u : ""}</td><td>${Math.abs(x.d) < 0.5 ? "✓" : x.d > 0 ? `mancano ${bcH(x.d)}${x.eur ? `<br><span class="muted">≈ ${eur(x.eur)}</span>` : ""}` : `+${bcH(-x.d)} in busta`}</td></tr>`).join("")}</table>
-    <p class="muted" style="font-size:11px;margin:4px 0 0">Paga base del mese della busta, voci variabili (presenze, notturni, festivi, malattia, 104, buoni pasto…) dei turni del mese prima. Allunghi e straordinari li vedo solo se li hai segnati nei giorni. Se qualcosa non torna, chiedi verifica all'ufficio del personale.</p></div>`;
+    <p class="muted" style="font-size:11px;margin:4px 0 0">Paga base del mese della busta, voci variabili (presenze, notturni, festivi, malattia, 104, buoni pasto…) dei turni ${SAL.cfg.compStesso ? "dello stesso mese (prova)" : "del mese prima"}. Allunghi e straordinari li vedo solo se li hai segnati nei giorni. Se qualcosa non torna, chiedi verifica all'ufficio del personale.</p></div>`;
 }
-document.addEventListener("click", ev => { const c = ev.target.closest && ev.target.closest("[data-bcrif]"); if (!c) return; const [k, mk] = c.dataset.bcrif.split("|"); SAL.cfg.bcRif = Object.assign({}, SAL.cfg.bcRif, { [k]: mk }); salSave(); renderSal(); });
+document.addEventListener("click", ev => { const c = ev.target.closest && ev.target.closest("[data-bcrif]"); if (!c) return; const mk = c.dataset.bcrif.split("|")[1]; SAL.cfg.compStesso = mk === "stesso"; salSave(); renderSal(); });
 
 // ================= ALLARME RIPOSI (D.Lgs. 66/2003: 11 ore tra due turni, riposo settimanale) =================
 function restWarn(m, name) {
