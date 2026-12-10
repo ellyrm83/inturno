@@ -12,7 +12,15 @@
   const quiVecchio = !!nuovoOrigin && !quiNuovo && M.vecchi.includes(location.origin);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const suHome = (() => { try { return !!(navigator.standalone || matchMedia("(display-mode: standalone)").matches); } catch (e) { return false; } })();
-  const iOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // il tipo di telefono lo sceglie la persona (proposto quello riconosciuto): così la guida è quella giusta
+  const iOSauto = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let iOS = iOSauto; try { const t = localStorage.getItem("inturno.telefono"); if (t) iOS = t === "iphone"; } catch (e) {}
+  const sceltaTel = titolo => `<h3>${titolo || "Che telefono hai?"}</h3><p>Scegli il tuo telefono: ti mostro la guida giusta, passo per passo.</p>
+    <div class="mgtel"><button type="button" class="mgtb ${iOSauto ? "mgsug" : ""}" data-tel="iphone"><b>📱</b><span>iPhone</span></button><button type="button" class="mgtb ${!iOSauto ? "mgsug" : ""}" data-tel="android"><b>🤖</b><span>Android</span><small>Samsung, Xiaomi, Pixel…</small></button></div>`;
+  const legaTel = (root, onScelta) => root.querySelectorAll("[data-tel]").forEach(b => b.onclick = () => { iOS = b.dataset.tel === "iphone"; try { localStorage.setItem("inturno.telefono", b.dataset.tel); } catch (e) {} onScelta(); });
+  const istrNotif = () => iOS
+    ? `<div class="mgfig"><b class="ic">🔔</b><span>Tocca <b>Attiva le notifiche</b> e poi <b>Consenti</b>. Su iPhone funzionano solo aprendo InTurno <b>dall'icona sulla schermata Home</b>.</span></div>`
+    : `<div class="mgfig"><b class="ic">🔔</b><span>Tocca <b>Attiva le notifiche</b> e poi <b>Consenti</b>.</span></div>`;
   const istrHome = () => iOS
     ? `<div class="mgfig"><b class="ic">1</b><span>In basso tocca <b>Condividi</b> (il quadrato con la freccia in su).</span></div>
        <div class="mgfig"><b class="ic">2</b><span>Scorri e tocca <b>Aggiungi alla schermata Home</b>, poi <b>Aggiungi</b>.</span></div>
@@ -49,25 +57,26 @@
   // e la nuova app va salvata di nuovo sulla schermata Home.
   function wizardHome() {
     const ov = document.createElement("div"); ov.className = "mgover"; document.body.appendChild(ov);
-    const N = 5, dots = n => `<div class="mgdots">${Array.from({ length: N }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div>`;
+    const N = 6, dots = n => `<div class="mgdots">${Array.from({ length: N }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div>`;
     const step = (n, html) => { ov.innerHTML = `<div class="mgcard">${dots(n)}${html}</div>`; ov.scrollTop = 0; };
     const nuovoTxt = esc(nuovoUrl.replace(/^https?:\/\//, ""));
     let salvato = false;
     const s1 = () => { step(1, `<h3>📦 InTurno cambia casa</h3>
         <p>InTurno si sposta a un <b>nuovo indirizzo più sicuro</b>, che può aprire solo chi è invitato.</p>
         <p>Poiché usi InTurno dall'<b>icona sulla schermata Home</b>, il trasloco si fa in 4 passi, e ti guido io:</p>
-        <ol class="mgsteps"><li><b>Salvi i tuoi dati</b> in un file protetto da una password.</li><li><b>Apri la nuova InTurno</b> e la <b>salvi di nuovo sulla schermata Home</b>.</li><li>Dalla nuova icona <b>ricarichi il file</b>: ritrovi tutto.</li><li>Togli la vecchia icona.</li></ol>
+        <ol class="mgsteps"><li><b>Salvi i tuoi dati</b> in un file protetto da una password.</li><li><b>Apri la nuova InTurno</b> e la <b>salvi di nuovo sulla schermata Home</b>.</li><li>Dalla nuova icona <b>ricarichi il file</b> e <b>attivi le notifiche</b>.</li><li>Togli la vecchia icona.</li></ol>
         <p class="muted">Ci vogliono circa 3 minuti. Account e gruppi sono già online: si ritrovano entrando.</p>
         <div class="mgbtns"><button class="btn ghost" data-x>Più tardi</button><button class="btn" data-n>Iniziamo</button></div>`);
-      ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-n]").onclick = s2; };
-    const s2 = () => { step(2, `<h3>1 · Salva i tuoi dati</h3>
+      ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-n]").onclick = s1t; };
+    const s1t = () => { step(2, sceltaTel() + `<div class="mgbtns"><button class="btn ghost" data-b>Indietro</button></div>`); ov.querySelector("[data-b]").onclick = s1; legaTel(ov, s2); };
+    const s2 = () => { step(3, `<h3>1 · Salva i tuoi dati</h3>
         <p>Scegli una password (almeno 6 caratteri) per proteggere il file. <b>Ti servirà tra un minuto</b> per riaprirlo nella nuova app: scegline una che ricordi.</p>
         <div class="mgpw"><input type="password" id="mgp1" placeholder="Password" autocomplete="new-password"><input type="password" id="mgp2" placeholder="Ripeti la password" autocomplete="new-password"></div>
         <p class="muted" style="font-size:12px">Quando tocchi il pulsante si apre la finestra di condivisione: scegli <b>${iOS ? "Salva su File" : "Salva / Download"}</b> e poi <b>Salva</b>.</p>
         <div class="mgmsg" id="mgm"></div>
         <div class="mgbtns"><button class="btn ghost" data-b>Indietro</button><button class="btn" data-s>💾 Salva i miei dati</button></div>`);
       const m = t => { const e = ov.querySelector("#mgm"); if (e) e.innerHTML = t; };
-      ov.querySelector("[data-b]").onclick = s1;
+      ov.querySelector("[data-b]").onclick = s1t;
       ov.querySelector("[data-s]").onclick = async () => { const p1 = ov.querySelector("#mgp1").value, p2 = ov.querySelector("#mgp2").value;
         if (p1.length < 6) return m("Scegli una password di almeno 6 caratteri."); if (p1 !== p2) return m("Le due password non coincidono.");
         m("Preparo il file…");
@@ -75,7 +84,7 @@
           await dl.save({ filename: `InTurno-trasloco-${new Date().toISOString().slice(0, 10)}.json`, data, mimeType: "application/json" });
           salvato = true; try { localStorage.setItem("inturno.ultimoBackup", new Date().toISOString()); } catch (e) {} s3();
         } catch (e) { m(e && e.code === "declined" ? "Salvataggio annullato: tocca di nuovo il pulsante e scegli dove salvare il file." : "Non sono riuscita a creare il file: riprova."); } }; };
-    const s3 = () => { step(3, `<h3>2 · Apri la nuova InTurno e salvala sulla Home</h3>
+    const s3 = () => { step(4, `<h3>2 · Apri la nuova InTurno e salvala sulla Home</h3>
         <p class="mgok">✓ File salvato.</p>
         <p>Ora tocca il pulsante: la nuova InTurno si apre ${iOS ? "in <b>Safari</b>" : "nel browser"} (<b>${nuovoTxt}</b>). Se ti chiede la tua email, scrivila e inserisci il codice che ti arriva.</p>
         <p>Poi <b>salvala sulla schermata Home</b>, così:</p>${istrHome()}
@@ -83,15 +92,16 @@
         <p class="muted" style="font-size:12px">Dopo, torna qui dalla vecchia icona per l'ultimo passo.</p>`);
       ov.querySelector("[data-b]").onclick = s2;
       ov.querySelector("[data-o]").onclick = () => { try { localStorage.setItem("inturno.traslocoInCorso", new Date().toISOString()); } catch (e) {} window.open(nuovoUrl + "/?arrivo=1", "_blank"); setTimeout(s4, 600); }; };
-    const s4 = () => { step(4, `<h3>3 · Ricarica i tuoi dati nella nuova app</h3>
+    const s4 = () => { step(5, `<h3>3 · Ricarica i tuoi dati nella nuova app</h3>
         <p>Apri la nuova InTurno <b>dalla nuova icona</b> sulla schermata Home: ti accoglie una guida.</p>
         <div class="mgfig"><b class="ic">📂</b><span>Tocca <b>Scegli il file</b> e prendi <b>InTurno-trasloco</b> da ${iOS ? "File" : "Download"}.</span></div>
         <div class="mgfig"><b class="ic">🔑</b><span>Scrivi la <b>stessa password</b> di prima.</span></div>
         <div class="mgfig"><b class="ic">✓</b><span>L'app si riapre con tutti i tuoi dati. Entra con la tua email e password.</span></div>
-        <p>Hai ritrovato i tuoi dati nella nuova app?</p>
+        ${istrNotif()}
+        <p>Hai ritrovato i tuoi dati e attivato le notifiche nella nuova app?</p>
         <div class="mgbtns"><button class="btn ghost" data-b>Non ancora</button><button class="btn" data-ok>Sì, li ho ritrovati</button></div>`);
       ov.querySelector("[data-b]").onclick = s3; ov.querySelector("[data-ok]").onclick = s5; };
-    const s5 = () => { step(5, `<h3>4 · Togli la vecchia icona</h3>
+    const s5 = () => { step(6, `<h3>4 · Togli la vecchia icona</h3>
         <p>Perfetto! Adesso svuoto questa vecchia versione, così i tuoi dati restano solo nella nuova.</p>
         <div class="mgfig"><b class="ic">👆</b><span>Poi ${iOS ? "tieni premuta la <b>vecchia icona</b> e scegli <b>Rimuovi app</b> → <b>Elimina dalla schermata Home</b>" : "tieni premuta la <b>vecchia icona</b> e scegli <b>Rimuovi</b>"}.</span></div>
         <p class="muted" style="font-size:12px">Il file del trasloco puoi tenerlo come copia di sicurezza: senza password non si apre.</p>
@@ -219,8 +229,8 @@
       const fine = () => { try { localStorage.setItem("inturno.benvenuto", "1"); } catch (e) {} ov.remove(); };
       const salvaHome = () => card(`<h3>👋 Benvenuto nella nuova InTurno</h3>
           <p>Prima di tutto <b>salva l'app sulla schermata Home</b>: è da lì che la userai d'ora in poi.</p>${istrHome()}
-          <p class="muted" style="font-size:12px">Se usi InTurno solo dal browser puoi saltare questo passo.</p>
-          <div class="mgbtns"><button class="btn ghost" data-skip>Uso il browser</button></div>`);
+          <p class="muted" style="font-size:12px">Se l'hai già salvata e la stai aprendo dall'icona, oppure usi InTurno solo dal browser, vai avanti.</p>
+          <div class="mgbtns"><button class="btn ghost" data-skip>Vai avanti</button></div>`);
       const ripristina = () => { card(`<h3>👋 Benvenuto nella nuova InTurno</h3>
           <p>Hai il file del trasloco (<b>InTurno-trasloco…</b>)? Ricaricalo qui e ritrovi tutti i tuoi dati.</p>
           <div class="mgfig"><b class="ic">📂</b><label class="btn" for="mgf" style="flex:1;text-align:center">Scegli il file</label><input type="file" id="mgf" accept=".json,.inturno,application/json" hidden></div>
@@ -228,18 +238,35 @@
           <div class="mgmsg" id="mgm"></div>
           <div class="mgbtns"><button class="btn ghost" data-new>Sono nuovo: non ho dati da portare</button></div>`);
         const m = t => { const e = ov.querySelector("#mgm"); if (e) e.innerHTML = t; };
-        ov.querySelector("[data-new]").onclick = fine;
+        ov.querySelector("[data-new]").onclick = () => { try { localStorage.setItem("inturno.notifDaAttivare", "1"); } catch (er) {} fine(); };
         ov.querySelector("#mgf").onchange = async e => { const f = e.target.files[0]; if (!f) return; let o = null; try { o = JSON.parse(await f.text()); } catch (er) {}
           if (!o || o.app !== "InTurno") return m("Questo file non è di InTurno: scegli il file <b>InTurno-trasloco</b>.");
-          const fatto2 = async x => { await window.bkRestore(x); try { localStorage.setItem("inturno.benvenuto", "1"); } catch (er) {} m(`<span class="mgok">✓ Dati ripristinati!</span> Ora entra con la tua email e password.`); setTimeout(() => location.replace(location.pathname), 1500); };
+          const fatto2 = async x => { await window.bkRestore(x); try { localStorage.setItem("inturno.benvenuto", "1"); localStorage.setItem("inturno.notifDaAttivare", "1"); } catch (er) {} m(`<span class="mgok">✓ Dati ripristinati!</span> Ora entra con la tua email e password.`); setTimeout(() => location.replace(location.pathname), 1500); };
           if (!o.cifrato) return fatto2(o);
           ov.querySelector("#mgpwbox").style.display = ""; ov.querySelector("#mgpin").focus();
           ov.querySelector("#mgapri").onclick = async () => { try { const x = await window.bkDecrypt(o, ov.querySelector("#mgpin").value); m("Ripristino…"); await fatto2(x); } catch (er) { m("Password sbagliata: è quella scelta nella vecchia app."); } }; }; };
-      const show = () => { if (!document.body) return; document.body.appendChild(ov);
-        if (iOS && !suHome) { salvaHome(); ov.querySelector("[data-skip]").onclick = ripristina; } else ripristina(); };
+      const dopoTel = () => { if (!suHome) { salvaHome(); ov.querySelector("[data-skip]").onclick = ripristina; } else ripristina(); };
+      const show = () => { if (!document.body) return; document.body.appendChild(ov); card(sceltaTel("👋 Benvenuto nella nuova InTurno")); legaTel(ov, dopoTel); };
       if (document.body) show(); else addEventListener("DOMContentLoaded", show);
     }
   }
+
+  // ---------- nuova app: ultimo passo, attivare le notifiche ----------
+  if (quiNuovo) { let da = ""; try { da = localStorage.getItem("inturno.notifDaAttivare") || ""; } catch (e) {}
+    const giaOk = typeof Notification !== "undefined" && Notification.permission === "granted";
+    if (da && giaOk) { try { localStorage.removeItem("inturno.notifDaAttivare"); } catch (e) {} }
+    else if (da) setTimeout(() => { if (!document.body || document.querySelector(".mgover")) return;
+      const ov = document.createElement("div"); ov.className = "mgover";
+      ov.innerHTML = `<div class="mgcard"><h3>🔔 Ultimo passo: attiva le notifiche</h3>
+        <p>Il telefono autorizza le notifiche app per app: nella nuova InTurno vanno <b>attivate di nuovo</b>, altrimenti non ti arrivano avvisi di stesso volo, inviti, bacheca e compleanni.</p>${istrNotif()}
+        <div class="mgmsg" id="mgnm"></div>
+        <div class="mgbtns"><button class="btn ghost" data-l>Più tardi</button><button class="btn" data-a>🔔 Attiva le notifiche</button></div></div>`;
+      document.body.appendChild(ov); const m = t => { const e = ov.querySelector("#mgnm"); if (e) e.innerHTML = t; };
+      ov.querySelector("[data-l]").onclick = () => ov.remove();
+      ov.querySelector("[data-a]").onclick = async () => { if (typeof Notification === "undefined" || !("serviceWorker" in navigator)) { m(iOS ? "Su iPhone si attivano solo aprendo InTurno <b>dall'icona sulla schermata Home</b>: aprila da lì e riprova." : "Questo browser non supporta le notifiche: prova con Chrome."); return; }
+        m("Attivo…"); const r = window.inturnoNotifiche ? await window.inturnoNotifiche() : (await Notification.requestPermission()) === "granted";
+        if (r) { try { localStorage.removeItem("inturno.notifDaAttivare"); } catch (e) {} m(`<span class="mgok">✓ Notifiche attive!</span>`); setTimeout(() => ov.remove(), 1500); }
+        else m("Permesso non concesso: puoi attivarle più tardi da <b>Impostazioni → Notifiche</b>" + (iOS ? " (o dalle Impostazioni dell'iPhone → Notifiche → InTurno)." : ".")); }; }, 4000); }
 
   // ---------- avviso in alto sulla vecchia app ----------
   if (quiVecchio && fatto()) chiusa();
