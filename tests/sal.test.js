@@ -178,3 +178,9 @@ test("busta vera al posto della stima, e correzione imparata per i mesi dopo", (
   const vo = api.salVista(ott, ms); vicino(vo.a.netto, so + 40, "ottobre mostra il netto vero"); vicino(vo.stima.netto, so, "la stima resta per il confronto");
   const vd = api.salVista(dic, ms); vicino(vd.cal.n, 2, "imparato da 2 buste"); vicino(vd.a.netto - sd, Math.min(60, Math.round(sd * 0.08)), "dicembre corretto della differenza tipica");
 });
+
+test("prova: competenze dallo stesso mese della busta", () => {
+  const api = nuovo(), ott = mese(2026, 10, { 4: "@20:00-23:00" }), nov = mese(2026, 11, {}); aggiungi(api, ott, nov);
+  const a = api.salMese(nov); vicino(a.compM.month, 10, "di base le competenze di novembre vengono da ottobre");
+  api.SAL.cfg.compStesso = true; const b = api.salMese(nov); vicino(b.compM.month, 11, "in prova vengono da novembre"); vicino(b.nott, 0, "novembre non ha notti");
+});
