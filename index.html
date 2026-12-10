@@ -304,6 +304,7 @@ body[data-tab=home] .topbar{display:none}
 .bvt{width:100%;border-collapse:collapse;font-size:13px}.bvt th,.bvt td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}.bvt .pos{color:#2f7a4a}.bvt .neg{color:#b3402f}.bvt td:nth-child(n+3){text-align:right;white-space:nowrap}
 .salreg{margin:0 0 10px;font-size:13px}.salreg .chip{margin:4px 4px 0 0}
 .salins{display:flex;gap:10px;align-items:center;margin:0 0 10px}.salins .btn{cursor:pointer}
+.ovstoria{margin:8px 0;font-size:13px}.ovstoria ol{margin:6px 0 0;padding-left:20px}.ovstoria li{margin:3px 0}.ovstoria .ovcur{color:var(--acc)}
 .salver{font-size:12px;color:var(--mut);margin:4px 0 0}.salver.ok{color:#2f7a4a}
 .inbn{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#d33;color:#fff;font:600 12px/19px system-ui;font-style:normal;text-align:center}
 .inbl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -1275,6 +1276,23 @@ const isoOf = (m, i) => `${m.year}-${String(m.month).padStart(2, "0")}-${String(
 const ovKey = (m, name, i) => m.month ? isoOf(m, i) + "|" + name : null;
 const tH = t => { if (!t) return null; const [h, mi] = t.split(":").map(Number); return isNaN(h) ? null : h + (mi || 0) / 60; };
 function nightOf(start, end) { const ov = (a, b) => Math.max(0, Math.min(end, b) - Math.max(start, a)); return ov(0, 8) + ov(20, 32); }
+// ---- più modifiche sullo stesso giorno: storico completo, e un'assenza (malattia, 104, congedo, donazione, ferie) vince sempre su variazioni e cambi ----
+const OV_ASS = ["malattia", "l104", "congedo", "donazione", "ferie"];
+function ovPut(k, o) {
+  const prev = OV[k], nuovo = Object.assign({}, o, { quando: o.quando || new Date().toISOString() }); delete nuovo.storia;
+  const storia = prev ? (prev.storia || []).concat([Object.assign({}, prev, { storia: undefined })]).map(x => { const y = Object.assign({}, x); delete y.storia; return y; }) : [];
+  // se c'era già un'assenza e arriva una variazione/cambio, l'assenza resta quella valida: la variazione va nello storico
+  if (prev && OV_ASS.includes(prev.tipo) && !OV_ASS.includes(nuovo.tipo)) { const cur = Object.assign({}, prev); delete cur.storia; OV[k] = Object.assign(cur, { storia: (prev.storia || []).concat([nuovo]) }); return false; }
+  OV[k] = Object.assign(nuovo, storia.length ? { storia } : {}); return true;
+}
+function ovStoriaHtml(orig, cur) { if (!cur) return ""; const all = (cur.storia || []).concat([cur]); if (all.length < 2 && !cur.quando) return "";
+  const lab = o => { const t = OVT[o.tipo] ? OVT[o.tipo].label : o.tipo; return o.tipo === "variazione" ? `${o.mr ? "🔁 Mancato " + o.mr : "⏱️ Variazione"} ${esc(o.inizio || "")}–${esc(o.fine || "")}` : o.tipo === "cambio" ? `🔁 Cambio → ${esc(o.codice || "")}` : o.tipo === "permesso" ? `⏳ Permesso ${esc(o.ore || "")} h` : esc(t); };
+  const dt = o => o.quando ? new Date(o.quando).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  return `<details class="ovstoria" open><summary>🕓 Storico del giorno (${all.length + 1})</summary><ol>
+    <li><span class="muted">Turno originale</span> <b>${esc(orig.kind === "lavoro" ? hhmm(orig.start) + "–" + hhmm(orig.end) + (orig.label ? " (" + orig.label + ")" : "") : (orig.label || "—"))}</b></li>
+    ${(cur.storia || []).map(o => `<li><span class="muted">${dt(o)}</span> ${lab(o)}${o.nota ? ` <i class="muted">· ${esc(o.nota)}</i>` : ""}</li>`).join("")}
+    <li class="ovcur"><span class="muted">${dt(cur)}</span> <b>${lab(cur)}</b> ← <b>vale questo</b>${cur.nota ? ` <i class="muted">· ${esc(cur.nota)}</i>` : ""}</li></ol>
+    ${OV_ASS.includes(cur.tipo) && (cur.storia || []).some(o => !OV_ASS.includes(o.tipo)) ? `<p class="muted" style="font-size:12px;margin:4px 0 0">C'è un'assenza: vince lei anche se dopo hai inserito una variazione. Le variazioni restano qui come promemoria.</p>` : ""}</details>`; }
 function applyOv(c, o) {
   if (!o) return c;
   if (o.tipo === "cambio") { const d = decode(toCode(o.codice)); return Object.assign({}, d, { mod: o, label: d.label || "?" }); }
@@ -1323,6 +1341,7 @@ function openOv(m, name, i, keep) {
     box.innerHTML = `<div class="ovbox"><b style="text-transform:capitalize">${esc(d)}</b> ${(() => { const c = applyOv(orig, cur); const tipo = c.kind === "lavoro" ? "Lavoro" : c.kind === "riposo" ? "Riposo " + (c.label || "") : c.kind === "ferie" ? "Ferie" : c.kind === "assenza" ? c.label : c.kind === "off" ? "OFF" : c.kind === "altro" ? "Codice non riconosciuto" : "Da definire";
         const stato = cur ? "Modificato" : orig.pred ? "Previsto" : (orig.kind === "vuoto" || orig.kind === "ignoto") ? "Da definire" : "Confermato"; const raw = (m.people.get(name) || [])[i] || "";
         return `<div class="detail"><span>Tipo: <b>${esc(tipo)}</b></span>${c.kind === "lavoro" ? `<span>Orario: <b>${hhmm(c.start)}–${hhmm(c.end)}</b></span><span>Durata: <b>${String(Math.round(c.hours * 100) / 100).replace(".", ",")} h</b></span>` : ""}<span>Codice originale: <b>${esc(raw && raw[0] !== "@" && raw !== "?" ? raw.replace("~", "") : "—")}</b></span><span>Stato: <b>${stato}</b></span>${cur && shortC(orig) && shortC(orig) !== shortC(c) ? `<span>ISO (al posto di): <b>${esc(shortC(orig))}</b></span>` : ""}</div>`; })()}
+      ${ovStoriaHtml(orig, cur)}
       <div class="ovtypes">${Object.entries(Object.assign({}, { cambio: OVT.cambio, variazione: OVT.variazione, mr1: { label: "🔁 Mancato R1" }, mr2: { label: "🔁 Mancato R2" } }, OVT)).map(([t, o]) => `<span class="chip ${(t === "mr1" ? draft.tipo === "variazione" && draft.mr === "R1" : t === "mr2" ? draft.tipo === "variazione" && draft.mr === "R2" : t === "variazione" ? draft.tipo === "variazione" && !draft.mr : draft.tipo === t) ? "sel" : ""}" data-t="${t}">${o.label}</span>`).join("")}</div>
       ${draft.tipo === "cambio" ? `<div class="fgrid"><div class="full"><label>Nuovo turno: un codice (F23, R1, FER) oppure un orario (08:00-14:00)</label><input id="ovc" value="${esc(draft.codice || "")}" placeholder="F23 oppure 08:00-14:00" autocapitalize="characters" autocomplete="off"></div></div><div class="muted" id="ovprev"></div>` : ""}
       ${draft.tipo === "permesso" ? `<div class="fgrid"><div><label>Ore di permesso</label><input id="ovo" inputmode="decimal" value="${esc(draft.ore || "")}" placeholder="1"></div><div><label>Quando</label><select id="ovw" style="width:100%"><option value="fine" ${draft.dove !== "inizio" ? "selected" : ""}>Esco prima</option><option value="inizio" ${draft.dove === "inizio" ? "selected" : ""}>Entro dopo</option></select></div></div><div class="muted" id="ovprev"></div>` : ""}
@@ -1349,7 +1368,9 @@ function openOv(m, name, i, keep) {
       if (draft.tipo === "cambio") o.codice = draft.codice;
       if (draft.tipo === "variazione") { o.inizio = draft.inizio; o.fine = draft.fine; if (draft.mr) o.mr = draft.mr; }
       if (draft.tipo === "permesso") { if (!(parseFloat(String(draft.ore || "").replace(",", ".")) > 0)) { $("ovo").focus(); return; } o.ore = draft.ore; o.dove = draft.dove || "fine"; }
-      OV[k] = o; S.ovOpen = null; S.ovTyping = false; await saveOv(); renderAll();
+      if (cur) { const cc = Object.assign({}, cur); delete cc.storia; if (JSON.stringify(Object.assign({}, cc, { quando: undefined })) === JSON.stringify(Object.assign({}, o, { quando: undefined }))) { S.ovOpen = null; S.ovTyping = false; renderAll(); return; } }
+      // dalla scheda del giorno: se scelgo io un'assenza o un tipo nuovo, registro nello storico
+      ovPut(k, o); S.ovOpen = null; S.ovTyping = false; await saveOv(); renderAll();
     };
     if ($("ovdel")) $("ovdel").onclick = async () => { delete OV[k]; S.ovOpen = null; S.ovTyping = false; await saveOv(); renderAll(); };
     $("ovx").onclick = () => { S.ovOpen = null; S.ovTyping = false; box.innerHTML = ""; };
@@ -1532,7 +1553,7 @@ function drawBulk(m, name) {
     if (d.tipo === "permesso" && !(parseFloat(String(d.ore).replace(",", ".")) > 0)) { $("bkmsg").textContent = "Indica le ore di permesso."; return; }
     const o = { tipo: d.tipo, nota: d.nota || "" };
     if (d.tipo === "cambio") o.codice = d.codice; if (d.tipo === "variazione") { o.inizio = d.inizio; o.fine = d.fine; } if (d.tipo === "permesso") { o.ore = d.ore; o.dove = d.dove; }
-    const n = B.days.size; for (const i of B.days) OV[ovKey(m, name, i)] = Object.assign({}, o);
+    const n = B.days.size; for (const i of B.days) ovPut(ovKey(m, name, i), Object.assign({}, o));
     S.bulk = null; S.bulkTyping = false; await saveOv(); renderAll();
     const e2 = $("ovedit"); if (e2) e2.innerHTML = `<p class="muted">✓ Variazione applicata a ${n} ${n === 1 ? "giorno" : "giorni"}.</p>`; };
   $("bkrst").onclick = async () => { const n = B.days.size; for (const i of B.days) delete OV[ovKey(m, name, i)]; S.bulk = null; S.bulkTyping = false; await saveOv(); renderAll();
@@ -1601,7 +1622,7 @@ function applyVars(items, name) {
   for (const it of items) {
     const key = it.data.slice(0, 4) + it.data.slice(5, 7); const mm = S.months.find(x => x.key === key); const nm = (mm && findIn(mm, name)) || name;
     const k = it.data + "|" + nm; undo.push([k, OV[k]]);
-    OV[k] = { tipo: "variazione", inizio: it.inizio, fine: it.fine, nota: "Variazione da WhatsApp" + (it.da ? " (prima " + it.da.replace("-", "–") + ")" : "") };
+    ovPut(k, { tipo: "variazione", inizio: it.inizio, fine: it.fine, nota: "Variazione da WhatsApp" + (it.da ? " (prima " + it.da.replace("-", "–") + ")" : "") });
   }
   return undo;
 }
@@ -3356,7 +3377,7 @@ function crRender(K) {
   box.querySelectorAll("[data-cred]").forEach(b => b.onclick = () => { CR[K].form = JSON.parse(JSON.stringify(crLoad().find(r => r.id === b.dataset.cred) || null)); crRender(K); });
   box.querySelectorAll("[data-crcal]").forEach(b => b.onclick = async () => { const r = crLoad().find(x => x.id === b.dataset.crcal); if (!r) return; if (!P.name) { alert("Prima imposta il tuo nome."); return; }
     for (const g of crGiorni(r)) { const k = g + "|" + crMonthName(g, P.name).nm;
-      OV[k] = fe ? { tipo: "ferie", crid: r.id, nota: "Ferie concesse" } : { tipo: "cambio", codice: r.suo, crid: r.id, nota: "Cambio con " + (r.collega || "collega") + (r.mio ? " (prima " + r.mio + ")" : "") }; }
+      ovPut(k, fe ? { tipo: "ferie", crid: r.id, nota: "Ferie concesse" } : { tipo: "cambio", codice: r.suo, crid: r.id, nota: "Cambio con " + (r.collega || "collega") + (r.mio ? " (prima " + r.mio + ")" : "") }); }
     await saveOv(); try { renderAll(); } catch (e) {} crRender(K); if (K === "ferie") { try { renderFP(); } catch (e) {} } });
   if ($("crnew")) $("crnew").onclick = () => crNew(K);
   if (!f) return;
@@ -5760,7 +5781,7 @@ function renderSal() {
     try { const r = await salImportMolte(fs, say, m ? String(m.month).padStart(2, "0") + "/" + m.year : null); SALM = r.ok.length ? (r.ok[r.ok.length - 1].replace("-", "")) : SALM; renderSal(); const b2 = $("salinsm"); if (b2) b2.innerHTML = r.html + (r.ok.length ? "" : `<p class="muted" style="font-size:12px">Se è una foto e non viene letta, usa il PDF originale della busta.</p>`); }
     catch (er) { mbox.innerHTML = `<p class="err">Non riuscito: ${esc(er && er.message || String(er))}</p>`; } };
   if ($("salfineok")) $("salfineok").onclick = async () => { const v = $("salfinet").value; if (!v) return; const t = new Date(), nm = findIn(m, P.name), i = t.getDate() - 1, c0 = nm && codesOf(m, nm)[i]; if (!c0 || c0.kind !== "lavoro") return;
-    OV[ovKey(m, nm, i)] = { tipo: "variazione", inizio: hhmm(c0.start), fine: v, nota: "Fine turno reale" }; await saveOv(); renderAll(); };
+    ovPut(ovKey(m, nm, i), { tipo: "variazione", inizio: hhmm(c0.start), fine: v, nota: "Fine turno reale" }); await saveOv(); renderAll(); };
   out.querySelectorAll("[data-xd]").forEach(i => { const ev = i.tagName === "SELECT" ? "onchange" : "oninput"; i[ev] = () => { const day = +i.dataset.xd, em = salPrevM(m); if (!em) return; const MM = SAL.mesi[em.key] = SAL.mesi[em.key] || {}; MM.extra = MM.extra || {}; const d = MM.extra[day] = MM.extra[day] || {}; delete d.str; delete d.all; d[i.dataset.f] = i.value.trim(); salRif(d, em, day); salSave(); live(); const a = salMese(m), row = (a.prevRows || []).find(x => x.i === day - 1), el = out.querySelector(`[data-xr="${day}"]`); if (el && row) el.innerHTML = salSplit(row); }; });
   out.querySelectorAll("[data-mm]").forEach(i => i.oninput = () => { SAL.mesi[m.key][i.dataset.mm] = i.value.trim(); salSave(); live(); });
   if ($("salob")) { $("salob").oninput = () => { SAL.mesi[m.key].obiettivo = $("salob").value.trim(); salSave(); live(); }; $("salreal").onchange = () => { SAL.mesi[m.key].nettoReale = $("salreal").value.trim(); salSave(); renderSal(); }; }
