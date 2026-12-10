@@ -16,4 +16,4 @@ window.INTURNO_PUSH = { url: "https://inturno-push.e-piersantelli.workers.dev", 
 window.INTURNO_MIGRA = { nuovo: "https://inturno-k7m2q.pages.dev", vecchi: ["https://ellyrm83.github.io"], prova: true }; // prova: true = trasloco visibile solo con ?provatrasloco=1
 // Privacy: titolare e contatto mostrati nell'informativa e nella schermata di consenso.
 // Finché "titolare" è vuoto la schermata di consenso non compare.
-window.INTURNO_PRIVACY = { titolare: "", email: "", versione: "1" };
+window.INTURNO_PRIVACY = { titolare: "Elisa Piersantelli", email: "e.piersantelli@gmail.com", versione: "1" };
