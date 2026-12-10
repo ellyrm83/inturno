@@ -6663,12 +6663,14 @@ function startInviti(db, anchor) {
     const card = x => `<div class="invcard ${fresh.has(x.id) ? "new" : ""}">
         <div class="ph"><span><b>${who(x) ? esc(who(x)) : "Invito"}</b>${fresh.has(x.id) ? ` <span class="badge">nuovo</span>` : ""}<br><span class="muted" style="font-size:12px">⏳ valido fino a ${esc(fmtScad(x.d.scade))}</span></span><span class="invcode">${fmtCode(x.id)}</span></div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${wa(invMsg(x.id, x.d.scade, x.d), "mini wa", "🟢 WhatsApp")}<button class="mini" data-ics="${x.id}">📤 Condividi</button><button class="mini" data-icc="${x.id}">📋 Copia</button><button class="mini" data-icv="${x.id}">👁 Messaggio</button><button class="mini" data-icx="${x.id}">✕ Annulla</button></div>
+        <div class="row" style="gap:6px;margin-top:6px;align-items:center">${x.d.email ? `<span class="muted" style="font-size:12px">🔒 ${esc(x.d.email)}</span><button class="mini" data-icl="${x.id}">Sblocca di nuovo</button>` : `<input type="email" id="icle_${x.id}" placeholder="Email per il lucchetto" autocapitalize="none" style="flex:1;font-size:13px"><button class="mini" data-icl="${x.id}">🔒 Sblocca</button>`}</div><p class="muted" id="iclm_${x.id}" style="font-size:12px"></p>
         <div class="invmsg hidden" id="icm_${x.id}"></div></div>`;
     ib.innerHTML = `<h2>🎟️ Codici invito</h2>
       <p class="muted">Un codice = una persona. Chi lo usa entra subito, senza aspettare la tua approvazione; dopo il primo uso il codice non vale più. Puoi sempre revocare l'accesso dalle persone approvate.</p>
       <details class="more" ${act.length ? "" : "open"} id="icform"><summary><b>➕ Crea nuovi inviti</b></summary>
         <div class="fgrid" style="margin-top:6px">
           <div class="full"><label>Nome e cognome (come nei turni, facoltativo)</label><input type="text" id="icnome" placeholder="es. Rossi Mario" maxlength="50" autocomplete="off"></div>
+          <div class="full"><label>Email della persona (la sblocco nel lucchetto)</label><input type="email" id="icmail" placeholder="es. mario.rossi@gmail.com" autocomplete="off" autocapitalize="none"></div>
           <div><label>Quanti codici</label><select id="icn"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
           <div class="full"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" id="iccond" style="width:auto;margin-top:3px"> <span><b>Accesso completo</b> (statini con i voli)<br><span class="muted" style="font-size:12px">Senza spunta la persona condivide e vede gli statini <b>solo con gli orari</b> (turno, inizio, fine, pausa, terminal): niente numeri di volo né note, e in bacheca niente volo. Con la spunta vede anche i voli. Puoi cambiarlo quando vuoi da "Persone approvate".</span></span></label></div>
           <div><label>Validità</label><select id="icdur"><option value="24">24 ore</option><option value="48" selected>48 ore</option><option value="168">7 giorni</option><option value="720">30 giorni</option></select></div>
@@ -6680,13 +6682,15 @@ function startInviti(db, anchor) {
       ${exp.length ? `<details class="more"><summary>⌛ Scaduti (${exp.length})</summary>${exp.map(x => `<div class="req"><span><span style="font-family:monospace">${fmtCode(x.id)}</span> <span class="muted">${esc(who(x))}</span></span><span><button class="mini" data-icr="${x.id}">Rinnova</button> <button class="mini" data-icx="${x.id}">✕</button></span></div>`).join("")}</details>` : ""}`;
     $("icnew").onclick = async () => {
       const bt = $("icnew"); bt.disabled = true; $("icerr").textContent = "";
-      const nome = $("icnome").value.trim().toUpperCase().slice(0, 50), n = nome ? 1 : (+$("icn").value || 1), h = +$("icdur").value || 48, cond = !!($("iccond") && $("iccond").checked);
+      const email = ($("icmail") ? $("icmail").value : "").trim().toLowerCase(); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $("icerr").textContent = "L'email non sembra giusta."; bt.disabled = false; return; }
+      if (email) { $("icerr").textContent = "🔒 Sblocco l'email nel lucchetto…"; try { await lucchettoAggiungi([email]); $("icerr").textContent = ""; } catch (e) { $("icerr").textContent = "⚠️ Lucchetto non aggiornato: " + (e.message || e) + ". Il codice lo creo lo stesso."; } }
+      const nome = $("icnome").value.trim().toUpperCase().slice(0, 50), n = nome || email ? 1 : (+$("icn").value || 1), h = +$("icdur").value || 48, cond = !!($("iccond") && $("iccond").checked);
       try {
         fresh = new Set();
         for (let i = 0; i < n; i++) {
           let c = ""; for (let k = 0; k < 5; k++) { const t = newCode(); const ex = await db.doc("inviti/" + t).get(); if (!ex.exists) { c = t; break; } }
           if (!c) throw new Error("codice");
-          await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + h * 3600e3, usatoDa: null, nome, nota: nome, cond });
+          await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + h * 3600e3, usatoDa: null, nome, nota: nome, cond, email: email || "" });
           fresh.add(c);
         }
       } catch (e) { $("icerr").textContent = "Non riesco a creare il codice: riprova."; bt.disabled = false; }
@@ -6696,6 +6700,9 @@ function startInviti(db, anchor) {
     ib.querySelectorAll("[data-ics]").forEach(b => b.onclick = () => share(X(b.dataset.ics), b));
     ib.querySelectorAll("[data-icc]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icc); try { await navigator.clipboard.writeText(invMsg(x.id, x.d.scade, x.d)); b.textContent = "Copiato ✓"; } catch { b.textContent = fmtCode(x.id); } });
     ib.querySelectorAll("[data-icv]").forEach(b => b.onclick = () => { const x = X(b.dataset.icv), el = $("icm_" + x.id); el.textContent = invMsg(x.id, x.d.scade, x.d); el.classList.toggle("hidden"); });
+    ib.querySelectorAll("[data-icl]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icl), inp = $("icle_" + x.id), msg = $("iclm_" + x.id), e = (inp ? inp.value : x.d.email || "").trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { msg.textContent = "Scrivi un'email valida."; return; } b.disabled = true; msg.textContent = "Sblocco…";
+      try { const j = await lucchettoAggiungi([e]); if (!x.d.email) try { await db.doc("inviti/" + x.id).update({ email: e }); } catch (er) {} msg.textContent = j.aggiunte ? "✓ Sbloccata: ora può aprire il link." : "✓ Era già sbloccata."; } catch (er) { msg.textContent = "Non riuscito: " + (er.message || er); } b.disabled = false; });
     ib.querySelectorAll("[data-icx]").forEach(b => b.onclick = async () => { if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma"; return; } try { await db.doc("inviti/" + b.dataset.icx).delete(); } catch {} });
     ib.querySelectorAll("[data-icr]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icr); b.disabled = true; try { const c = newCode(); await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + 48 * 3600e3, usatoDa: null, nome: x.d.nome || "", nota: x.d.nota || "", cond: x.d.cond === true, gruppi: x.d.gruppi || [] }); await db.doc("inviti/" + x.id).delete(); fresh = new Set([c]); } catch { b.disabled = false; } });
   };
@@ -6703,6 +6710,10 @@ function startInviti(db, anchor) {
   draw();
 }
 
+// lucchetto Cloudflare: aggiunge le email alla lista delle persone autorizzate (tramite il servizio avvisi)
+async function lucchettoAggiungi(emails) { const tok = await pushToken(); if (!tok || !PUSH.url) throw new Error("servizio non raggiungibile");
+  const r = await fetch(PUSH.url.replace(/\/$/, "") + "/accesso", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ emails }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.errore || "stato " + r.status); return j; }
 // avviso sul telefono della proprietaria quando qualcuno entra con un suo codice (non dipende dal telefono di chi entra)
 function invEntrati(list) { let v = {}; try { v = JSON.parse(localStorage.getItem("inturno.invEntrati") || "{}") || {}; } catch (e) {}
   const nuovi = (list || []).filter(x => x.d && x.d.usatoDa && !v[x.id] && (Date.now() - Date.parse(x.d.usatoIl || 0) < 7 * 864e5));
@@ -6799,13 +6810,14 @@ async function showRequest(db) {
 function trasBox(box, apps) {
   const altri = apps.filter(a => a.id !== ST.uid), em = [...new Set(apps.map(a => String(a.d.email || "").trim().toLowerCase()).filter(e => /@/.test(e)))], senza = apps.filter(a => !/@/.test(String(a.d.email || ""))).map(a => a.d.nome || "?");
   box.insertAdjacentHTML("beforeend", `<details class="more" style="margin-top:10px"><summary>📦 Trasloco alla nuova InTurno</summary>
-    <p class="muted" style="font-size:12px;margin-top:6px"><b>1.</b> Copia le email e incollale nella lista del lucchetto su Cloudflare (Access → Applicazioni → criterio «Persone autorizzate» → Includi → E-mail).</p>
+    <p class="muted" style="font-size:12px;margin-top:6px"><b>1.</b> Sblocca le email di tutti nel lucchetto Cloudflare (lo fa l'app da sola).</p>
     <textarea readonly rows="4" style="width:100%;font-size:12px">${esc(em.join(", "))}</textarea>
-    <div class="stbtn"><button class="mini" id="trcopia">📋 Copia le ${em.length} email</button></div>
+    <div class="stbtn"><button class="mini" id="trluc">🔒 Sblocca tutte le ${em.length} email nel lucchetto</button> <button class="mini" id="trcopia">📋 Copia</button></div>
     ${senza.length ? `<p class="muted" style="font-size:12px">Senza email registrata: ${esc(senza.join(", "))}. Chiedila a loro.</p>` : ""}
     <p class="muted" style="font-size:12px;margin-top:8px"><b>2.</b> Quando la lista è pronta, avvisa tutti: arriva una notifica a chi le ha attive, gli altri vedono la barra appena aprono l'app.</p>
     <div class="stbtn"><button class="mini" id="travv">📣 Avvisa tutti (${altri.length})</button></div><p class="muted" id="trmsg" style="font-size:12px"></p></details>`);
   const m = t => { const e = box.querySelector("#trmsg"); if (e) e.innerHTML = t; };
+  box.querySelector("#trluc").onclick = async ev => { const bt = ev.currentTarget; bt.disabled = true; m("Sblocco…"); try { const j = await lucchettoAggiungi(em); m(`✓ Lucchetto aggiornato: ${j.aggiunte} email aggiunte, ${j.gia} c'erano già (totale ${j.totale}).`); } catch (e) { m("Non riuscito: " + esc(e.message || e)); } bt.disabled = false; };
   box.querySelector("#trcopia").onclick = async () => { try { await navigator.clipboard.writeText(em.join(", ")); m("✓ Email copiate."); } catch (e) { const t = box.querySelector("textarea"); t.select(); m("Tieni premuto sul testo qui sopra e scegli Copia."); } };
   box.querySelector("#travv").onclick = async b => { const bt = b.currentTarget; if (!bt.dataset.c) { bt.dataset.c = 1; bt.textContent = "Confermi? Tocca di nuovo"; return; } bt.disabled = true; m("Invio…");
     try { if (!pushReady()) throw new Error("avvisi non attivi"); const tok = await pushToken(); if (!tok) throw new Error("accesso");

@@ -32,3 +32,9 @@ Su iPhone l'app deve essere aperta dalla schermata Home.
 - Altri avvisi: solo "c'è una novità".
 - Mai turni, importi o il contenuto dei voli.
 Ogni persona può mandare al massimo 60 avvisi all'ora.
+
+## Lucchetto automatico (Cloudflare Access)
+Il servizio avvisi può aggiungere da solo le email alla lista «Persone autorizzate».
+Serve un solo segreto, `CF_TOKEN`: un token API Cloudflare con il permesso **Account → Access: Apps and Policies → Modifica**.
+Si inserisce in Workers → inturno-push → Impostazioni → Variabili e segreti → Aggiungi → tipo Segreto, nome `CF_TOKEN`.
+Facoltativi: `CF_ACCOUNT` (ID account) e `CF_DOMAIN` (di solito trovato da solo).

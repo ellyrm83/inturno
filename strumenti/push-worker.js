@@ -93,6 +93,30 @@ export default {
         if (vivi.length !== l.length) await env.SUBS.put(chiave(u), JSON.stringify(vivi)); }
       return out(body.prova === true ? { ok: true, inviati, iscritti, ultimo } : { ok: true, inviati });
     }
+    // lucchetto Cloudflare: la proprietaria aggiunge le email delle persone autorizzate (serve il segreto CF_TOKEN)
+    if (path === "/accesso") {
+      const own = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/config/owner`, { headers: { Authorization: req.headers.get("Authorization") || "" } }).then(r => r.json()).catch(() => ({}));
+      if (!own.fields || !own.fields.uid || own.fields.uid.stringValue !== uid) return out({ errore: "solo la proprietaria" }, 403);
+      if (!env.CF_TOKEN) return out({ errore: "manca il segreto CF_TOKEN nel servizio avvisi" }, 500);
+      const emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(e => String(e).trim().toLowerCase()).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))].slice(0, 100);
+      if (!emails.length) return out({ errore: "nessuna email valida" }, 400);
+      const cf = async (u, o = {}) => { const r = await fetch("https://api.cloudflare.com/client/v4" + u, { ...o, headers: { Authorization: "Bearer " + env.CF_TOKEN, "Content-Type": "application/json" } }); const j = await r.json().catch(() => ({})); if (!j.success) throw new Error((j.errors && j.errors[0] && j.errors[0].message) || "Cloudflare " + r.status); return j.result; };
+      try {
+        const acc = env.CF_ACCOUNT || ((await cf("/accounts"))[0] || {}).id; if (!acc) throw new Error("account Cloudflare non trovato");
+        const host = (env.CF_DOMAIN || ammessi.find(o => /pages\.dev$/.test(o)) || "").replace(/^https?:\/\//, "");
+        const app = (await cf(`/accounts/${acc}/access/apps`)).find(a => String(a.domain || "").replace(/\/.*$/, "") === host || (a.self_hosted_domains || []).includes(host));
+        if (!app) throw new Error("applicazione del lucchetto non trovata per " + host);
+        const pl = (app.policies || []).find(x => x.decision === "allow") || (app.policies || [])[0]; if (!pl) throw new Error("criterio non trovato");
+        let base = `/accounts/${acc}/access/policies/${pl.id}`, pol; try { pol = await cf(base); } catch (e) { base = `/accounts/${acc}/access/apps/${app.id}/policies/${pl.id}`; pol = await cf(base); }
+        const gia = new Set((pol.include || []).filter(r => r.email).map(r => String(r.email.email).toLowerCase())), nuove = emails.filter(e => !gia.has(e));
+        if (nuove.length) {
+          const corpo = { name: pol.name, decision: pol.decision, include: (pol.include || []).concat(nuove.map(e => ({ email: { email: e } }))), exclude: pol.exclude || [], require: pol.require || [] };
+          ["session_duration", "approval_required", "isolation_required", "purpose_justification_required", "precedence"].forEach(k => { if (pol[k] != null) corpo[k] = pol[k]; });
+          await cf(base, { method: "PUT", body: JSON.stringify(corpo) });
+        }
+        return out({ ok: true, aggiunte: nuove.length, gia: emails.length - nuove.length, totale: gia.size + nuove.length });
+      } catch (e) { return out({ errore: String(e.message || e).slice(0, 160) }, 502); }
+    }
     return out({ errore: "percorso sconosciuto" }, 404);
   },
 };
