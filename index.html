@@ -5005,15 +5005,15 @@ async function renderCC() {
       <button class="btn" id="gok">Crea gruppo</button></div>`;
     let tipo = t0 || "lavoro"; $("gnewbox").querySelectorAll("[data-gt]").forEach(c => c.onclick = () => { tipo = c.dataset.gt; $("gnewbox").querySelectorAll("[data-gt]").forEach(x => x.classList.toggle("sel", x === c)); });
     $("gname").focus(); $("gok").onclick = async () => { const n = $("gname").value.trim(); if (!n) return; $("gok").disabled = true; try { await createGroup(n.slice(0, 40), tipo); } catch (e) { $("gnewbox").innerHTML = `<p class="err">Non riesco a creare il gruppo.</p>`; } }; }
+  // «Organizza con» il gruppo: apre l'agenda già filtrata su quel gruppo (solo i suoi membri), non il confronto con tutta la griglia
   if ($("gorg")) $("gorg").onclick = () => {
-    const g = CC.sel, m = month(); if (!m) return;
-    const gd = CC.groups.get(g) || {}, attesa = (window.__invAttesa || []).filter(x => !x.d.usatoDa && invG(x.id).includes(g)).map(x => x.d.nome);
-    const tutti = [...groupMembers(g).map(x => x.d.nome), ...(gd.invitati || []).map(u => nameOfU(u)), ...attesa, ...(GUEST[g] || [])].filter(Boolean);
-    const trovati = tutti.map(n => [n, findIn(m, n)]), manca = trovati.filter(x => !x[1]).map(x => nome1(x[0]));
-    const names = [findIn(m, P.name), ...trovati.map(x => x[1])].filter(Boolean);
-    if (manca.length) ntfToast(`Non ho ancora i turni di ${manca.join(", ")}: compariranno quando entrano nell'app e li condividono${attesa.length ? "" : ", oppure caricali tu"}.`);
-    S.sel = [...new Set(names)]; saveSel(); S.outShown = true; showTab("cmp"); renderCmp();
-    setTimeout(() => { const ob = document.querySelector(".outbox"); if (ob) ob.scrollIntoView({ behavior: "smooth" }); }, 100);
+    const g = CC.sel, gd = CC.groups.get(g) || {}, m = month();
+    const attesa = (window.__invAttesa || []).filter(x => !x.d.usatoDa && invG(x.id).includes(g)).map(x => x.d.nome);
+    const fuori = [...(gd.invitati || []).map(u => nameOfU(u)), ...attesa].filter(Boolean).map(n => nome1(n));
+    AG.sel = g; AG.day = null;
+    showTab("ag"); renderAg(); window.scrollTo(0, 0);
+    const conTurni = m ? agPeople(m).length : 0;
+    if (!conTurni) ntfToast(fuori.length ? `${fuori.join(", ")} non ${fuori.length > 1 ? "sono" : "è"} ancora nel gruppo: i loro turni compariranno qui appena entrano e li condividono.` : "Nessuno del gruppo ha ancora condiviso i turni.");
   };
   if ($("gsec")) { const g = CC.sel, m = month();
     const drawSec = () => { const sec = $("gsec").value, q = ($("gsecq").value || "").toLowerCase(); const have = new Set(GUEST[g] || []);
