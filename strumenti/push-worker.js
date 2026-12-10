@@ -27,7 +27,7 @@ async function verificaToken(tok, projectId) {
 async function vapidHeader(endpoint, env) {
   const aud = new URL(endpoint).origin, jwk = JSON.parse(env.VAPID_JWK);
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const head = b64u(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" }))), body = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: (env.ORIGIN || "https://ellyrm83.github.io") + "/inturno/" })));
+  const head = b64u(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" }))), body = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: (String(env.ORIGIN || "").split(",")[0].trim() || "https://ellyrm83.github.io") + "/inturno/" })));
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(head + "." + body));
   return `vapid t=${head}.${body}.${b64u(sig)}, k=${env.VAPID_PUBLIC}`;
 }
@@ -62,7 +62,9 @@ async function invia(sub, env, msg) {
 
 export default {
   async fetch(req, env) {
-    const origin = env.ORIGIN || "https://ellyrm83.github.io", projectId = env.PROJECT_ID || "inturno-f5504";
+    // ORIGIN può contenere più indirizzi separati da virgola (vecchio e nuovo durante il trasloco): risponde solo a quelli
+    const ammessi = String(env.ORIGIN || "https://ellyrm83.github.io").split(",").map(x => x.trim().replace(/\/+$/, "")).filter(Boolean), richiesta = req.headers.get("Origin") || "";
+    const origin = ammessi.includes(richiesta) ? richiesta : ammessi[0], projectId = env.PROJECT_ID || "inturno-f5504";
     const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
     const out = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...cors, "Content-Type": "application/json" } });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
