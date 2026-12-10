@@ -6488,11 +6488,10 @@ function consensoGate(db) {
       <p>InTurno è un'app privata e gratuita tra colleghi, gestita da <b>${esc(PRIV.titolare)}</b>. Non è un'app aziendale e non è collegata al datore di lavoro.</p>
       <p>I tuoi dati sono <b>cifrati</b>: escono dal telefono solo se scegli di condividerli, e solo i colleghi dei tuoi gruppi possono leggerli. I dati dello stipendio non escono mai dal telefono.</p>
       <p><a href="privacy.html" target="_blank" rel="noopener">📄 Leggi l'informativa completa</a></p>
-      <label class="row" style="gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="cs1" style="width:auto;margin-top:3px"> <span>Ho letto l'informativa e accetto le condizioni d'uso di InTurno. <i class="muted">(obbligatorio)</i></span></label>
-      <label class="row" style="gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="cs2" style="width:auto;margin-top:3px" checked> <span>Acconsento a condividere con i gruppi che sceglierò i turni, gli statini e i messaggi che deciderò di condividere. <i class="muted">(facoltativo, modificabile in ogni momento da Impostazioni → Sicurezza e privacy)</i></span></label>
+      <label class="row" style="gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="cs1" style="width:auto;margin-top:3px"> <span>Ho letto l'informativa e accetto le condizioni d'uso di InTurno, compresa la <b>condivisione con i miei gruppi</b> di turni, statini e messaggi che deciderò di condividere.</span></label>
       <div class="stbtn" style="margin-top:12px"><button class="btn" id="csok">Entra in InTurno</button></div><p class="err" id="cserr"></p>`);
-    $("csok").onclick = async () => { if (!$("cs1").checked) { $("cserr").textContent = "Per usare InTurno serve accettare l'informativa."; return; }
-      const rec = { v: PRIV.versione, quando: new Date().toISOString(), condivisione: $("cs2").checked };
+    $("csok").onclick = async () => { if (!$("cs1").checked) { $("cserr").textContent = "Per usare InTurno devi accettare l'informativa e le condizioni d'uso."; return; }
+      const rec = { v: PRIV.versione, quando: new Date().toISOString(), condivisione: true };
       try { localStorage.setItem(k, JSON.stringify(rec)); localStorage.setItem("inturno.condivisione", rec.condivisione ? "si" : "no"); } catch (e) {}
       try { await Promise.race([db.doc("consensi/" + ST.uid).set(rec), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} // registro anche nell'account (se le regole lo permettono)
       res(); };
