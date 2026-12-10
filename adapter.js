@@ -104,6 +104,15 @@
     const fail = e => { const m = { "auth/invalid-credential": "Email o password non corretti.", "auth/wrong-password": "Password non corretta.", "auth/user-not-found": "Account non trovato: tocca «Crea account».", "auth/email-already-in-use": "Esiste già un account con questa email: tocca «Accedi».", "auth/weak-password": "La password deve avere almeno 6 caratteri.", "auth/invalid-email": "Email non valida." }; document.getElementById("lerr").textContent = m[e.code] || e.message; };
     document.getElementById("lin").onclick = () => auth.signInWithEmailAndPassword(em(), pw()).catch(fail);
     document.getElementById("lup").onclick = () => { document.getElementById("lpw").setAttribute("autocomplete", "new-password"); auth.createUserWithEmailAndPassword(em(), pw()).catch(fail); };
+    // arrivo da un invito: basta scegliere la password (l'email la prendo dal lucchetto, il codice si usa da solo dopo)
+    try { if (/[?&]invito=/.test(location.search)) {
+      document.querySelector("#gatebox h2, h2").textContent = "🎟️ Ultimo passo";
+      document.querySelector("#lform").previousElementSibling.textContent = "Scegli una password per il tuo account: poi entri subito.";
+      const lup = document.getElementById("lup"), lin = document.getElementById("lin"); lup.textContent = "Crea account ed entra"; lup.className = "btn"; lup.type = "submit";
+      lin.textContent = "Ho già un account"; lin.className = "mini"; lin.type = "button"; lup.parentNode.insertBefore(lup, lin);
+      document.getElementById("lpw").setAttribute("autocomplete", "new-password");
+      fetch("/cdn-cgi/access/get-identity", { credentials: "include" }).then(r => r.ok ? r.json() : null).then(j => { if (j && j.email && !em()) { const e = document.getElementById("lem"); e.value = j.email; document.getElementById("lpw").focus(); } }).catch(() => {});
+    } } catch (e) {}
     document.getElementById("lrs").onclick = () => { if (!em()) { document.getElementById("lerr").textContent = "Scrivi prima la tua email."; return; } auth.sendPasswordResetEmail(em()).then(() => { document.getElementById("lerr").textContent = "Ti ho mandato un'email per cambiare la password."; }).catch(fail); };
     if (document.getElementById("lgo")) document.getElementById("lgo").onclick = () => { const p = new firebase.auth.GoogleAuthProvider(); const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
       (standalone ? auth.signInWithRedirect(p) : auth.signInWithPopup(p).catch(e => e.code === "auth/popup-blocked" ? auth.signInWithRedirect(p) : Promise.reject(e))).catch(fail); };
