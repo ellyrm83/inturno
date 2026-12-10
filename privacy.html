@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>InTurno – Informativa privacy</title>
+<script src="config.js"></script>
+<style>
+  :root { --bg:#f8f5f0; --card:#fff; --ink:#1d2433; --mut:#5b6474; --acc:#a63236; --line:#e6e1d8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: env(safe-area-inset-top) 0 40px; }
+  main { max-width: 760px; margin: 0 auto; padding: 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 18px 8px; margin:14px 0; }
+  h1 { font-size: 24px; margin: 8px 0 4px; } h2 { font-size: 18px; margin: 18px 0 6px; }
+  p, li { color: var(--ink); } .mut { color: var(--mut); font-size: 14px; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; margin: 8px 0 12px; }
+  th, td { text-align:left; vertical-align: top; border-bottom:1px solid var(--line); padding:7px 6px; } th { background:#f3eee6; }
+  a { color: var(--acc); } .btn { display:inline-block; background:var(--acc); color:#fff; border:0; border-radius:12px; padding:11px 16px; font-weight:600; font-size:15px; text-decoration:none; cursor:pointer; }
+  .ghost { background:#f2e3e3; color:var(--acc); } .row { display:flex; gap:10px; align-items:flex-start; }
+  .ok { color:#2f7a4a; font-weight:600; }
+  @media (max-width:560px) { table, tr, td, th { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+  <p><a class="btn ghost" href="./">← Torna a InTurno</a></p>
+
+  <div class="card" id="scelte">
+    <h2 style="margin-top:0">🔐 Le tue scelte</h2>
+    <p class="mut" id="stato">—</p>
+    <label class="row"><input type="checkbox" id="cond" style="margin-top:5px"> <span><b>Condivisione con i gruppi</b><br><span class="mut">Se la togli, da questo telefono non viene più condiviso niente (turni, statini, messaggi). Puoi riattivarla quando vuoi.</span></span></label>
+    <p class="mut" id="msg"></p>
+    <p class="mut">Le notifiche si attivano o disattivano da InTurno → Notifiche. Per scaricare i tuoi dati: Impostazioni → Backup e dati. Per cancellare l'account scrivi al contatto del punto 1.</p>
+  </div>
+
+  <div class="card">
+    <h1>Informativa privacy</h1>
+    <p class="mut">Ai sensi degli articoli 13 e 14 del Regolamento (UE) 2016/679 (GDPR) per chi utilizza InTurno, applicazione web gratuita e ad accesso su invito per l'organizzazione dei turni tra colleghi. Versione <span data-v></span>.</p>
+    <p>InTurno è un'iniziativa privata e senza scopo di lucro: non è un'applicazione aziendale, non è collegata al datore di lavoro degli utenti e non è usata per pubblicità, profilazione o vendita di dati.</p>
+
+    <h2>1. Titolare del trattamento</h2>
+    <p>Il titolare del trattamento è <b data-t></b>, persona fisica che ha realizzato e gestisce InTurno.</p>
+    <p>Per qualsiasi richiesta sulla privacy, compreso l'esercizio dei diritti, scrivere a: <a data-e></a>.</p>
+    <p>Non è stato nominato un Responsabile della protezione dei dati (DPO), perché non obbligatorio per questo tipo di trattamento.</p>
+
+    <h2>2. Dati trattati e loro origine</h2>
+    <p>I turni, le griglie mensili e le variazioni di orario sono documenti che il datore di lavoro distribuisce già a tutti i colleghi del reparto. InTurno li organizza esclusivamente per chi li ha già ricevuti: non rende visibile alcuna informazione che gli utenti non possiedano già per il proprio lavoro.</p>
+    <table>
+      <tr><th>Categoria</th><th>Esempi</th><th>Da chi proviene</th><th>Dove resta</th></tr>
+      <tr><td>Dati dell'account</td><td>nome, indirizzo email</td><td>dall'utente, alla registrazione</td><td>server (email visibile solo al titolare, mai agli altri utenti)</td></tr>
+      <tr><td>Turni e griglie</td><td>codici turno, orari, variazioni, ferie</td><td>dall'utente, che carica i documenti ricevuti dall'azienda</td><td>sul telefono; nei gruppi solo ciò che l'utente sceglie di condividere, cifrato</td></tr>
+      <tr><td>Statini</td><td>turno, orari, terminal, voli assegnati</td><td>dall'utente</td><td>sul telefono; condivisi solo se l'utente lo decide, cifrati</td></tr>
+      <tr><td>Comunicazioni tra utenti</td><td>bacheca, proposte di uscita, sondaggi, compleanni (solo giorno e mese)</td><td>dall'utente</td><td>nei gruppi scelti, cifrate</td></tr>
+      <tr><td>Dati retributivi</td><td>buste paga, stipendio, ferie maturate</td><td>dall'utente</td><td>solo sul telefono: non escono mai dal dispositivo</td></tr>
+      <tr><td>Dati tecnici</td><td>identificativo dell'account, iscrizione alle notifiche, email per l'accesso protetto</td><td>generati dall'app o inseriti dall'utente</td><td>server, in forma tecnica</td></tr>
+    </table>
+    <p>L'app non chiede né conserva sul server dati relativi alla salute. Le assenze (malattia, permessi per assistenza, ferie) restano sul telefono dell'utente e, se condivide i propri turni, nei gruppi compaiono solo come "assenza" generica, senza indicarne il motivo.</p>
+
+    <h2>3. Finalità e basi giuridiche</h2>
+    <table>
+      <tr><th>Finalità</th><th>Base giuridica (art. 6 GDPR)</th></tr>
+      <tr><td>Creare e gestire l'account, consentire l'accesso su invito</td><td>esecuzione del servizio richiesto dall'utente (lett. b)</td></tr>
+      <tr><td>Organizzare i propri turni, statini, ferie e stipendio sul proprio telefono</td><td>esecuzione del servizio richiesto (lett. b)</td></tr>
+      <tr><td>Condividere turni, statini, bacheca, proposte e compleanni con i gruppi scelti</td><td>consenso dell'utente (lett. a), revocabile in ogni momento</td></tr>
+      <tr><td>Inviare notifiche (stesso volo, inviti, bacheca, compleanni)</td><td>consenso dell'utente (lett. a), dato attivando le notifiche</td></tr>
+      <tr><td>Proteggere l'app da accessi non autorizzati</td><td>legittimo interesse del titolare alla sicurezza (lett. f)</td></tr>
+    </table>
+    <p>Il conferimento dei dati dell'account è necessario per usare l'app. Tutto il resto è facoltativo: chi non condivide nulla usa InTurno solo per sé. Non vengono prese decisioni automatizzate né fatta profilazione.</p>
+
+    <h2>4. Modalità del trattamento e sicurezza</h2>
+    <p>Tutto ciò che esce dal telefono è cifrato end-to-end: viene cifrato sul dispositivo e si può leggere solo sui dispositivi dei destinatari. Sui server restano solo dati illeggibili, anche per il titolare.</p>
+    <ul>
+      <li><b>Gruppi:</b> ogni gruppo ha una chiave segreta (AES-256) che esiste solo sui telefoni dei membri; la chiave passa da un membro all'altro chiusa con la chiave pubblica del destinatario (ECDH P-256).</li>
+      <li><b>Archivio personale online:</b> cifrato con una chiave personale presente solo sul telefono dell'utente e nel suo backup protetto da password.</li>
+      <li><b>Messaggi a singole persone</b> (proposte, statini inviati): cifrati per ciascun destinatario.</li>
+      <li><b>Notifiche:</b> il servizio che le inoltra riceve solo testi generici (es. "Un collega ha il tuo stesso volo"), mai nomi, voli o messaggi.</li>
+      <li><b>Accesso:</b> l'app si apre solo per gli indirizzi email autorizzati, con un codice inviato per email; l'uso richiede inoltre un account con email e password e l'approvazione del titolare.</li>
+      <li><b>Dati retributivi:</b> non escono mai dal telefono.</li>
+    </ul>
+    <p>Restano necessariamente leggibili sul server, per far funzionare l'app: il nome dell'utente, il nome dei gruppi e chi ne fa parte, le date dei messaggi in bacheca e i dati per gestire inviti e accessi.</p>
+
+    <h2>5. Destinatari e trasferimenti fuori dall'UE</h2>
+    <p>I dati non vengono venduti, ceduti o comunicati a terzi per loro finalità. Possono vederli, solo nella misura scelta dall'utente, gli altri membri dei gruppi a cui l'utente partecipa.</p>
+    <p>Per funzionare, l'app usa fornitori tecnici che agiscono come responsabili del trattamento e ricevono, salvo quanto indicato al punto 4, solo dati cifrati:</p>
+    <table>
+      <tr><th>Fornitore</th><th>Servizio</th><th>Dati</th></tr>
+      <tr><td>Google (Firebase)</td><td>account, archivio e scambio dei dati cifrati</td><td>email e nome dell'account; tutto il resto cifrato</td></tr>
+      <tr><td>Cloudflare</td><td>pubblicazione dell'app con accesso protetto; inoltro delle notifiche</td><td>indirizzo email per l'accesso protetto; notifiche con testo generico</td></tr>
+      <tr><td>Apple, Google, Mozilla (servizi push del telefono)</td><td>consegna delle notifiche al dispositivo</td><td>notifica con testo generico</td></tr>
+    </table>
+    <p>Alcuni di questi fornitori hanno sede negli Stati Uniti. I trasferimenti avvengono sulla base della decisione di adeguatezza della Commissione europea per l'EU-U.S. Data Privacy Framework (10 luglio 2023) e, in mancanza, delle clausole contrattuali tipo previste dai loro termini sul trattamento dei dati. L'app è distribuita dalla rete globale di Cloudflare: si tratta del solo codice dell'app, che non contiene dati degli utenti.</p>
+
+    <h2>6. Conservazione e cancellazione</h2>
+    <ul>
+      <li><b>Account e dati condivisi:</b> conservati finché l'account è attivo. Alla cancellazione dell'account vengono eliminati entro 30 giorni, salvo i messaggi cifrati già consegnati ad altri membri, che restano illeggibili sul server fino alla loro scadenza.</li>
+      <li><b>Dati sul telefono:</b> restano sul dispositivo finché l'utente non li cancella o non disinstalla l'app.</li>
+      <li><b>Accesso protetto:</b> l'email resta nell'elenco degli autorizzati finché l'utente usa l'app; viene tolta alla revoca dell'accesso.</li>
+    </ul>
+    <p>L'utente può chiedere in qualsiasi momento la cancellazione del proprio account e dei propri dati scrivendo al contatto del punto 1.</p>
+
+    <h2>7. Diritti dell'utente</h2>
+    <p>In qualsiasi momento l'utente può chiedere al titolare (articoli 15-22 GDPR): l'accesso ai propri dati e una copia; la rettifica dei dati inesatti; la cancellazione; la limitazione del trattamento; la portabilità (l'app permette già di scaricare un backup completo); l'opposizione al trattamento basato sul legittimo interesse.</p>
+    <p>Può inoltre revocare il consenso in qualsiasi momento, togliendo la condivisione qui sopra o disattivando le notifiche, senza che ciò renda illecito quanto fatto prima.</p>
+    <p>Le richieste si inviano al contatto del punto 1; la risposta arriva entro un mese. Resta il diritto di proporre reclamo al Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it" target="_blank" rel="noopener">garanteprivacy.it</a>).</p>
+
+    <h2>8. Colleghi che compaiono nelle griglie senza usare l'app</h2>
+    <p>Le griglie dei turni contengono anche i nomi di colleghi che non usano InTurno. Questi dati restano sul telefono dell'utente che ha caricato la griglia, ricevuta dall'azienda per il proprio lavoro, e non vengono pubblicati né inviati al server in chiaro.</p>
+    <p>Poiché il titolare non conosce né può contattare queste persone, l'informativa individuale richiederebbe uno sforzo sproporzionato (art. 14, par. 5, lett. b GDPR); la presente informativa è comunque consultabile su richiesta. Chi compare nelle griglie può esercitare i propri diritti scrivendo al contatto del punto 1.</p>
+
+    <h2>9. Dati salvati sul dispositivo</h2>
+    <p>InTurno salva i dati sul telefono (memoria locale del browser e database del dispositivo) solo per far funzionare il servizio richiesto: turni, impostazioni, chiavi di cifratura, accesso. Non usa cookie di profilazione né strumenti di statistica o pubblicità. Trattandosi di strumenti strettamente necessari, ai sensi dell'art. 122 del Codice privacy non richiedono consenso.</p>
+  </div>
+</main>
+<script>
+  (function () {
+    var P = Object.assign({ titolare: "", email: "", versione: "1" }, window.INTURNO_PRIVACY || {});
+    document.querySelectorAll("[data-t]").forEach(function (e) { e.textContent = P.titolare || "—"; });
+    document.querySelectorAll("[data-e]").forEach(function (e) { e.textContent = P.email || "—"; if (P.email) e.href = "mailto:" + P.email; });
+    document.querySelectorAll("[data-v]").forEach(function (e) { e.textContent = P.versione; });
+    var c = document.getElementById("cond"), st = document.getElementById("stato"), m = document.getElementById("msg");
+    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var rec = null; try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("inturno.consenso.") === 0) rec = JSON.parse(localStorage.getItem(k)); }); } catch (e) {}
+    st.textContent = rec ? "Informativa accettata il " + new Date(rec.quando).toLocaleString("it-IT") + " (versione " + rec.v + ")." : "Su questo telefono non risulta ancora accettata: la accetti al prossimo accesso.";
+    c.checked = get("inturno.condivisione") !== "no";
+    c.onchange = function () { try { localStorage.setItem("inturno.condivisione", c.checked ? "si" : "no"); } catch (e) {} m.innerHTML = c.checked ? '<span class="ok">✓ Condivisione attiva.</span> Torna a InTurno per aggiornare i gruppi.' : '<span class="ok">✓ Condivisione disattivata.</span> Da questo telefono non viene più condiviso niente. Per togliere anche quanto già condiviso, esci dai gruppi o scrivi al contatto del punto 1.'; };
+  })();
+</script>
+</body>
+</html>

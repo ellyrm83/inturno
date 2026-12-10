@@ -4015,7 +4015,7 @@ function openSettings(startSec) {
       ${ctSetHtml()}${contHtml()}`,
     uscite: () => `<div class="setsec"><b>🍽️ Le mie regole per uscire</b><p class="muted" style="font-size:12px">Valgono per le proposte di uscite.</p>${usciteHtml(SX.uscite, SX.margine)}</div>${pagaSec()}`,
     colori: () => `<div id="palbox">${palHtml()}</div>`,
-    sicurezza: () => lkPanelHtml(),
+    sicurezza: () => lkPanelHtml() + `<div class="setsec"><b>📄 Privacy</b><p class="muted" style="font-size:12px">Informativa completa, condivisione con i gruppi, i tuoi diritti.</p><a class="btn ghost" href="privacy.html">Apri informativa e scelte privacy</a></div>`,
     backup: () => bkHtml()
   })[sec];
   const col = () => {
@@ -4639,6 +4639,7 @@ function myPayload(g) {
 function publishSoon() { clearTimeout(CC.timer); CC.timer = setTimeout(publishMine, 1500); }
 async function publishMine() {
   if (!ST.db || !ST.uid || !P.name || !CC.live) return;
+  try { if (localStorage.getItem("inturno.condivisione") === "no") return; } catch (e) {} // consenso alla condivisione non dato o revocato
   // elenco nomi (solo il nome: serve per essere invitate nei gruppi)
   const dirJs = JSON.stringify({ nome: P.name });
   if (CC.last.dir !== dirJs) { try { await ST.db.doc("condivisi/" + ST.uid).set({ nome: P.name, aggiornato: new Date().toISOString() }); CC.last.dir = dirJs; } catch (e) { console.warn("elenco", e); } }
@@ -6477,6 +6478,26 @@ function startInviti(db, anchor) {
 }
 
 // ================= ACCESSO SU APPROVAZIONE =================
+// ---- consenso privacy: al primo accesso (e se cambia l'informativa), prima di usare l'app ----
+const PRIV = Object.assign({ titolare: "", email: "", versione: "1" }, window.INTURNO_PRIVACY || {});
+function consensoGate(db) {
+  const k = "inturno.consenso." + ST.uid; let ok = null; try { ok = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) {}
+  if (!PRIV.titolare || (ok && ok.v === PRIV.versione)) return Promise.resolve();
+  return new Promise(res => {
+    gateMsg(`<h2>👋 Benvenuto in InTurno</h2>
+      <p>InTurno è un'app privata e gratuita tra colleghi, gestita da <b>${esc(PRIV.titolare)}</b>. Non è un'app aziendale e non è collegata al datore di lavoro.</p>
+      <p>I tuoi dati sono <b>cifrati</b>: escono dal telefono solo se scegli di condividerli, e solo i colleghi dei tuoi gruppi possono leggerli. I dati dello stipendio non escono mai dal telefono.</p>
+      <p><a href="privacy.html" target="_blank" rel="noopener">📄 Leggi l'informativa completa</a></p>
+      <label class="row" style="gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="cs1" style="width:auto;margin-top:3px"> <span>Ho letto l'informativa e accetto le condizioni d'uso di InTurno. <i class="muted">(obbligatorio)</i></span></label>
+      <label class="row" style="gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="cs2" style="width:auto;margin-top:3px" checked> <span>Acconsento a condividere con i gruppi che sceglierò i turni, gli statini e i messaggi che deciderò di condividere. <i class="muted">(facoltativo, modificabile in ogni momento da Impostazioni → Sicurezza e privacy)</i></span></label>
+      <div class="stbtn" style="margin-top:12px"><button class="btn" id="csok">Entra in InTurno</button></div><p class="err" id="cserr"></p>`);
+    $("csok").onclick = async () => { if (!$("cs1").checked) { $("cserr").textContent = "Per usare InTurno serve accettare l'informativa."; return; }
+      const rec = { v: PRIV.versione, quando: new Date().toISOString(), condivisione: $("cs2").checked };
+      try { localStorage.setItem(k, JSON.stringify(rec)); localStorage.setItem("inturno.condivisione", rec.condivisione ? "si" : "no"); } catch (e) {}
+      try { await Promise.race([db.doc("consensi/" + ST.uid).set(rec), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} // registro anche nell'account (se le regole lo permettono)
+      res(); };
+  });
+}
 function gateMsg(html) { document.body.classList.add("locked"); $("gatebox").innerHTML = html; }
 function unlock() { document.body.classList.remove("locked"); }
 async function gate(db, user) {
@@ -6491,7 +6512,7 @@ async function gate(db, user) {
       if (snap.exists && snap.data().ok) {
         const ns = snap.data().cond !== true, prima = !!window.__noStat; window.__noStat = ns; try { localStorage.setItem("inturno.noStat", ns ? "1" : ""); } catch (e) {}
         if (done && prima !== ns) { setTimeout(() => location.reload(), 300); return; }
-        if (!done) { done = true; unlock(); setProfile(P.name || snap.data().nome); resolve(true); }
+        if (!done) { done = true; consensoGate(db).then(() => { unlock(); setProfile(P.name || snap.data().nome); resolve(true); }); }
         else unlock();
         return;
       }
@@ -6539,6 +6560,25 @@ async function showRequest(db) {
     catch (e) { $("gsend").disabled = false; $("gerr").textContent = "Non riesco a inviare la richiesta: riprova tra poco o chiedi a chi gestisce l'app."; }
   };
 }
+// ---- trasloco al nuovo indirizzo: email per il lucchetto e avviso a tutti (solo proprietaria) ----
+function trasBox(box, apps) {
+  const altri = apps.filter(a => a.id !== ST.uid), em = [...new Set(apps.map(a => String(a.d.email || "").trim().toLowerCase()).filter(e => /@/.test(e)))], senza = apps.filter(a => !/@/.test(String(a.d.email || ""))).map(a => a.d.nome || "?");
+  box.insertAdjacentHTML("beforeend", `<details class="more" style="margin-top:10px"><summary>📦 Trasloco alla nuova InTurno</summary>
+    <p class="muted" style="font-size:12px;margin-top:6px"><b>1.</b> Copia le email e incollale nella lista del lucchetto su Cloudflare (Access → Applicazioni → criterio «Persone autorizzate» → Includi → E-mail).</p>
+    <textarea readonly rows="4" style="width:100%;font-size:12px">${esc(em.join(", "))}</textarea>
+    <div class="stbtn"><button class="mini" id="trcopia">📋 Copia le ${em.length} email</button></div>
+    ${senza.length ? `<p class="muted" style="font-size:12px">Senza email registrata: ${esc(senza.join(", "))}. Chiedila a loro.</p>` : ""}
+    <p class="muted" style="font-size:12px;margin-top:8px"><b>2.</b> Quando la lista è pronta, avvisa tutti: arriva una notifica a chi le ha attive, gli altri vedono la barra appena aprono l'app.</p>
+    <div class="stbtn"><button class="mini" id="travv">📣 Avvisa tutti (${altri.length})</button></div><p class="muted" id="trmsg" style="font-size:12px"></p></details>`);
+  const m = t => { const e = box.querySelector("#trmsg"); if (e) e.innerHTML = t; };
+  box.querySelector("#trcopia").onclick = async () => { try { await navigator.clipboard.writeText(em.join(", ")); m("✓ Email copiate."); } catch (e) { const t = box.querySelector("textarea"); t.select(); m("Tieni premuto sul testo qui sopra e scegli Copia."); } };
+  box.querySelector("#travv").onclick = async b => { const bt = b.currentTarget; if (!bt.dataset.c) { bt.dataset.c = 1; bt.textContent = "Confermi? Tocca di nuovo"; return; } bt.disabled = true; m("Invio…");
+    try { if (!pushReady()) throw new Error("avvisi non attivi"); const tok = await pushToken(); if (!tok) throw new Error("accesso");
+      const r = await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ to: altri.map(a => a.id).slice(0, 50), tipo: "trasloco", msg: { t: "📦 InTurno cambia casa", b: "Apri InTurno e tocca «Passa alla nuova»: ti guido io, bastano 3 minuti." } }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.errore || "stato " + r.status);
+      m(`✓ Avviso inviato a ${j.inviati || 0} telefoni. Chi non ha le notifiche attive vedrà la barra aprendo l'app.`); }
+    catch (e) { bt.disabled = false; delete bt.dataset.c; bt.textContent = "📣 Riprova"; m("Non riuscito: " + esc(e.message || e)); } };
+}
 function startAdmin(db, user) {
   const box = $("admin"); box.classList.remove("hidden"); try { startInviti(db, box); } catch (e) { console.warn("inviti", e); }
   let reqs = [], apps = [];
@@ -6551,6 +6591,7 @@ function startAdmin(db, user) {
     box.innerHTML = `<h2>🔐 Richieste di accesso ${pend.length ? `<span class="badge">${pend.length}</span>` : ""}</h2>` +
       (pend.length ? pend.map(r => row(r.id, r.d.nome, `<br><span class="muted">${new Date(r.d.quando).toLocaleString("it-IT")}</span>`, `<button class="mini" data-ok="${r.id}">Approva</button> <button class="mini" data-no="${r.id}">Rifiuta</button>`)).join("") : `<p class="muted">Nessuna richiesta in attesa.</p>`) +
       (apps.length ? `<details style="margin-top:8px"><summary class="muted">Persone approvate (${apps.length})</summary>${apps.map(a => row(a.id, a.d.nome, `<div id="ug_${a.id}"></div>`, `<button class="mini" data-ugo="${a.id}" data-un="${esc(a.d.nome || "")}">＋ gruppo</button> <button class="mini" data-cnd="${a.id}" data-v="${a.d.cond === true ? 1 : 0}">${a.d.cond === true ? "✈️ Accesso completo" : "🕘 Solo orari"}</button> <button class="mini" data-rev="${a.id}">Revoca</button>`)).join("")}</details>` : "");
+    trasBox(box, apps);
     const nameOf = id => (reqs.find(r => r.id === id) || apps.find(a => a.id === id) || { d: {} }).d.nome || "";
     box.querySelectorAll("[data-nm]").forEach(el => el.textContent = nameOf(el.dataset.nm));
     box.querySelectorAll("[data-acc]").forEach(el => { const p = ps[el.dataset.acc]; const rq = reqs.find(r => r.id === el.dataset.acc) || apps.find(r => r.id === el.dataset.acc); el.textContent = (rq && rq.d.email) || (p && p.name) || ""; });
