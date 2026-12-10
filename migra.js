@@ -9,7 +9,9 @@
   const nuovoUrl = (M.nuovo || "").replace(/\/+$/, "");
   let nuovoOrigin = ""; try { nuovoOrigin = nuovoUrl ? new URL(nuovoUrl).origin : ""; } catch (e) {}
   const quiNuovo = !!nuovoOrigin && location.origin === nuovoOrigin;
-  const quiVecchio = !!nuovoOrigin && !quiNuovo && M.vecchi.includes(location.origin);
+  // fase di prova: il trasloco compare nella vecchia app solo a chi apre una volta il link con ?provatrasloco=1
+  let inProva = false; try { if (/[?&]provatrasloco=1/.test(location.search)) localStorage.setItem("inturno.provaTrasloco", "1"); inProva = !!localStorage.getItem("inturno.provaTrasloco"); } catch (e) {}
+  const quiVecchio = !!nuovoOrigin && !quiNuovo && M.vecchi.includes(location.origin) && (!M.prova || inProva);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const suHome = (() => { try { return !!(navigator.standalone || matchMedia("(display-mode: standalone)").matches); } catch (e) { return false; } })();
   // il tipo di telefono lo sceglie la persona (proposto quello riconosciuto): così la guida è quella giusta
