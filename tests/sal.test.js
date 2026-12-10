@@ -170,3 +170,11 @@ test("voce nuova in busta: aggiunta all'elenco con il suo valore e contata se di
   const x = api.SAL.cfg.tarExtra; vicino(x.length, 1, "solo la reperibilità è nuova"); vicino(api.nz(x[0].v), 25, "valore 25 €");
   const l0 = api.salMese(dic).lordo; x[0].q = "2"; vicino(api.salMese(dic).lordo - l0, 50, "2 × 25 €");
 });
+
+test("busta vera al posto della stima, e correzione imparata per i mesi dopo", () => {
+  const api = nuovo(), ott = mese(2026, 10, {}), nov = mese(2026, 11, {}), dic = mese(2026, 12, {}); aggiungi(api, ott, nov, dic);
+  const ms = api.salMonths(), so = api.salMese(ott).netto, sn = api.salMese(nov).netto, sd = api.salMese(dic).netto;
+  api.SAL.buste = { "2026-10": { netto: so + 40 }, "2026-11": { netto: sn + 60 } };
+  const vo = api.salVista(ott, ms); vicino(vo.a.netto, so + 40, "ottobre mostra il netto vero"); vicino(vo.stima.netto, so, "la stima resta per il confronto");
+  const vd = api.salVista(dic, ms); vicino(vd.cal.n, 2, "imparato da 2 buste"); vicino(vd.a.netto - sd, Math.min(60, Math.round(sd * 0.08)), "dicembre corretto della differenza tipica");
+});

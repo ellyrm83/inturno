@@ -301,6 +301,8 @@ body[data-tab=home] .topbar{display:none}
 .hgrp{margin:0 0 14px}.hgrp>span{display:block;font-size:14px;font-weight:600;color:var(--mut);padding:0 6px 8px}
 .hlist{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
 .hrow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px;border:0;border-top:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.hrow:first-child{border-top:0}.hrow:active{background:var(--accs)}
+.bvt{width:100%;border-collapse:collapse;font-size:13px}.bvt th,.bvt td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}.bvt .pos{color:#2f7a4a}.bvt .neg{color:#b3402f}.bvt td:nth-child(n+3){text-align:right;white-space:nowrap}
+.salver{font-size:12px;color:var(--mut);margin:4px 0 0}.salver.ok{color:#2f7a4a}
 .inbn{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#d33;color:#fff;font:600 12px/19px system-ui;font-style:normal;text-align:center}
 .inbl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .inbi{display:flex;gap:10px;align-items:flex-start;width:100%;padding:11px 12px;border:0;border-top:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.inbi:first-child{border-top:0}
@@ -5456,6 +5458,19 @@ function salProssimoAccredito(mesi, C, oggi) {
   for (const m of mesi || []) { const d = salPagaData(m, C); if (d < t0) continue; if (!best || d < best.d) best = { m, d, giorni: Math.round((d - t0) / 86400000) }; }
   return best;
 }
+// ---- busta vera al posto della stima, e correzione imparata dalle buste già arrivate ----
+// netto reale del mese: dalla busta caricata (o scritto a mano)
+function salReale(m) { try { const k = m.year + "-" + String(m.month).padStart(2, "0"), b = (SAL.buste || {})[k], MM = (SAL.mesi || {})[m.key] || {};
+  const n = nz(MM.nettoReale) || (b ? nz(b.netto) : 0); if (!(n > 0)) return null; return { netto: n, lordo: b && nz(b.lordo) > 0 ? nz(b.lordo) : 0, daBusta: !!(b && nz(b.netto) > 0), manuale: !!nz(MM.nettoReale) }; } catch (e) { return null; } }
+// di quanto sbagliava la stima nelle ultime buste arrivate (mediana, al massimo ±8%): si aggiunge alle stime dei mesi senza busta
+function salCalib(ms) { try { const diffs = [];
+  for (const mm of (ms || salMonths()).slice().reverse()) { if (diffs.length >= 6) break; const r = salReale(mm); if (!r) continue; const st = salMese(mm).netto; if (st > 0 && r.netto > 0 && Math.abs(r.netto - st) / st < 0.35) diffs.push(r.netto - st); }
+  if (diffs.length < 2) return { v: 0, n: diffs.length }; diffs.sort((a, b) => a - b); const md = diffs[Math.floor(diffs.length / 2)];
+  return { v: Math.round(md), n: diffs.length }; } catch (e) { return { v: 0, n: 0 }; } }
+function salVista(m, ms) { const stima = salMese(m), reale = salReale(m);
+  if (reale) return { a: Object.assign({}, stima, { netto: reale.netto, lordo: reale.lordo || stima.lordo }), stima, reale, cal: { v: 0, n: 0 } };
+  const cal = salCalib(ms), lim = stima.netto * 0.08, v = Math.max(-lim, Math.min(lim, cal.v)); cal.v = Math.round(v);
+  return { a: Object.assign({}, stima, { netto: stima.netto + cal.v }), stima, reale: null, cal }; }
 function salNettoBusta(m) { try { const b = (SAL.buste || {})[m.year + "-" + String(m.month).padStart(2, "0")]; return b && nz(b.netto) > 0 ? String(b.netto).replace(".", ",") : ""; } catch (e) { return ""; } }
 // parte netta di paga base e competenze (stessa proporzione tra lordo e netto, prima delle trattenute personali)
 // paga base netta = paga base meno la sua parte di contributi e tasse e meno le spese fisse (parcheggio, cessione del quinto…): quello che resta davvero
@@ -5607,6 +5622,14 @@ function salMonths() { return S.months.filter(m => m.month && P.name && findIn(m
 // ---------- PIN facoltativo ----------
 async function sha(t) { try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("inturno:" + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); } catch (e) { return "x" + t; } }
 // ---------- scheda ----------
+// le voci della busta vera del mese, al posto di quelle stimate
+function salVociVereHtml(m, V) { try { if (!V.reale || !V.reale.daBusta) return ""; const b = SAL.buste[m.year + "-" + String(m.month).padStart(2, "0")]; const rr = (b.righe || []).filter(r => nz(r.piu) || nz(r.meno)); if (!rr.length) return "";
+  const n = v => { const x = nz(v); return x ? eur(x) : ""; };
+  return `<details class="more" open><summary>🧾 Voci della busta vera (${rr.length})</summary><div class="saldet"><table class="bvt"><tr><th>Voce</th><th>Q.tà</th><th>Competenze</th><th>Trattenute</th></tr>${rr.map(r => `<tr><td>${esc(r.n || r.cod || "")}</td><td>${esc(r.q || "")}</td><td class="pos">${n(r.piu)}</td><td class="neg">${n(r.meno)}</td></tr>`).join("")}
+    <tr class="tot"><td colspan="2"><b>Netto</b></td><td colspan="2"><b>${eur(V.reale.netto)}</b></td></tr></table><p class="muted" style="font-size:12px">Dalla busta caricata. Le tariffe (€/h di notturni, festivi, allunghi, straordinari, mancati…) e le voci nuove sono già state aggiornate nelle tue impostazioni.</p></div></details>`; } catch (e) { return ""; } }
+function salLab(V, busta) { return V.reale ? `Busta di ${esc(busta)} · <b>netto reale</b> ${V.reale.daBusta ? "(dalla busta caricata)" : "(scritto a mano)"}` : `Busta di ${esc(busta)} · netto stimato`; }
+function salVerHtml(V) { if (V.reale) { const d = V.reale.netto - V.stima.netto; return `<p class="salver ok">✅ La stima è stata sostituita dalla busta vera. La stima era ${eur0(V.stima.netto)} (${d >= 0 ? "+" : "−"}${eur0(Math.abs(d))} rispetto al reale): questa differenza serve a migliorare le prossime stime.</p>`; }
+  return V.cal.v ? `<p class="salver">🧠 Stima corretta di ${V.cal.v > 0 ? "+" : "−"}${eur0(Math.abs(V.cal.v))} in base alle tue ultime ${V.cal.n} buste (di tanto sbagliava di solito).</p>` : (V.cal.n < 2 ? `<p class="salver">Più buste carichi, più la stima diventa precisa: ogni busta aggiorna tariffe, voci e correzione.</p>` : ""); }
 function renderSal() {
   const out = $("sal"); if (!out) return; salLoad();
   const C = SAL.cfg;
@@ -5630,18 +5653,19 @@ function renderSal() {
   else {
     const idx = ms.indexOf(m), MM = SAL.mesi[m.key] = SAL.mesi[m.key] || {};
     const today = new Date(); today.setHours(23, 59, 59, 0);
-    const prev = salMese(m, { noExtra: true }), all = salMese(m), fino = salMese(m, { fino: today, ora: salOra() });
+    const prev = salMese(m, { noExtra: true }), V = salVista(m, ms), all = V.a, fino = salMese(m, { fino: today, ora: salOra() });
     const busta = MESI_L[m.month - 1];
     // lo stipendio di una busta si paga il giorno indicato (di solito il 10) del mese successivo
     const pagaD = salPagaData(m, C);
     const pagaTxt = `💶 Pagamento il ${pagaD.getDate()} ${MESI_L[pagaD.getMonth()]} ${pagaD.getFullYear()}${pagaD.moved ? ` (anticipato: il ${pagaD.orig} cade di sabato, domenica o festivo)` : ""}`;
     const ob = nz(MM.obiettivo), tgt = ob || all.netto, pct = v => Math.max(0, Math.min(100, tgt ? v / Math.max(tgt, all.netto) * 100 : 0));
     const obTxt = salObBlock(all, m) + salAliqBlock(m);
-    const nx = salProssimoAccredito(ms, C, new Date()), nxNet = nx ? salMese(nx.m).netto : 0;
+    const nx = salProssimoAccredito(ms, C, new Date()), nxNet = nx ? salVista(nx.m, ms).a.netto : 0;
     const nxTxt = nx ? `<div class="salgate"><div class="gd"><b>${nx.d.getDate()}</b><small>${esc(MESI_L[nx.d.getMonth()].slice(0, 3))}</small></div><div class="gt"><b>Prossimo accredito · ${nx.giorni === 0 ? "oggi" : nx.giorni === 1 ? "domani" : "tra " + nx.giorni + " giorni"}</b><br>busta di ${esc(MESI_L[nx.m.month - 1])} · netto stimato <b>${eur0(nxNet)}</b></div></div>` : "";
     const warnPrev = all.prevM ? "" : `<p class="muted" style="font-size:13px;margin:0 0 8px;padding:8px;border:1px solid var(--line,#8886);border-radius:8px">⚠️ Manca il calendario di ${esc(MESI_L[(m.month + 10) % 12])}: le competenze della busta di ${esc(busta)} vengono da quei turni. Per ora allunghi, straordinari e mancati risultano a zero e notturni, festivi e buoni pasto li stimo dai turni di ${esc(busta)}. Caricalo dalla pagina Carica.</p>`;
     h += nxTxt + warnPrev + `<div class="salnav"><button class="mini" id="salp" ${idx <= 0 ? "disabled" : ""}>◀</button><b>${esc(MESI_L[m.month - 1])} ${m.year}</b><button class="mini" id="saln" ${idx >= ms.length - 1 ? "disabled" : ""}>▶</button></div>
-      <div class="salbig"><span class="muted">Busta di ${esc(busta)} · netto stimato</span><div class="muted" style="font-size:13px">${pagaTxt}</div><div class="salnum" id="salnet">${eur0(all.netto)}</div>
+      <div class="salbig"><span class="muted" id="sallab">${salLab(V, busta)}</span><div class="muted" style="font-size:13px">${pagaTxt}</div><div class="salnum" id="salnet">${eur0(all.netto)}</div>
+        <div id="salver">${salVerHtml(V)}</div>
         <div class="muted" style="font-size:13px;margin-top:4px" id="salcomp">${salCompoTxt(all)}</div>
         <div class="salbar" id="salbar">${salBar(all, fino, ob)}</div>
         <div class="salkpi" id="salkpi">${salKpiHtml(all, busta)}</div>
@@ -5650,14 +5674,15 @@ function renderSal() {
         <div class="muted" style="font-size:13px;margin-top:6px" id="salbuo">${salCompTxt(all)}</div>
         <div id="salobt">${obTxt}</div>
         <div class="fgrid" style="margin-top:8px"><div><label>🎯 Obiettivo netto del mese</label><input id="salob" inputmode="decimal" value="${esc(MM.obiettivo || "")}" placeholder="es. 1900"></div><div><label>Netto arrivato davvero</label><input id="salreal" inputmode="decimal" value="${esc(MM.nettoReale || salNettoBusta(m) || "")}" placeholder="dalla busta, quando arriva"></div></div>
-        <p class="muted" style="font-size:12px;margin:2px 0 0">Il numero grande è una <b>stima</b>. Quando carichi la busta di ${esc(busta)}, qui compare il netto che ti hanno pagato davvero e vedi di quanto la stima era giusta (puoi anche scriverlo a mano).</p>
-        ${nz(MM.nettoReale || salNettoBusta(m)) ? `<p class="muted" style="font-size:13px">Differenza con la stima: <b>${(nz(MM.nettoReale || salNettoBusta(m)) - all.netto >= 0 ? "+" : "") + eur(nz(MM.nettoReale || salNettoBusta(m)) - all.netto)}</b>${C.mode !== "dettagliato" && all.lordo ? ` · la tua percentuale netta reale è circa ${Math.round(nz(MM.nettoReale) / all.lordo * 100)}%` : ""}</p>` : ""}
+        <p class="muted" style="font-size:12px;margin:2px 0 0">${V.reale ? "Il numero grande è il netto <b>reale</b> della busta." : `Il numero grande è una <b>stima</b>. Quando carichi la busta di ${esc(busta)}, la stima viene <b>sostituita</b> dal netto vero, le voci si compilano da sole e la differenza serve a migliorare le stime dei mesi dopo (puoi anche scriverlo a mano).`}</p>
+        ${nz(MM.nettoReale || salNettoBusta(m)) ? `<p class="muted" style="font-size:13px">Differenza con la stima: <b>${(nz(MM.nettoReale || salNettoBusta(m)) - V.stima.netto >= 0 ? "+" : "") + eur(nz(MM.nettoReale || salNettoBusta(m)) - V.stima.netto)}</b>${C.mode !== "dettagliato" && all.lordo ? ` · la tua percentuale netta reale è circa ${Math.round(nz(MM.nettoReale) / all.lordo * 100)}%` : ""}</p>` : ""}
       </div>
       <div class="sec">${all.prevM ? "Competenze di " + esc(MESI_L[all.prevM.month - 1]) : "Competenze del mese prima"} · tocca un giorno per aggiungere ore in più</div><p class="muted" style="font-size:12px;margin:0 0 6px">Nella busta di ${esc(MESI_L[m.month - 1])} entrano la <b>paga base di ${esc(MESI_L[m.month - 1])}</b> e le <b>competenze dei turni del mese prima</b>: notturni, domeniche e festivi, allunghi, straordinari, mancati riposo e buoni pasto (1 per ogni turno di almeno ${esc(String(SET.buonoOre || 6))} ore)${all.prevM ? "" : " (carica anche il mese precedente)"}. Fino a ${hfx(all.soglia)} h di turno le ore in più sono allungo, oltre sono straordinario.</p><div class="salrows">${(all.prevRows || []).filter(r => (r.c && r.c.kind === "lavoro") || r.piu).map(r => {
         const wd = r.dt.toLocaleDateString("it-IT", { weekday: "short", day: "numeric" }), e = ((SAL.mesi[(all.prevM || {}).key] || {}).extra || {})[r.i + 1] || {};
         return `<details class="salrow" ${r.piu ? "open" : ""}><summary><span class="sd ${r.dt.getDay() === 0 || festivo(r.dt) ? "red" : ""}">${esc(wd)}</span><span>${r.c && r.c.kind === "lavoro" ? hhmm(r.c.start) + "–" + hhmm(r.c.end) : "riposo"}</span><span class="muted">${r.nott ? "🌙" + hfx(r.nott) + " " : ""}${r.buono ? "🍽️" : ""}${r.piu ? " +" + hfx(r.piu) + " h" : ""}${r.mr ? " 🔁 mancato riposo " + hfx(r.mr) + " h" : ""}</span></summary>
           ${salDayHtml(e, r, "sx" + (r.i + 1))}</details>`; }).join("")}</div>
-      <details class="more"><summary>📄 Dettaglio delle voci</summary><div class="saldet">${salDet(all, MM)}</div>
+      ${salVociVereHtml(m, V)}
+      <details class="more"><summary>📄 Dettaglio delle voci${V.reale ? " (come le stimava l'app)" : ""}</summary><div class="saldet">${salDet(all, MM)}</div>
         <div class="fgrid"><div><label>Altre competenze del mese</label><input data-mm="altreComp" inputmode="decimal" value="${esc(MM.altreComp || "")}" placeholder="0"></div><div><label>Altre trattenute del mese</label><input data-mm="altreTratt" inputmode="decimal" value="${esc(MM.altreTratt || "")}" placeholder="0"></div></div></details>`;
   }
   { const fb = salFissoBusta(m || null); if (fb || !(nz(C.fisso) > 400)) h += fb ? `<div class="salwarn">ℹ️ Paga fissa presa dall'ultima busta (${esc(MESI_L[+fb.k.slice(5) - 1])} ${fb.k.slice(0, 4)}): <b>${eur(fb.v)}</b> lordi (${fb.da === "retribuzione" ? "voce Retribuzione della busta" : "paga base, contingenza, scatti"}).${(fb.voci || []).length ? `<details style="margin:4px 0"><summary style="cursor:pointer">Da quali voci</summary>${fb.voci.map(x => `<div class="row" style="justify-content:space-between"><span>${esc(x.n)}</span><b>${eur(x.v)}</b></div>`).join("")}${fb.pt ? `<div class="row" style="justify-content:space-between"><span>× part-time ${String(fb.pt).replace(".", ",")}%</span><b>${eur(fb.v)}</b></div>` : ""}</details>` : ""}${Math.abs(salFisso(C, m) - fb.v) > 1 ? ` <b>Nel calcolo uso ${eur(salFisso(C, m))}</b> (${salFissoLivello(C) && fb.v < salFissoLivello(C) * 0.8 ? "il minimo del tuo livello, perché la cifra della busta è molto più bassa: se sei part-time o il livello è sbagliato, correggilo in Dati della busta paga" : "la cifra scritta in Dati della busta paga"}).` : ""} Le buste degli anni passati restano nell'archivio delle voci ma non entrano nel calcolo. Quando carichi la busta nuova, il prospetto si aggiorna da solo.</div>` : `<div class="salwarn err">⚠️ Manca la <b>retribuzione mensile fissa</b>: per questo lo stipendio stimato è troppo basso. Carica l'ultima busta paga oppure scrivila in ⚙️ Dati della busta paga → Retribuzione mensile lorda.</div>`; }
@@ -5672,7 +5697,7 @@ function renderSal() {
   out.innerHTML = h;
   // eventi
   if ($("salp")) { $("salp").onclick = () => { SALM = ms[ms.indexOf(m) - 1].key; renderSal(); }; $("saln").onclick = () => { SALM = ms[ms.indexOf(m) + 1].key; renderSal(); }; }
-  const live = SALLIVE = !m ? null : () => { const a = salMese(m), ob2 = nz((SAL.mesi[m.key] || {}).obiettivo); f = salMese(m, { fino: (() => { const t = new Date(); t.setHours(23, 59, 59, 0); return t; })(), ora: salOra() }); $("salwork").innerHTML = salLavTxt(f); $("salobt").innerHTML = salObBlock(a, m) + salAliqBlock(m); $("salbar").innerHTML = salBar(a, f, ob2); salTabLabel(); $("salnet").textContent = eur0(a.netto); if ($("salcomp")) $("salcomp").innerHTML = salCompoTxt(a); if ($("salkpi")) $("salkpi").innerHTML = salKpiHtml(a, MESI_L[m.month - 1]);
+  const live = SALLIVE = !m ? null : () => { const V2 = salVista(m, ms), a = V2.a, ob2 = nz((SAL.mesi[m.key] || {}).obiettivo); f = salMese(m, { fino: (() => { const t = new Date(); t.setHours(23, 59, 59, 0); return t; })(), ora: salOra() }); $("salwork").innerHTML = salLavTxt(f); $("salobt").innerHTML = salObBlock(a, m) + salAliqBlock(m); $("salbar").innerHTML = salBar(a, f, ob2); salTabLabel(); $("salnet").textContent = eur0(a.netto); if ($("sallab")) $("sallab").innerHTML = salLab(V2, MESI_L[m.month - 1]); if ($("salver")) $("salver").innerHTML = salVerHtml(V2); if ($("salcomp")) $("salcomp").innerHTML = salCompoTxt(a); if ($("salkpi")) $("salkpi").innerHTML = salKpiHtml(a, MESI_L[m.month - 1]);
     $("salbuo").innerHTML = salCompTxt(a); };
   out.querySelectorAll("input").forEach(i => { i.addEventListener("focus", () => SALT = true); i.addEventListener("blur", () => { SALT = false; }); });
   if ($("salfineok")) $("salfineok").onclick = async () => { const v = $("salfinet").value; if (!v) return; const t = new Date(), nm = findIn(m, P.name), i = t.getDate() - 1, c0 = nm && codesOf(m, nm)[i]; if (!c0 || c0.kind !== "lavoro") return;
