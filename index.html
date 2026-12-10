@@ -2545,7 +2545,7 @@ async function pushPing(uids, why, sig, msg) {
 }
 setTimeout(() => { try { if (pushReady() && NTF.seen.__off !== true && typeof Notification !== "undefined" && Notification.permission === "granted" && localStorage.getItem("inturno.pushSub") !== isoDay(new Date())) setTimeout(() => pushSubscribe().catch(() => {}), 8000); } catch (e) {} }, 0);
 // usata dalla guida del trasloco: chiede il permesso e iscrive il telefono agli avvisi
-window.inturnoNotifiche = async () => { let p = "default"; try { p = await Notification.requestPermission(); } catch (e) {} if (p !== "granted") return false; try { NTF.seen.__off = false; ntfSave(); } catch (e) {} try { await pushSubscribe(); } catch (e) {} return true; };
+window.inturnoNotifiche = async () => { let p = "default"; try { p = await Notification.requestPermission(); } catch (e) {} if (p !== "granted") return false; try { NTF.seen.__off = false; ntfSave(); } catch (e) {} try { await Promise.race([pushSubscribe(), new Promise(r => setTimeout(r, 8000))]); } catch (e) {} return true; }; // l'iscrivo agli avvisi continua anche se ci mette di più
 async function pushTest() {
   const m = $("pushtestmsg"), say = t => { if (m) m.innerHTML = t; };
   if (typeof Notification === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) { say(/iPhone|iPad/.test(navigator.userAgent) ? "Su iPhone le notifiche funzionano solo se apri InTurno <b>dall'icona sulla schermata Home</b> (Condividi → Aggiungi alla schermata Home), con iOS 16.4 o successivo." : "Questo browser non supporta le notifiche ad app chiusa."); return; }

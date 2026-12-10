@@ -276,7 +276,7 @@
       document.body.appendChild(ov); const m = t => { const e = ov.querySelector("#mgnm"); if (e) e.innerHTML = t; };
       ov.querySelector("[data-l]").onclick = () => ov.remove();
       ov.querySelector("[data-a]").onclick = async () => { if (typeof Notification === "undefined" || !("serviceWorker" in navigator)) { m(iOS ? "Su iPhone si attivano solo aprendo InTurno <b>dall'icona sulla schermata Home</b>: aprila da lì e riprova." : "Questo browser non supporta le notifiche: prova con Chrome."); return; }
-        m("Attivo…"); const r = window.inturnoNotifiche ? await window.inturnoNotifiche() : (await Notification.requestPermission()) === "granted";
+        m("Attivo…"); const r = window.inturnoNotifiche ? await Promise.race([window.inturnoNotifiche(), new Promise(ok => setTimeout(() => ok(Notification.permission === "granted"), 10000))]) : (await Notification.requestPermission()) === "granted";
         if (r) { try { localStorage.removeItem("inturno.notifDaAttivare"); } catch (e) {} m(`<span class="mgok">✓ Notifiche attive!</span>`); setTimeout(() => ov.remove(), 1500); }
         else m("Permesso non concesso: puoi attivarle più tardi da <b>Impostazioni → Notifiche</b>" + (iOS ? " (o dalle Impostazioni dell'iPhone → Notifiche → InTurno)." : ".")); }; }, 4000); }
 
