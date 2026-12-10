@@ -118,19 +118,20 @@
       const [fsr, au] = await Promise.all([t("https://firestore.googleapis.com/"), t("https://identitytoolkit.googleapis.com/")]);
       const d = document.createElement("p"); d.className = "muted"; d.style.cssText = "font-size:11px;margin-top:8px"; d.textContent = "Dettagli: fase " + window.__gstep + " · dati " + fsr + " · login " + au + " · errori " + ((window.__errs || []).slice(0, 3).join("; ") || "nessuno"); b.appendChild(d); })();
     document.getElementById("gretry").onclick = () => location.reload();
-    document.getElementById("gout").onclick = () => { auth.signOut().catch(() => {}).then(() => { try { Object.keys(localStorage).filter(k => k.startsWith("turni.")).forEach(k => localStorage.removeItem(k)); } catch (e) {} location.reload(); }); }; } catch (e) {} }, 12000);
+    document.getElementById("gout").onclick = () => { auth.signOut().catch(() => {}).then(() => location.reload()); }; } catch (e) {} }, 12000);
 
   let started = false;
   auth.onAuthStateChanged(async u => {
     if (!u) { whenDom(() => loginScreen()); return; }
     if (started) return; started = true; window.__gstep = "proprietaria";
     // la prima persona che entra diventa la proprietaria (approva le altre)
-    let ownerUid = null;
-    try {
-      const o = await Promise.race([fs.doc("config/owner").get(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 9000))]);
-      if (o.exists) ownerUid = o.data().uid;
-      else { await fs.doc("config/owner").set({ uid: u.uid, creato: new Date().toISOString() }); ownerUid = u.uid; }
-    } catch (e) { console.warn("owner", e); }
+    let ownerUid = null; const OK_OWN = "inturno.ownerUid";
+    // se lo so già da un'apertura precedente non aspetto la rete (segnale debole, risparmio energetico): lo ricontrollo in sottofondo
+    try { ownerUid = localStorage.getItem(OK_OWN) || null; } catch (e) {}
+    const leggiOwner = async ms => { const o = await Promise.race([fs.doc("config/owner").get(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+      if (o.exists) return o.data().uid; await fs.doc("config/owner").set({ uid: u.uid, creato: new Date().toISOString() }); return u.uid; };
+    if (ownerUid) leggiOwner(30000).then(v => { try { if (v && v !== ownerUid) { localStorage.setItem(OK_OWN, v); location.reload(); } } catch (e) {} }, () => {});
+    else { try { ownerUid = await leggiOwner(9000); try { localStorage.setItem(OK_OWN, ownerUid); } catch (e) {} } catch (e) { console.warn("owner", e); } }
     const names = {};
     const user = {
       isOwner: async () => ownerUid === u.uid,
