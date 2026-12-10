@@ -4964,7 +4964,7 @@ async function renderCC() {
       const gs = GUEST[g] || [];
       const cm = month(); const secs = cm ? [...new Set([...cm.sectorOf.values()])] : [];
       h += `<div class="gbox" style="border-color:${gColor(g)}"><div class="ph"><b style="font-size:16px">${gEmo(gd)} ${esc(gd.nome)}</b><span><button class="mini" id="gren">Rinomina</button> <button class="mini" id="gleave">${(gd.membri || []).length <= 1 ? "🗑️ Elimina gruppo" : "Esci"}</button></span></div>
-        <button class="btn orgbtn" id="gorg">🎉 Organizza con ${esc(gd.nome)}</button>
+        
         ${window.__isOwner ? `<p class="muted" style="font-size:12px;margin:4px 0">Per far entrare qualcuno di nuovo nell'app crea un invito in Home → 🎟️ Inviti e persone, poi aggiungilo al gruppo qui sotto, tra gli «Invitati che non sono ancora entrati».</p>` : ""}
         ${(() => { const attG = window.__isOwner ? (window.__invAttesa || []).filter(x => !x.d.usatoDa && invG(x.id).includes(g)) : [];
           const riga = (n, nota) => `<div class="req"><span><b>${esc(n)}</b>${nota ? ` <span class="muted" style="font-size:12px">${nota}</span>` : ""}</span></div>`;
@@ -5005,16 +5005,6 @@ async function renderCC() {
       <button class="btn" id="gok">Crea gruppo</button></div>`;
     let tipo = t0 || "lavoro"; $("gnewbox").querySelectorAll("[data-gt]").forEach(c => c.onclick = () => { tipo = c.dataset.gt; $("gnewbox").querySelectorAll("[data-gt]").forEach(x => x.classList.toggle("sel", x === c)); });
     $("gname").focus(); $("gok").onclick = async () => { const n = $("gname").value.trim(); if (!n) return; $("gok").disabled = true; try { await createGroup(n.slice(0, 40), tipo); } catch (e) { $("gnewbox").innerHTML = `<p class="err">Non riesco a creare il gruppo.</p>`; } }; }
-  // «Organizza con» il gruppo: apre l'agenda già filtrata su quel gruppo (solo i suoi membri), non il confronto con tutta la griglia
-  if ($("gorg")) $("gorg").onclick = () => {
-    const g = CC.sel, gd = CC.groups.get(g) || {}, m = month();
-    const attesa = (window.__invAttesa || []).filter(x => !x.d.usatoDa && invG(x.id).includes(g)).map(x => x.d.nome);
-    const fuori = [...(gd.invitati || []).map(u => nameOfU(u)), ...attesa].filter(Boolean).map(n => nome1(n));
-    AG.sel = g; AG.day = null;
-    showTab("ag"); renderAg(); window.scrollTo(0, 0);
-    const conTurni = m ? agPeople(m).length : 0;
-    if (!conTurni) ntfToast(fuori.length ? `${fuori.join(", ")} non ${fuori.length > 1 ? "sono" : "è"} ancora nel gruppo: i loro turni compariranno qui appena entrano e li condividono.` : "Nessuno del gruppo ha ancora condiviso i turni.");
-  };
   if ($("gsec")) { const g = CC.sel, m = month();
     const drawSec = () => { const sec = $("gsec").value, q = ($("gsecq").value || "").toLowerCase(); const have = new Set(GUEST[g] || []);
       const list = [...m.people.keys()].filter(n => m.sectorOf.get(n) === sec && n.toLowerCase().includes(q) && !matchName(P.name || "", n)).slice(0, 60);
@@ -5039,7 +5029,9 @@ async function renderCC() {
 
 
 // ================= AGENDA SOCIALE =================
-const AG = { sel: "auto", day: null };
+const AG = { sel: "auto", gs: [], day: null };
+// uno o più gruppi scelti nelle uscite: "auto" = tutti, "io" = solo io, altrimenti i gruppi in AG.gs
+const agGid = () => AG.sel !== "auto" && AG.sel !== "io" && AG.gs.length === 1 ? AG.gs[0] : "";
 let EVP = []; try { EVP = JSON.parse(localStorage.getItem("turni.eventi") || "[]") || []; } catch {}
 async function saveEvP() { try { localStorage.setItem("turni.eventi", JSON.stringify(EVP)); } catch {} try { if (ST.col) await ST.col.doc("eventi").set({ v: EVP }); } catch {} }
 function allEvents() {
@@ -5050,7 +5042,7 @@ function allEvents() {
 }
 function agPeople(m) { // [{nome, label}] persone del gruppo scelto presenti nel mese
   let gids = [];
-  try { const myG = CC.mine.filter(g => CC.groups.has(g)); gids = AG.sel === "auto" ? myG : AG.sel === "io" ? [] : [AG.sel]; } catch {}
+  try { const myG = CC.mine.filter(g => CC.groups.has(g)); gids = AG.sel === "auto" ? myG : AG.sel === "io" ? [] : AG.gs.filter(g => myG.includes(g)); } catch {}
   const names = [];
   for (const g of gids) { try { groupMembers(g).forEach(x => names.push(x.d.nome)); } catch {} (GUEST[g] || []).forEach(n => names.push(n)); }
   const me = findIn(m, P.name || "");
@@ -5061,8 +5053,8 @@ function renderAg() {
   const out = $("ag"); if (!out) return;
   const m = month();
   let myG = []; try { myG = CC.mine.filter(g => CC.groups.has(g)); } catch {}
-  if (AG.sel !== "auto" && AG.sel !== "io" && !myG.includes(AG.sel)) AG.sel = "auto";
-  const chips = `<div class="gchips"><span class="gchip ${AG.sel === "auto" ? "on" : ""}" data-ags="auto">👥 Tutti i miei gruppi</span>${myG.map(g => `<span class="gchip ${AG.sel === g ? "on" : ""}" data-ags="${g}" style="background:${gColor(g)}">${gEmo(CC.groups.get(g))} ${esc(CC.groups.get(g).nome)}</span>`).join("")}<span class="gchip ${AG.sel === "io" ? "on" : ""}" data-ags="io">🙋 Solo io</span></div>`;
+  AG.gs = (AG.gs || []).filter(g => myG.includes(g)); if (AG.sel === "gruppi" && !AG.gs.length) AG.sel = "auto";
+  const chips = `<div class="gchips"><span class="gchip ${AG.sel === "auto" ? "on" : ""}" data-ags="auto">👥 Tutti i miei gruppi</span>${myG.map(g => `<span class="gchip ${AG.sel === "gruppi" && AG.gs.includes(g) ? "on" : ""}" data-ags="${g}" style="background:${gColor(g)}">${gEmo(CC.groups.get(g))} ${esc(CC.groups.get(g).nome)}</span>`).join("")}<span class="gchip ${AG.sel === "io" ? "on" : ""}" data-ags="io">🙋 Solo io</span></div>${myG.length > 1 ? `<p class="muted" style="font-size:12px;margin:2px 0 6px">Tocca uno o più gruppi: uso i turni delle persone dei gruppi scelti.</p>` : ""}`;
   if (!m || !m.month) { out.innerHTML = `<h2>📅 La mia agenda</h2>${chips}<div class="empty">${PEOPLE_SVG}<b>Carica la tua griglia turni</b><span class="muted">Dal calendario dei mesi in alto (⬆). Poi qui vedrai giorno per giorno con chi puoi incastrarti.</span></div>`; bindAgChips(out); return; }
   const me = findIn(m, P.name || "");
   if (!me) { out.innerHTML = `<h2>📅 La mia agenda</h2>${chips}
@@ -5186,11 +5178,14 @@ function drawPlanRes() {
       <b>${esc((pl.n > 1 ? sd(r.start) + " → " + sd(e) : sd(r.start)).replace(/^./, x => x.toUpperCase()))}</b>
       ${r.pay ? `<span class="pill">💰 dopo la paga</span> ` : ""}${r.soft.length ? `<div class="muted">↪︎ saltando: ${esc(r.soft.join(", "))}</div>` : ""}<div class="muted">${r.fer ? r.need.map(x => `${x.name === pl.who[0] ? "a te" : "a " + esc(nome1(x.name))} ${x.f} ${x.f === 1 ? "giorno" : "giorni"} di ferie (${x.days.map(sd).join(", ")})`).join(" · ").replace(/^/, "Servono: ") : "✨ Nessun giorno di ferie: siete tutti già liberi"}${r.unk ? " · alcuni turni non sono ancora noti, da verificare" : ""}</div>
       <div class="stbtn" style="margin-top:6px">${wa(`${pl.kind === "gita" ? "Gita" : "Viaggio"} ${pl.n > 1 ? "da " + sd(r.start) + " a " + sd(e) : sd(r.start)}?${r.fer ? " " + r.need.map(x => `${nome1(x.name)} dovrebbe prendere ${x.f} ${x.f === 1 ? "giorno" : "giorni"} di ferie`).join(", ") + "." : " Siamo tutti già liberi!"} Che ne dite? ✈️`)}<button class="mini" data-plev="${k}">📌 Metti in agenda</button></div></div>`; }).join("");
-  box.querySelectorAll("[data-plev]").forEach(b => b.onclick = () => { const r = pl.res[+b.dataset.plev]; const gid = AG.sel !== "auto" && AG.sel !== "io" ? AG.sel : "";
+  box.querySelectorAll("[data-plev]").forEach(b => b.onclick = () => { const r = pl.res[+b.dataset.plev]; const gid = agGid();
     addEvent({ data: isoDay(r.start), ora: "", titolo: `${pl.kind === "gita" ? "🧺 Gita" : "✈️ Viaggio"}${pl.n > 1 ? " (" + pl.n + " giorni)" : ""}`, giorni: pl.n }, gid); b.textContent = "In agenda ✓"; b.disabled = true; });
 }
 
-function bindAgChips(out) { out.querySelectorAll("[data-ags]").forEach(c => c.onclick = () => { AG.sel = c.dataset.ags; renderAg(); }); }
+function bindAgChips(out) { out.querySelectorAll("[data-ags]").forEach(c => c.onclick = () => { const v = c.dataset.ags;
+  if (v === "auto" || v === "io") { AG.sel = v; AG.gs = []; }
+  else { const gs = AG.sel === "gruppi" ? AG.gs.slice() : []; const k = gs.indexOf(v); if (k >= 0) gs.splice(k, 1); else gs.push(v); AG.gs = gs; AG.sel = gs.length ? "gruppi" : "auto"; }
+  AG.day = null; renderAg(); }); }
 function renderAgDay(m, me, mine, ppl, pc, i, evs) {
   const box = $("agday"), D = m.days, iso = isoOf(m, i);
   const st = c => !c ? "—" : c.kind === "lavoro" ? `${hhmm(c.start)}–${hhmm(c.end)}` : c.kind === "riposo" ? (c.pred ? "riposo (previsto)" : "riposo") : c.kind === "ignoto" ? "turno non ancora noto" : c.label;
@@ -5207,10 +5202,10 @@ function renderAgDay(m, me, mine, ppl, pc, i, evs) {
     h += `<div class="sec">Cosa potete fare</div>` + (acts.length ? acts.map(x => `<div class="act"><span>${OUT[x.a].label} ${x.okAll ? '<span class="pill" style="background:var(--rest);color:var(--restink)">tutti ✓</span>' : `<span class="muted">con ${x.okWho.map(nome1).join(", ")}</span>`}</span><span class="stbtn">${wa(`${OUT[x.a].label.replace(/^\S+\s/, "")} ${dl}? ${x.okAll ? "Siamo tutti liberi" : "Siamo liberi io e " + x.okWho.map(nome1).join(", ")} 😊`)}<button class="mini" data-agadd="${x.a}">📌</button></span></div>`).join("")
       : `<p class="muted">Oggi niente incastri con le persone scelte.</p>`);
   }
-  h += `<details class="more"><summary>➕ Aggiungi un evento a mano</summary><div class="fgrid"><div class="full"><label>Cosa</label><input id="evt" placeholder="es. Cena da Mario"></div><div><label>Ora</label><input type="time" id="evo"></div><div><label>Con</label><select id="evg"><option value="">Solo io</option>${(() => { try { return CC.mine.filter(g => CC.groups.has(g)).map(g => `<option value="${g}" ${AG.sel === g ? "selected" : ""}>${esc(CC.groups.get(g).nome)}</option>`).join(""); } catch { return ""; } })()}</select></div></div><button class="btn" id="evsave" style="margin-top:8px">Salva in agenda</button></details></div>`;
+  h += `<details class="more"><summary>➕ Aggiungi un evento a mano</summary><div class="fgrid"><div class="full"><label>Cosa</label><input id="evt" placeholder="es. Cena da Mario"></div><div><label>Ora</label><input type="time" id="evo"></div><div><label>Con</label><select id="evg"><option value="">Solo io</option>${(() => { try { return CC.mine.filter(g => CC.groups.has(g)).map(g => `<option value="${g}" ${agGid() === g ? "selected" : ""}>${esc(CC.groups.get(g).nome)}</option>`).join(""); } catch { return ""; } })()}</select></div></div><button class="btn" id="evsave" style="margin-top:8px">Salva in agenda</button></details></div>`;
   box.innerHTML = h;
   $("agx").onclick = () => { AG.day = null; renderAg(); };
-  const gDefault = AG.sel !== "auto" && AG.sel !== "io" ? AG.sel : "";
+  const gDefault = agGid();
   box.querySelectorAll("[data-agadd]").forEach(b => b.onclick = () => { const a = b.dataset.agadd; const ore = { colazione: "08:30", pranzo: "13:00", aperitivo: "19:00", cena: "20:30", pub: "21:30", giornata: "" }; addEvent({ data: iso, ora: ore[a], titolo: OUT[a].label, tipo: a }, gDefault); });
   $("evsave").onclick = () => { const t = $("evt").value.trim(); if (!t) { $("evt").focus(); return; } addEvent({ data: iso, ora: $("evo").value, titolo: t }, $("evg").value); };
 }
