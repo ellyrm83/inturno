@@ -6,7 +6,7 @@ const { creaAmbiente, mese } = require("./engine");
 const CFG = { fisso: 1650, pagaOra: 10, soglia: 8, percNott: 50, percAll: 25, percStr: 30, percDom: 0, percFest: 0, mode: "semplice", nettoPerc: 72 };
 const vicino = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, (msg || "") + ` atteso ${b}, trovato ${a}`);
 
-function nuovo() { const api = creaAmbiente({ cfg: CFG }); return api; }
+function nuovo() { const api = creaAmbiente({ cfg: Object.assign({ compPrima: true }, CFG) }); return api; } // i test storici usano la regola M−1
 function aggiungi(api, ...mesi) { mesi.forEach(m => { api.S.months.push(m); api.SAL.mesi[m.key] = api.SAL.mesi[m.key] || {}; }); }
 
 test("turno di 6 ore normale: nessun allungo, solo notturno 20-21", () => {
@@ -182,4 +182,9 @@ test("busta vera al posto della stima, e correzione imparata per i mesi dopo", (
 test("malattia del mese della busta, maggiorazioni del mese prima", () => {
   const api = nuovo(), ott = mese(2026, 10, { 4: "@20:00-23:00", 12: "MAL", 13: "MAL" }), nov = mese(2026, 11, { 2: "MAL" }); aggiungi(api, ott, nov);
   const a = api.salMese(nov); vicino(a.compM.month, 10, "competenze di novembre da ottobre"); vicino(a.nott, 3, "notti di ottobre"); vicino(a.mal, 1, "malattia: il giorno di novembre, non quelli di ottobre");
+});
+
+test("regola di prova: tutto del mese della busta", () => {
+  const api = creaAmbiente({ cfg: CFG }), ott = mese(2026, 10, { 4: "@20:00-23:00" }), nov = mese(2026, 11, { 2: "@20:00-22:00" }); aggiungi(api, ott, nov);
+  const a = api.salMese(nov); vicino(a.compM.month, 11, "competenze di novembre"); vicino(a.nott, 2, "notti di novembre");
 });
