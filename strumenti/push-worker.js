@@ -60,6 +60,42 @@ async function invia(sub, env, msg) {
   return r.status;
 }
 
+// ---- lucchetto Cloudflare Access: aggiunge email alla lista «Persone autorizzate» ----
+async function lucchetto(env, emails, ammessi) {
+  if (!env.CF_TOKEN) throw new Error("manca il segreto CF_TOKEN nel servizio avvisi");
+  const cf = async (u, o = {}) => { const r = await fetch("https://api.cloudflare.com/client/v4" + u, { ...o, headers: { Authorization: "Bearer " + env.CF_TOKEN, "Content-Type": "application/json" } }); const j = await r.json().catch(() => ({})); if (!j.success) throw new Error((j.errors && j.errors[0] && j.errors[0].message) || "Cloudflare " + r.status); return j.result; };
+  const acc = env.CF_ACCOUNT || ((await cf("/accounts"))[0] || {}).id; if (!acc) throw new Error("account Cloudflare non trovato");
+  const host = (env.CF_DOMAIN || ammessi.find(o => /pages\.dev$/.test(o)) || "").replace(/^https?:\/\//, "");
+  const app = (await cf(`/accounts/${acc}/access/apps`)).find(a => String(a.domain || "").replace(/\/.*$/, "") === host || (a.self_hosted_domains || []).includes(host));
+  if (!app) throw new Error("applicazione del lucchetto non trovata per " + host);
+  const pl = (app.policies || []).find(x => x.decision === "allow") || (app.policies || [])[0]; if (!pl) throw new Error("criterio non trovato");
+  let base = `/accounts/${acc}/access/policies/${pl.id}`, pol; try { pol = await cf(base); } catch (e) { base = `/accounts/${acc}/access/apps/${app.id}/policies/${pl.id}`; pol = await cf(base); }
+  const gia = new Set((pol.include || []).filter(r => r.email).map(r => String(r.email.email).toLowerCase())), nuove = emails.filter(e => !gia.has(e));
+  if (nuove.length) {
+    const corpo = { name: pol.name, decision: pol.decision, include: (pol.include || []).concat(nuove.map(e => ({ email: { email: e } }))), exclude: pol.exclude || [], require: pol.require || [] };
+    ["session_duration", "approval_required", "isolation_required", "purpose_justification_required", "precedence"].forEach(k => { if (pol[k] != null) corpo[k] = pol[k]; });
+    await cf(base, { method: "PUT", body: JSON.stringify(corpo) });
+  }
+  return { aggiunte: nuove.length, gia: emails.length - nuove.length, totale: gia.size + nuove.length };
+}
+const EMAIL_OK = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+const normC = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+// pagina pubblica dell'invito: fuori dal lucchetto, la persona scrive solo la sua email
+const PAGINA = `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Invito a InTurno</title>
+<style>body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#f6f1ea;color:#2b2420;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.c{background:#fff;border-radius:18px;padding:26px 22px;max-width:380px;width:88%;box-shadow:0 6px 24px #0001}h1{font-size:22px;margin:0 0 6px}p{line-height:1.45;color:#5a504a}
+label{display:block;font-weight:600;margin:14px 0 6px}input{width:100%;box-sizing:border-box;font-size:17px;padding:12px;border:1px solid #d8cfc6;border-radius:12px}
+#c{font-family:ui-monospace,monospace;letter-spacing:2px;text-transform:uppercase}button{width:100%;margin-top:16px;font-size:17px;padding:13px;border:0;border-radius:12px;background:#b3261e;color:#fff;font-weight:600}
+.err{color:#b3261e;min-height:1.2em}.ok{background:#eaf5ec;border-radius:12px;padding:12px;color:#22543d}</style></head><body><div class="c">
+<h1>🎟️ Benvenuto in InTurno</h1><p>Hai ricevuto un invito. Scrivi la tua email: ti servirà subito dopo per ricevere il codice di accesso.</p>
+<form id="f"><label for="e">La tua email</label><input id="e" type="email" autocomplete="email" autocapitalize="none" required placeholder="nome@esempio.it">
+<label for="c">Codice invito</label><input id="c" maxlength="7" autocomplete="off" required><button id="b">Continua</button><p class="err" id="m"></p></form></div>
+<script>const q=new URLSearchParams(location.search),c=document.getElementById("c"),e=document.getElementById("e"),m=document.getElementById("m"),b=document.getElementById("b");c.value=(q.get("c")||"").toUpperCase();
+document.getElementById("f").onsubmit=async ev=>{ev.preventDefault();m.textContent="";b.disabled=true;b.textContent="Un momento…";
+try{const r=await fetch(location.pathname,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({c:c.value,email:e.value})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.errore||"Non riuscito");
+document.querySelector(".c").innerHTML='<h1>✅ Fatto!</h1><div class="ok">Adesso si apre InTurno.<br><br>1. Scrivi di nuovo <b>'+e.value.replace(/[<>&]/g,"")+'</b><br>2. Ti arriva per email un <b>codice di 6 cifre</b>: inseriscilo<br>3. Crea il tuo account e tocca <b>«Entra con il codice»</b></div><p><a href="'+j.vai+'">Se non si apre da sola, tocca qui</a></p>';
+setTimeout(()=>location.href=j.vai,6000);}catch(x){m.textContent=x.message;b.disabled=false;b.textContent="Continua";}};</script></body></html>`;
+
 export default {
   async fetch(req, env) {
     // ORIGIN può contenere più indirizzi separati da virgola (vecchio e nuovo durante il trasloco): risponde solo a quelli
@@ -68,6 +104,27 @@ export default {
     const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
     const out = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...cors, "Content-Type": "application/json" } });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    const via = new URL(req.url).pathname.replace(/\/$/, "");
+    if (via === "/benvenuto" && req.method === "GET") return new Response(PAGINA, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+    if (via === "/benvenuto" && req.method === "POST") {
+      const ip = req.headers.get("CF-Connecting-IP") || "?", kip = "ip:" + ip + ":" + Math.floor(Date.now() / 3600e3), n = parseInt((await env.SUBS.get(kip)) || "0", 10);
+      if (n >= 15) return out({ errore: "Troppi tentativi: riprova tra un'ora." }, 429); await env.SUBS.put(kip, String(n + 1), { expirationTtl: 7200 });
+      let b = {}; try { b = await req.json(); } catch (e) {}
+      const c = normC(b.c), email = String(b.email || "").trim().toLowerCase();
+      if (!EMAIL_OK(email)) return out({ errore: "Controlla l'email: sembra scritta male." }, 400);
+      const rec = c.length === 6 ? JSON.parse((await env.SUBS.get("inv:" + c)) || "null") : null;
+      if (!rec || rec.scade <= Date.now()) return out({ errore: "Codice non valido o scaduto. Chiedine uno nuovo a chi ti ha invitato." }, 400);
+      if (rec.email && rec.email !== email) return out({ errore: "Questo codice è già stato usato con un'altra email." }, 400);
+      if (!rec.email) {
+        try { await lucchetto(env, [email], ammessi); } catch (e) { return out({ errore: "Non riesco a sbloccare l'accesso adesso: riprova tra poco." }, 502); }
+        rec.email = email; rec.quando = Date.now(); await env.SUBS.put("inv:" + c, JSON.stringify(rec), { expiration: Math.max(Math.floor(rec.scade / 1000), Math.floor(Date.now() / 1000) + 120) });
+        const own = await env.SUBS.get("owner");
+        if (own) { const msg = { t: "🎟️ " + (rec.nome || "Una persona") + " ha aperto l'invito", b: email + " è sbloccata nel lucchetto. Ora crea l'account.", apri: "inv" };
+          const l = JSON.parse((await env.SUBS.get("s:" + own)) || "[]"); for (const s of l) { try { await invia(s, env, msg); } catch (e) {} } }
+      }
+      const app = (await env.SUBS.get("app")) || ammessi.find(o => /pages\.dev$/.test(o)) || ammessi[0];
+      return out({ ok: true, vai: app.replace(/\/$/, "") + "/?invito=" + c });
+    }
     if (req.method !== "POST") return out({ ok: true, servizio: "InTurno avvisi" });
     const path = new URL(req.url).pathname.replace(/\/$/, "");
     let uid; try { uid = await verificaToken((req.headers.get("Authorization") || "").replace(/^Bearer /, ""), projectId); } catch (e) { return out({ errore: "non autorizzato" }, 401); }
@@ -87,35 +144,30 @@ export default {
       const ora = "r:" + uid + ":" + Math.floor(Date.now() / 3600e3), n = parseInt((await env.SUBS.get(ora)) || "0", 10);
       if (n >= 60) return out({ errore: "troppi avvisi, riprova più tardi" }, 429);
       await env.SUBS.put(ora, String(n + 1), { expirationTtl: 7200 });
-      const m0 = body.msg, msg = m0 && typeof m0.t === "string" ? { t: m0.t.slice(0, 60), b: String(m0.b || "").slice(0, 120) } : null; let inviati = 0, iscritti = 0, ultimo = "";
+      const m0 = body.msg, msg = m0 && typeof m0.t === "string" ? { t: m0.t.slice(0, 60), b: String(m0.b || "").slice(0, 120), apri: /^[a-z]{1,12}$/.test(m0.apri || "") ? m0.apri : undefined } : null; let inviati = 0, iscritti = 0, ultimo = "";
       for (const u of to) { const l = await leggi(u), vivi = []; iscritti += l.length;
         for (const s of l) { let st = 0; try { st = await invia(s, env, msg); } catch (e) { st = 0; ultimo = String(e && e.message || e).slice(0, 80); } if (st && (st < 200 || st >= 300)) ultimo = "stato " + st; if (st === 404 || st === 410) continue; vivi.push(s); if (st >= 200 && st < 300) inviati++; }
         if (vivi.length !== l.length) await env.SUBS.put(chiave(u), JSON.stringify(vivi)); }
       return out(body.prova === true ? { ok: true, inviati, iscritti, ultimo } : { ok: true, inviati });
     }
     // lucchetto Cloudflare: la proprietaria aggiunge le email delle persone autorizzate (serve il segreto CF_TOKEN)
-    if (path === "/accesso") {
+    // solo la proprietaria: sblocco manuale e sincronizzazione dei codici invito attivi
+    if (path === "/accesso" || path === "/inviti-sync") {
       const own = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/config/owner`, { headers: { Authorization: req.headers.get("Authorization") || "" } }).then(r => r.json()).catch(() => ({}));
       if (!own.fields || !own.fields.uid || own.fields.uid.stringValue !== uid) return out({ errore: "solo la proprietaria" }, 403);
-      if (!env.CF_TOKEN) return out({ errore: "manca il segreto CF_TOKEN nel servizio avvisi" }, 500);
-      const emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(e => String(e).trim().toLowerCase()).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))].slice(0, 100);
+      await env.SUBS.put("owner", uid);
+      if (path === "/inviti-sync") {
+        if (typeof body.app === "string" && ammessi.includes(body.app.replace(/\/$/, ""))) await env.SUBS.put("app", body.app.replace(/\/$/, ""));
+        const vivi = new Map((Array.isArray(body.inviti) ? body.inviti : []).map(x => [normC(x.c), x]).filter(([c, x]) => c.length === 6 && +x.scade > Date.now()));
+        const lista = await env.SUBS.list({ prefix: "inv:" }), aperti = {};
+        for (const k of lista.keys) { const c = k.name.slice(4); if (!vivi.has(c)) await env.SUBS.delete(k.name); }
+        for (const [c, x] of vivi) { const prima = JSON.parse((await env.SUBS.get("inv:" + c)) || "null") || {}; const rec = { nome: String(x.nome || "").slice(0, 50), scade: +x.scade, email: prima.email || "", quando: prima.quando || 0 };
+          if (rec.email) aperti[c] = rec.email; await env.SUBS.put("inv:" + c, JSON.stringify(rec), { expiration: Math.max(Math.floor(rec.scade / 1000), Math.floor(Date.now() / 1000) + 120) }); }
+        return out({ ok: true, codici: vivi.size, aperti });
+      }
+      const emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(e => String(e).trim().toLowerCase()).filter(EMAIL_OK))].slice(0, 100);
       if (!emails.length) return out({ errore: "nessuna email valida" }, 400);
-      const cf = async (u, o = {}) => { const r = await fetch("https://api.cloudflare.com/client/v4" + u, { ...o, headers: { Authorization: "Bearer " + env.CF_TOKEN, "Content-Type": "application/json" } }); const j = await r.json().catch(() => ({})); if (!j.success) throw new Error((j.errors && j.errors[0] && j.errors[0].message) || "Cloudflare " + r.status); return j.result; };
-      try {
-        const acc = env.CF_ACCOUNT || ((await cf("/accounts"))[0] || {}).id; if (!acc) throw new Error("account Cloudflare non trovato");
-        const host = (env.CF_DOMAIN || ammessi.find(o => /pages\.dev$/.test(o)) || "").replace(/^https?:\/\//, "");
-        const app = (await cf(`/accounts/${acc}/access/apps`)).find(a => String(a.domain || "").replace(/\/.*$/, "") === host || (a.self_hosted_domains || []).includes(host));
-        if (!app) throw new Error("applicazione del lucchetto non trovata per " + host);
-        const pl = (app.policies || []).find(x => x.decision === "allow") || (app.policies || [])[0]; if (!pl) throw new Error("criterio non trovato");
-        let base = `/accounts/${acc}/access/policies/${pl.id}`, pol; try { pol = await cf(base); } catch (e) { base = `/accounts/${acc}/access/apps/${app.id}/policies/${pl.id}`; pol = await cf(base); }
-        const gia = new Set((pol.include || []).filter(r => r.email).map(r => String(r.email.email).toLowerCase())), nuove = emails.filter(e => !gia.has(e));
-        if (nuove.length) {
-          const corpo = { name: pol.name, decision: pol.decision, include: (pol.include || []).concat(nuove.map(e => ({ email: { email: e } }))), exclude: pol.exclude || [], require: pol.require || [] };
-          ["session_duration", "approval_required", "isolation_required", "purpose_justification_required", "precedence"].forEach(k => { if (pol[k] != null) corpo[k] = pol[k]; });
-          await cf(base, { method: "PUT", body: JSON.stringify(corpo) });
-        }
-        return out({ ok: true, aggiunte: nuove.length, gia: emails.length - nuove.length, totale: gia.size + nuove.length });
-      } catch (e) { return out({ errore: String(e.message || e).slice(0, 160) }, 502); }
+      try { return out({ ok: true, ...(await lucchetto(env, emails, ammessi)) }); } catch (e) { return out({ errore: String(e.message || e).slice(0, 160) }, 502); }
     }
     return out({ errore: "percorso sconosciuto" }, 404);
   },

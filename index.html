@@ -1776,6 +1776,10 @@ async function inbSegna(ids, letto) { try { const set = new Set(ids), l = (await
 async function inbSvuota() { try { await inbTx("readwrite", st => { st.clear(); }); } catch (e) {} inbBadge(); }
 async function inbBadge() { const l = await inbAll(); INB.n = l.filter(x => !x.letto).length; document.querySelectorAll("[data-inbn]").forEach(e => { e.textContent = INB.n ? String(INB.n) : ""; e.classList.toggle("hidden", !INB.n); });
   const r = document.querySelector('.hrow[data-go="ntf"] .hx span'); if (r) r.textContent = INB.n ? `${INB.n} da leggere` : "Tutte lette · avvisi e impostazioni"; try { if (navigator.setAppBadge) INB.n ? navigator.setAppBadge(INB.n) : navigator.clearAppBadge(); } catch (e) {} }
+// apertura da notifica: casella notifiche, oppure inviti (proprietaria)
+function apriDa(x) { const vai = () => { if (document.body.classList.contains("locked")) return setTimeout(vai, 700); try { if (x === "inv" && window.__isOwner) showTab("inv"); else inbPanel(); } catch (e) {} }; vai(); }
+try { const q = new URLSearchParams(location.search).get("apri"); if (q) { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]apri=[^&]*/, "").replace(/^&/, "?")); setTimeout(() => apriDa(q), 800); } } catch (e) {}
+try { navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.apri) apriDa(e.data.apri); }); } catch (e) {}
 try { navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.inbox) { inbBadge(); if (document.body.dataset.tab === "pan" && $("inbl")) inbPanel(); } }); } catch (e) {}
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") inbBadge(); });
 const inbQuando = ms => { const d = new Date(ms), oggi = new Date(), ieri = new Date(Date.now() - 864e5), hm = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -2676,13 +2680,13 @@ async function pushUnsub() { try { const r = await navigator.serviceWorker.ready
 const PUSHQ = { last: (() => { try { return JSON.parse(localStorage.getItem("inturno.pushLast") || "{}"); } catch { return {}; } })() };
 // avviso alla proprietaria (anche ad app chiusa): non richiede che chi lo manda abbia le notifiche attive
 async function pushToOwner(t, b) { try { if (!PUSH.url) return; const o = await firebase.firestore().doc("config/owner").get(); const ow = o.exists && o.data().uid; if (!ow || ow === ST.uid) return; const tok = await pushToken(); if (!tok) return;
-  await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ to: [ow], tipo: "acc", msg: { t, b } }) }); } catch (e) {} }
+  await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ to: [ow], tipo: "acc", msg: { t, b, apri: "inv" } }) }); } catch (e) {} }
 async function pushOwner(why) { try { const o = await firebase.firestore().doc("config/owner").get(); if (o.exists && o.data().uid) pushPing([o.data().uid], why); } catch (e) {} }
 async function pushPing(uids, why, sig, msg) {
   if (!pushReady() || !uids || !uids.length) return;
   if (sig != null) { if (PUSHQ.last[why] === sig) return; PUSHQ.last[why] = sig; try { localStorage.setItem("inturno.pushLast", JSON.stringify(PUSHQ.last)); } catch {} }
   const to = [...new Set(uids)].filter(u => u && u !== ST.uid).slice(0, 50); if (!to.length) return;
-  try { const tok = await pushToken(); if (!tok) return; await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ to, tipo: String(why).split(":")[0], msg: pushGenerico(why) }) }); } catch (e) {}
+  try { const tok = await pushToken(); if (!tok) return; await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ to, tipo: String(why).split(":")[0], msg: msg || pushGenerico(why) }) }); } catch (e) {}
 }
 setTimeout(() => { try { if (pushReady() && NTF.seen.__off !== true && typeof Notification !== "undefined" && Notification.permission === "granted" && localStorage.getItem("inturno.pushSub") !== isoDay(new Date())) setTimeout(() => pushSubscribe().catch(() => {}), 8000); } catch (e) {} }, 0);
 // usata dalla guida del trasloco: chiede il permesso e iscrive il telefono agli avvisi
@@ -6595,7 +6599,9 @@ const normCode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const fmtScad = ms => new Date(ms).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 let URL_CODE = ""; try { URL_CODE = normCode(new URLSearchParams(location.search).get("invito")); if (URL_CODE) sessionStorage.setItem("turni.invito", URL_CODE); else URL_CODE = sessionStorage.getItem("turni.invito") || ""; } catch {}
 const invFirst = d => { let n = String((d && (d.nome || d.nota)) || "").trim(); if (!n) return ""; if (n.includes(",")) n = n.split(",").slice(1).join(" ").trim() || n; return n.toLowerCase().split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" "); };
-const invMsg = (c, scade, d) => `Ciao${invFirst(d) ? " " + invFirst(d) : ""}! 😊\nTi invito su InTurno, l'app per incastrare turni, impegni e uscite.\n\n👉 Apri questo link: ${APP_URL}?invito=${c}\n1. Crea il tuo account (email e una password a tua scelta)\n2. Tocca «Entra con il codice»: il codice ${fmtCode(c)} è già inserito\n\n🔒 Il codice è personale e vale una sola volta, entro ${fmtScad(scade)}. Non inoltrarlo.`;
+// con il lucchetto Cloudflare (nuovo indirizzo) l'invito passa dalla pagina pubblica del servizio avvisi, che sblocca l'email da sola
+const INV_LUCC = () => { try { return /\.pages\.dev$/.test(location.hostname) && window.INTURNO_PUSH && INTURNO_PUSH.url ? INTURNO_PUSH.url.replace(/\/$/, "") + "/benvenuto" : ""; } catch (e) { return ""; } };
+const invMsg = (c, scade, d) => `Ciao${invFirst(d) ? " " + invFirst(d) : ""}! 😊\nTi invito su InTurno, l'app per incastrare turni, impegni e uscite.\n\n${INV_LUCC() ? `👉 Apri questo link: ${INV_LUCC()}?c=${c}\n1. Scrivi la tua email e tocca Continua\n2. Ti arriva per email un codice di 6 cifre: inseriscilo\n3. Crea il tuo account (la stessa email e una password a tua scelta) e tocca «Entra con il codice»: il codice ${fmtCode(c)} è già inserito` : `👉 Apri questo link: ${APP_URL}?invito=${c}\n1. Crea il tuo account (email e una password a tua scelta)\n2. Tocca «Entra con il codice»: il codice ${fmtCode(c)} è già inserito`}\n\n🔒 Il codice è personale e vale una sola volta, entro ${fmtScad(scade)}. Non inoltrarlo.`;
 async function prefillFromCode(db) {
   if (!URL_CODE) return; try { const iv = await db.doc("inviti/" + URL_CODE).get(); const el = $("gname"); if (iv.exists && iv.data().nome && el && !el.value) el.value = iv.data().nome; } catch {}
 }
@@ -6663,14 +6669,13 @@ function startInviti(db, anchor) {
     const card = x => `<div class="invcard ${fresh.has(x.id) ? "new" : ""}">
         <div class="ph"><span><b>${who(x) ? esc(who(x)) : "Invito"}</b>${fresh.has(x.id) ? ` <span class="badge">nuovo</span>` : ""}<br><span class="muted" style="font-size:12px">⏳ valido fino a ${esc(fmtScad(x.d.scade))}</span></span><span class="invcode">${fmtCode(x.id)}</span></div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${wa(invMsg(x.id, x.d.scade, x.d), "mini wa", "🟢 WhatsApp")}<button class="mini" data-ics="${x.id}">📤 Condividi</button><button class="mini" data-icc="${x.id}">📋 Copia</button><button class="mini" data-icv="${x.id}">👁 Messaggio</button><button class="mini" data-icx="${x.id}">✕ Annulla</button></div>
-        <div class="row" style="gap:6px;margin-top:6px;align-items:center">${x.d.email ? `<span class="muted" style="font-size:12px">🔒 ${esc(x.d.email)}</span><button class="mini" data-icl="${x.id}">Sblocca di nuovo</button>` : `<input type="email" id="icle_${x.id}" placeholder="Email per il lucchetto" autocapitalize="none" style="flex:1;font-size:13px"><button class="mini" data-icl="${x.id}">🔒 Sblocca</button>`}</div><p class="muted" id="iclm_${x.id}" style="font-size:12px"></p>
+        ${(window.__invAperti || {})[x.id] ? `<p class="muted" style="font-size:12px;margin:6px 0 0">🔓 Ha aperto l'invito con ${esc(window.__invAperti[x.id])}: sbloccata, ora deve creare l'account.</p>` : ""}
         <div class="invmsg hidden" id="icm_${x.id}"></div></div>`;
     ib.innerHTML = `<h2>🎟️ Codici invito</h2>
       <p class="muted">Un codice = una persona. Chi lo usa entra subito, senza aspettare la tua approvazione; dopo il primo uso il codice non vale più. Puoi sempre revocare l'accesso dalle persone approvate.</p>
       <details class="more" ${act.length ? "" : "open"} id="icform"><summary><b>➕ Crea nuovi inviti</b></summary>
         <div class="fgrid" style="margin-top:6px">
           <div class="full"><label>Nome e cognome (come nei turni, facoltativo)</label><input type="text" id="icnome" placeholder="es. Rossi Mario" maxlength="50" autocomplete="off"></div>
-          <div class="full"><label>Email della persona (la sblocco nel lucchetto)</label><input type="email" id="icmail" placeholder="es. mario.rossi@gmail.com" autocomplete="off" autocapitalize="none"></div>
           <div><label>Quanti codici</label><select id="icn"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
           <div class="full"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" id="iccond" style="width:auto;margin-top:3px"> <span><b>Accesso completo</b> (statini con i voli)<br><span class="muted" style="font-size:12px">Senza spunta la persona condivide e vede gli statini <b>solo con gli orari</b> (turno, inizio, fine, pausa, terminal): niente numeri di volo né note, e in bacheca niente volo. Con la spunta vede anche i voli. Puoi cambiarlo quando vuoi da "Persone approvate".</span></span></label></div>
           <div><label>Validità</label><select id="icdur"><option value="24">24 ore</option><option value="48" selected>48 ore</option><option value="168">7 giorni</option><option value="720">30 giorni</option></select></div>
@@ -6682,15 +6687,13 @@ function startInviti(db, anchor) {
       ${exp.length ? `<details class="more"><summary>⌛ Scaduti (${exp.length})</summary>${exp.map(x => `<div class="req"><span><span style="font-family:monospace">${fmtCode(x.id)}</span> <span class="muted">${esc(who(x))}</span></span><span><button class="mini" data-icr="${x.id}">Rinnova</button> <button class="mini" data-icx="${x.id}">✕</button></span></div>`).join("")}</details>` : ""}`;
     $("icnew").onclick = async () => {
       const bt = $("icnew"); bt.disabled = true; $("icerr").textContent = "";
-      const email = ($("icmail") ? $("icmail").value : "").trim().toLowerCase(); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $("icerr").textContent = "L'email non sembra giusta."; bt.disabled = false; return; }
-      if (email) { $("icerr").textContent = "🔒 Sblocco l'email nel lucchetto…"; try { await lucchettoAggiungi([email]); $("icerr").textContent = ""; } catch (e) { $("icerr").textContent = "⚠️ Lucchetto non aggiornato: " + (e.message || e) + ". Il codice lo creo lo stesso."; } }
-      const nome = $("icnome").value.trim().toUpperCase().slice(0, 50), n = nome || email ? 1 : (+$("icn").value || 1), h = +$("icdur").value || 48, cond = !!($("iccond") && $("iccond").checked);
+      const nome = $("icnome").value.trim().toUpperCase().slice(0, 50), n = nome ? 1 : (+$("icn").value || 1), h = +$("icdur").value || 48, cond = !!($("iccond") && $("iccond").checked);
       try {
         fresh = new Set();
         for (let i = 0; i < n; i++) {
           let c = ""; for (let k = 0; k < 5; k++) { const t = newCode(); const ex = await db.doc("inviti/" + t).get(); if (!ex.exists) { c = t; break; } }
           if (!c) throw new Error("codice");
-          await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + h * 3600e3, usatoDa: null, nome, nota: nome, cond, email: email || "" });
+          await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + h * 3600e3, usatoDa: null, nome, nota: nome, cond });
           fresh.add(c);
         }
       } catch (e) { $("icerr").textContent = "Non riesco a creare il codice: riprova."; bt.disabled = false; }
@@ -6700,13 +6703,10 @@ function startInviti(db, anchor) {
     ib.querySelectorAll("[data-ics]").forEach(b => b.onclick = () => share(X(b.dataset.ics), b));
     ib.querySelectorAll("[data-icc]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icc); try { await navigator.clipboard.writeText(invMsg(x.id, x.d.scade, x.d)); b.textContent = "Copiato ✓"; } catch { b.textContent = fmtCode(x.id); } });
     ib.querySelectorAll("[data-icv]").forEach(b => b.onclick = () => { const x = X(b.dataset.icv), el = $("icm_" + x.id); el.textContent = invMsg(x.id, x.d.scade, x.d); el.classList.toggle("hidden"); });
-    ib.querySelectorAll("[data-icl]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icl), inp = $("icle_" + x.id), msg = $("iclm_" + x.id), e = (inp ? inp.value : x.d.email || "").trim().toLowerCase();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { msg.textContent = "Scrivi un'email valida."; return; } b.disabled = true; msg.textContent = "Sblocco…";
-      try { const j = await lucchettoAggiungi([e]); if (!x.d.email) try { await db.doc("inviti/" + x.id).update({ email: e }); } catch (er) {} msg.textContent = j.aggiunte ? "✓ Sbloccata: ora può aprire il link." : "✓ Era già sbloccata."; } catch (er) { msg.textContent = "Non riuscito: " + (er.message || er); } b.disabled = false; });
     ib.querySelectorAll("[data-icx]").forEach(b => b.onclick = async () => { if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma"; return; } try { await db.doc("inviti/" + b.dataset.icx).delete(); } catch {} });
     ib.querySelectorAll("[data-icr]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icr); b.disabled = true; try { const c = newCode(); await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + 48 * 3600e3, usatoDa: null, nome: x.d.nome || "", nota: x.d.nota || "", cond: x.d.cond === true, gruppi: x.d.gruppi || [] }); await db.doc("inviti/" + x.id).delete(); fresh = new Set([c]); } catch { b.disabled = false; } });
   };
-  db.collection("inviti").onSnapshot(s => { list = s.docs.map(d => ({ id: d.id, d: d.data() })); window.__invAttesa = list; draw(); invGruppiFai(db, list); invEntrati(list); try { if (document.body.dataset.tab === "cc") renderCC(); } catch (e) {} }, () => {});
+  db.collection("inviti").onSnapshot(s => { list = s.docs.map(d => ({ id: d.id, d: d.data() })); window.__invAttesa = list; invSync(list, draw); draw(); invGruppiFai(db, list); invEntrati(list); try { if (document.body.dataset.tab === "cc") renderCC(); } catch (e) {} }, () => {});
   draw();
 }
 
@@ -6714,6 +6714,13 @@ function startInviti(db, anchor) {
 async function lucchettoAggiungi(emails) { const tok = await pushToken(); if (!tok || !PUSH.url) throw new Error("servizio non raggiungibile");
   const r = await fetch(PUSH.url.replace(/\/$/, "") + "/accesso", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ emails }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.errore || "stato " + r.status); return j; }
+// i codici attivi vanno al servizio avvisi, così la pagina pubblica dell'invito può riconoscerli e sbloccare l'email
+let INV_SIG = "";
+async function invSync(list, ridisegna) { if (!INV_LUCC()) return; const att = (list || []).filter(x => !x.d.usatoDa && x.d.scade > Date.now()).map(x => ({ c: x.id, nome: x.d.nome || "", scade: x.d.scade }));
+  const sig = JSON.stringify(att); if (sig === INV_SIG) return; INV_SIG = sig;
+  try { const tok = await pushToken(); if (!tok) { INV_SIG = ""; return; } const r = await fetch(PUSH.url.replace(/\/$/, "") + "/inviti-sync", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ inviti: att, app: location.origin }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) { INV_SIG = ""; return; } window.__invAperti = j.aperti || {}; if (ridisegna) ridisegna(); } catch (e) { INV_SIG = ""; } }
+setInterval(() => { if (window.__isOwner && window.__invAttesa && document.visibilityState === "visible") { INV_SIG = ""; invSync(window.__invAttesa); } }, 120000);
 // avviso sul telefono della proprietaria quando qualcuno entra con un suo codice (non dipende dal telefono di chi entra)
 function invEntrati(list) { let v = {}; try { v = JSON.parse(localStorage.getItem("inturno.invEntrati") || "{}") || {}; } catch (e) {}
   const nuovi = (list || []).filter(x => x.d && x.d.usatoDa && !v[x.id] && (Date.now() - Date.parse(x.d.usatoIl || 0) < 7 * 864e5));
