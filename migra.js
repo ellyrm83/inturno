@@ -11,7 +11,9 @@
   const quiNuovo = !!nuovoOrigin && location.origin === nuovoOrigin;
   // fase di prova: il trasloco compare nella vecchia app solo a chi apre una volta il link con ?provatrasloco=1
   let inProva = false; try { if (/[?&]provatrasloco=1/.test(location.search)) localStorage.setItem("inturno.provaTrasloco", "1"); inProva = !!localStorage.getItem("inturno.provaTrasloco"); } catch (e) {}
-  const quiVecchio = !!nuovoOrigin && !quiNuovo && M.vecchi.includes(location.origin) && (!M.prova || inProva);
+  // in prova lo vede anche la proprietaria (window.__isOwner arriva dopo l'accesso)
+  const vecchioBase = !!nuovoOrigin && !quiNuovo && M.vecchi.includes(location.origin);
+  let quiVecchio = vecchioBase && (!M.prova || inProva);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const suHome = (() => { try { return !!(navigator.standalone || matchMedia("(display-mode: standalone)").matches); } catch (e) { return false; } })();
   // il tipo di telefono lo sceglie la persona (proposto quello riconosciuto): così la guida è quella giusta
@@ -91,7 +93,7 @@
         } catch (e) { m(e && e.code === "declined" ? "Salvataggio annullato: tocca di nuovo il pulsante e scegli dove salvare il file." : "Non sono riuscita a creare il file: riprova."); } }; };
     const s3 = () => { step(4, `<h3>2 · Apri la nuova InTurno e salvala sulla Home</h3>
         <p class="mgok">✓ File salvato.</p>
-        <p>Ora tocca il pulsante: la nuova InTurno si apre ${iOS ? "in <b>Safari</b>" : "nel browser"} (<b>${nuovoTxt}</b>). Se ti chiede la tua email, scrivila e inserisci il codice che ti arriva.</p>
+        <p>Ora tocca il pulsante: la nuova InTurno si apre ${iOS ? "in <b>Safari</b>" : "nel browser"} (<b>${nuovoTxt}</b>).</p>
         <p>Poi <b>salvala sulla schermata Home</b>, così:</p>${istrHome()}
         <div class="mgbtns"><button class="btn ghost" data-b>Indietro</button><button class="btn" data-o>Apri la nuova InTurno</button></div>
         <p class="muted" style="font-size:12px">Dopo, torna qui dalla vecchia icona per l'ultimo passo.</p>`);
@@ -279,7 +281,8 @@
 
   // ---------- avviso in alto sulla vecchia app ----------
   if (quiVecchio && fatto()) chiusa();
-  if (quiVecchio && !fatto()) {
+  if (vecchioBase && !quiVecchio && !fatto()) { let n = 0; const t = setInterval(() => { if (window.__isOwner) { clearInterval(t); quiVecchio = true; mostraBar(); } else if (++n > 60) clearInterval(t); }, 1000); }
+  function mostraBar() {
     const bar = () => {
       if (document.getElementById("mgbar")) return;
       const d = document.createElement("div"); d.id = "mgbar";
@@ -289,4 +292,5 @@
     };
     if (document.body) bar(); else addEventListener("DOMContentLoaded", bar);
   }
+  if (quiVecchio && !fatto()) mostraBar();
 })();
