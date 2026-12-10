@@ -133,7 +133,6 @@
       ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-n]").onclick = s2; };
     const s2 = () => { step(2, `<h3>Prima di partire</h3>
         <ol class="mgsteps"><li>Quando tocchi <b>Avanti</b> si apre la nuova InTurno e ci <b>entri già con il tuo account</b>: non serve rimettere email e password.</li>
-        <li>Se compare una pagina che chiede la tua email, scrivila e inserisci il codice che ti arriva per email.</li>
         <li>Se il telefono chiede di consentire una finestra, tocca <b>Consenti</b>.</li>
         <li>Non chiudere questa pagina finché non vedi <b>✓ Fatto</b>.</li></ol>
         <div class="mgbtns"><button class="btn ghost" data-b>Indietro</button><button class="btn" data-n>Avanti: apri il nuovo indirizzo</button></div>`);
