@@ -70,7 +70,7 @@
       ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-n]").onclick = s1t; };
     const s1t = () => { step(2, sceltaTel() + `<div class="mgbtns"><button class="btn ghost" data-b>Indietro</button></div>`); ov.querySelector("[data-b]").onclick = s1; legaTel(ov, s2); };
     const s2 = () => { step(3, `<h3>1 · Salva i tuoi dati</h3>
-        <p>Scegli una password (almeno 6 caratteri) per proteggere il file. <b>Ti servirà tra un minuto</b> per riaprirlo nella nuova app: scegline una che ricordi.</p>
+        <p>Inventa adesso una password (almeno 6 caratteri) per proteggere il file. <b>Non è quella del tuo account</b>: serve solo per il trasloco e <b>ti servirà tra un minuto</b> per riaprire il file nella nuova app.</p>
         <div class="mgpw"><input type="password" id="mgp1" placeholder="Password" autocomplete="new-password"><input type="password" id="mgp2" placeholder="Ripeti la password" autocomplete="new-password"></div>
         <p class="muted" style="font-size:12px">Quando tocchi il pulsante si apre la finestra di condivisione: scegli <b>${iOS ? "Salva su File" : "Salva / Download"}</b> e poi <b>Salva</b>.</p>
         <div class="mgmsg" id="mgm"></div>
@@ -80,7 +80,10 @@
       ov.querySelector("[data-s]").onclick = async () => { const p1 = ov.querySelector("#mgp1").value, p2 = ov.querySelector("#mgp2").value;
         if (p1.length < 6) return m("Scegli una password di almeno 6 caratteri."); if (p1 !== p2) return m("Le due password non coincidono.");
         m("Preparo il file…");
-        try { const data = await window.bkEncrypt(await window.bkCollect(true), p1); const dl = window.dlFallback();
+        try { const o = await window.bkCollect(true);
+          // dentro il file (cifrato con la password) viaggia anche l'accesso: nella nuova app non servono email e password
+          try { const u = firebase.auth().currentUser; if (u) { o.au = u.toJSON(); o.auk = (window.INTURNO_FIREBASE || {}).apiKey || ""; } } catch (e) {}
+          const data = await window.bkEncrypt(o, p1); const dl = window.dlFallback();
           await dl.save({ filename: `InTurno-trasloco-${new Date().toISOString().slice(0, 10)}.json`, data, mimeType: "application/json" });
           salvato = true; try { localStorage.setItem("inturno.ultimoBackup", new Date().toISOString()); } catch (e) {} s3();
         } catch (e) { m(e && e.code === "declined" ? "Salvataggio annullato: tocca di nuovo il pulsante e scegli dove salvare il file." : "Non sono riuscita a creare il file: riprova."); } }; };
@@ -96,7 +99,7 @@
         <p>Apri la nuova InTurno <b>dalla nuova icona</b> sulla schermata Home: ti accoglie una guida.</p>
         <div class="mgfig"><b class="ic">📂</b><span>Tocca <b>Scegli il file</b> e prendi <b>InTurno-trasloco</b> da ${iOS ? "File" : "Download"}.</span></div>
         <div class="mgfig"><b class="ic">🔑</b><span>Scrivi la <b>stessa password</b> di prima.</span></div>
-        <div class="mgfig"><b class="ic">✓</b><span>L'app si riapre con tutti i tuoi dati. Entra con la tua email e password.</span></div>
+        <div class="mgfig"><b class="ic">✓</b><span>L'app si riapre con tutti i tuoi dati e sei <b>già dentro con il tuo account</b>: non serve rimettere email e password.</span></div>
         ${istrNotif()}
         <p>Hai ritrovato i tuoi dati e attivato le notifiche nella nuova app?</p>
         <div class="mgbtns"><button class="btn ghost" data-b>Non ancora</button><button class="btn" data-ok>Sì, li ho ritrovati</button></div>`);
@@ -241,7 +244,11 @@
         ov.querySelector("[data-new]").onclick = () => { try { localStorage.setItem("inturno.notifDaAttivare", "1"); } catch (er) {} fine(); };
         ov.querySelector("#mgf").onchange = async e => { const f = e.target.files[0]; if (!f) return; let o = null; try { o = JSON.parse(await f.text()); } catch (er) {}
           if (!o || o.app !== "InTurno") return m("Questo file non è di InTurno: scegli il file <b>InTurno-trasloco</b>.");
-          const fatto2 = async x => { await window.bkRestore(x); try { localStorage.setItem("inturno.benvenuto", "1"); localStorage.setItem("inturno.notifDaAttivare", "1"); } catch (er) {} m(`<span class="mgok">✓ Dati ripristinati!</span> Ora entra con la tua email e password.`); setTimeout(() => location.replace(location.pathname), 1500); };
+          const fatto2 = async x => { await window.bkRestore(x); try { localStorage.setItem("inturno.benvenuto", "1"); localStorage.setItem("inturno.notifDaAttivare", "1"); } catch (er) {}
+            // accesso portato dal file: entri senza email e password
+            let entrato = false; try { const myKey = (window.INTURNO_FIREBASE || {}).apiKey || ""; let cur = null; try { cur = firebase.auth().currentUser; } catch (er) {}
+              if (x.au && x.au.uid && x.auk === myKey && (!cur || cur.uid === x.au.uid)) { localStorage.setItem(`firebase:authUser:${myKey}:[DEFAULT]`, JSON.stringify(x.au)); entrato = true; } } catch (er) {}
+            m(`<span class="mgok">✓ Dati ripristinati!</span> ${entrato ? "Entri già con il tuo account." : "Ora entra con la tua email e la password del tuo account (se non la ricordi, tocca «Password dimenticata»)."}`); setTimeout(() => location.replace(location.pathname), 1500); };
           if (!o.cifrato) return fatto2(o);
           ov.querySelector("#mgpwbox").style.display = ""; ov.querySelector("#mgpin").focus();
           ov.querySelector("#mgapri").onclick = async () => { try { const x = await window.bkDecrypt(o, ov.querySelector("#mgpin").value); m("Ripristino…"); await fatto2(x); } catch (er) { m("Password sbagliata: è quella scelta nella vecchia app."); } }; }; };
