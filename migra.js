@@ -74,8 +74,8 @@
       ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-n]").onclick = s1t; };
     const s1t = () => { step(2, sceltaTel() + `<div class="mgbtns"><button class="btn ghost" data-b>Indietro</button></div>`); ov.querySelector("[data-b]").onclick = s1; legaTel(ov, s2); };
     const s2 = () => { step(3, `<h3>1 · Salva i tuoi dati</h3>
-        <p>Inventa adesso una password (almeno 6 caratteri) per proteggere il file. <b>Non è quella del tuo account</b>: serve solo per il trasloco e <b>ti servirà tra un minuto</b> per riaprire il file nella nuova app.</p>
-        <div class="mgpw"><input type="password" id="mgp1" placeholder="Password" autocomplete="new-password"><input type="password" id="mgp2" placeholder="Ripeti la password" autocomplete="new-password"></div>
+        <p>Inventa adesso una password (almeno 6 caratteri) per proteggere il file: <b>la vedi mentre la scrivi</b>, così sei sicuro di cosa hai messo. Se il telefono propone una «password complessa», non usarla. <b>Non è quella del tuo account</b>: serve solo per il trasloco e <b>ti servirà tra un minuto</b> per riaprire il file nella nuova app.</p>
+        <div class="mgpw"><input type="text" id="mgp1" placeholder="Password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><input type="text" id="mgp2" placeholder="Ripeti la password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
         <p class="muted" style="font-size:12px">Quando tocchi il pulsante si apre la finestra di condivisione: scegli <b>${iOS ? "Salva su File" : "Salva / Download"}</b> e poi <b>Salva</b>.</p>
         <div class="mgmsg" id="mgm"></div>
         <div class="mgbtns"><button class="btn ghost" data-b>Indietro</button><button class="btn" data-s>💾 Salva i miei dati</button></div>`);
@@ -240,7 +240,7 @@
       const ripristina = () => { card(`<h3>👋 Benvenuto nella nuova InTurno</h3>
           <p>Hai il file del trasloco (<b>InTurno-trasloco…</b>)? Ricaricalo qui e ritrovi tutti i tuoi dati.</p>
           <div class="mgfig"><b class="ic">📂</b><label class="btn" for="mgf" style="flex:1;text-align:center">Scegli il file</label><input type="file" id="mgf" accept=".json,.inturno,application/json" hidden></div>
-          <div class="mgpw" id="mgpwbox" style="display:none"><input type="password" id="mgpin" placeholder="La password del file"><button class="btn" id="mgapri">Apri e ripristina</button></div>
+          <div class="mgpw" id="mgpwbox" style="display:none"><input type="text" id="mgpin" placeholder="La password del file" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="mgapri">Apri e ripristina</button></div>
           <div class="mgmsg" id="mgm"></div>
           <div class="mgbtns"><button class="btn ghost" data-new>Sono nuovo: non ho dati da portare</button></div>`);
         const m = t => { const e = ov.querySelector("#mgm"); if (e) e.innerHTML = t; };
@@ -253,8 +253,10 @@
               if (x.au && x.au.uid && x.auk === myKey && (!cur || cur.uid === x.au.uid)) { localStorage.setItem(`firebase:authUser:${myKey}:[DEFAULT]`, JSON.stringify(x.au)); entrato = true; } } catch (er) {}
             m(`<span class="mgok">✓ Dati ripristinati!</span> ${entrato ? "Entri già con il tuo account." : "Ora entra con la tua email e la password del tuo account (se non la ricordi, tocca «Password dimenticata»)."}`); setTimeout(() => location.replace(location.pathname), 1500); };
           if (!o.cifrato) return fatto2(o);
+          const quando = o.quando ? new Date(o.quando).toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
+          m(`File scelto: <b>${esc(f.name)}</b>${quando ? ` · creato il ${esc(quando)}` : ""}. Se non è quello di oggi, scegli quello giusto.`);
           ov.querySelector("#mgpwbox").style.display = ""; ov.querySelector("#mgpin").focus();
-          ov.querySelector("#mgapri").onclick = async () => { try { const x = await window.bkDecrypt(o, ov.querySelector("#mgpin").value); m("Ripristino…"); await fatto2(x); } catch (er) { m("Password sbagliata: è quella scelta nella vecchia app."); } }; }; };
+          ov.querySelector("#mgapri").onclick = async () => { try { const pw = ov.querySelector("#mgpin").value; let x; try { x = await window.bkDecrypt(o, pw); } catch (e1) { x = await window.bkDecrypt(o, pw.trim()); } m("Ripristino…"); await fatto2(x); } catch (er) { m("Password sbagliata. Controlla maiuscole e minuscole e che il file sia quello creato oggi. Se non la ricordi, rifai il passo «Salva i miei dati» nella vecchia app: i tuoi dati lì sono ancora tutti al loro posto."); } }; }; };
       const dopoTel = () => { if (!suHome) { salvaHome(); ov.querySelector("[data-skip]").onclick = ripristina; } else ripristina(); };
       const show = () => { if (!document.body) return; document.body.appendChild(ov); card(sceltaTel("👋 Benvenuto nella nuova InTurno")); legaTel(ov, dopoTel); };
       if (document.body) show(); else addEventListener("DOMContentLoaded", show);
