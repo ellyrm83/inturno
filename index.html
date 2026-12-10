@@ -2361,8 +2361,10 @@ function bcBusta(b) {
 // regola fissa: nella busta del mese M le voci variabili (presenze, notturni, festivi, allunghi, straordinari, malattia, 104, buoni) sono dei turni del mese M−1
 function bcTurni(mB) {
   salLoad(); const R = salMese(mB, {}); if (!R || !R.prevM) return null; const pm = R.prevM, nm = findIn(pm, P.name); if (!nm) return null;
-  const cs = codesOf(pm, nm), lab = re => cs.filter(c => c && re.test(String(c.label || ""))).length, pres = cs.filter(c => c && c.kind === "lavoro" && !c.pred).length;
-  return { m: pm, pres, nott: R.nott, dom: R.dom, fest: R.fest, str: R.strH, all: R.ordH, mal: lab(/^MAL/), l104: lab(/^104/), buoni: R.buoni, extra: Object.keys((SAL.mesi[pm.key] || {}).extra || {}).length };
+  const cs = codesOf(pm, nm), pres = cs.filter(c => c && c.kind === "lavoro" && !c.pred).length;
+  // malattia e 104: giorni del mese stesso della busta (verificato sulle buste vere)
+  const nB = findIn(mB, P.name), csB = nB ? codesOf(mB, nB) : [], labB = re => csB.filter(c => c && re.test(String(c.label || ""))).length;
+  return { m: pm, mB, pres, nott: R.nott, dom: R.dom, fest: R.fest, str: R.strH, all: R.ordH, mal: labB(/^MAL/), l104: labB(/^104/), buoni: R.buoni, extra: Object.keys((SAL.mesi[pm.key] || {}).extra || {}).length };
 }
 // prova: le voci dei turni dello stesso mese della busta (per verificare la regola sulle proprie buste)
 function bcTurniStesso(mB) { salLoad(); const R = salMeseRaw(mB, { noExtra: true }), nm = findIn(mB, P.name); if (!R || !nm) return null; const cs = codesOf(mB, nm), lab = re => cs.filter(c => c && re.test(String(c.label || ""))).length;
@@ -2371,8 +2373,7 @@ function bcCheck(k) {
   const b = (SAL.buste || {})[k]; if (!b || !/^\d{4}-\d{2}$/.test(k)) return null;
   const y = +k.slice(0, 4), mo = +k.slice(5), B = bcBusta(b), rif = (SAL.cfg.bcRif || {})[k];
   const mB = S.months.find(x => x.year === y && x.month === mo && !x.predicted) || S.months.find(x => x.year === y && x.month === mo);
-  // segue la regola scelta (competenze dal mese prima o, in prova, dallo stesso mese): stesso calcolo dello stipendio
-  const st = !!SAL.cfg.compStesso, T = mB && bcMonth(y, st ? mo : mo - 1) ? bcTurni(mB) : null, cands = [1, 2]; if (T) T.prova = st; if (!T) return { B, T: null };
+  const T = mB && bcMonth(y, mo - 1) ? bcTurni(mB) : null, cands = []; if (!T) return { B, T: null };
   // domenicali e festive: molte buste le mettono sotto un'unica voce «festivo» → le confronto insieme
   B.domfest = (B.dom || 0) + (B.fest || 0); T.domfest = (T.dom || 0) + (T.fest || 0);
   const items = [["Giorni di presenza", "pres", "gg", 0], ["Ore notturne", "nott", "h", B.pNott], ["Ore domenicali e festive", "domfest", "h", B.pDom || B.pFest],
@@ -2385,13 +2386,12 @@ function bcHtml(k) {
   const r = bcCheck(k); if (!r) return "";
   if (!r.T) { const mo = +k.slice(5), pl = MESI_L[(mo + 10) % 12]; return `<div class="bcbox"><b>🔎 Controllo busta</b><p class="muted" style="font-size:12px">Le voci variabili della busta di ${esc(MESI_L[mo - 1])} (presenze, notturni, malattia, 104, buoni…) vengono dai turni di <b>${esc(pl)}</b>: carica i turni di ${esc(pl)} per confrontarla.</p></div>`; }
   const lbl = m => esc(monthLabel(m)), miss = r.warn.filter(x => x.d > 0), tot = miss.reduce((s, x) => s + x.eur, 0);
-  return `<div class="bcbox ${r.warn.length ? "warn" : "ok"}"><b>🔎 Controllo busta</b> <span class="muted">· confronto con i turni di ${lbl(r.T.m)}</span>
-    <div class="ovtypes" style="margin:6px 0"><span class="muted" style="font-size:12px;width:100%">Competenze prese dai turni:</span><button class="chip ${r.T.prova ? "" : "sel"}" data-bcrif="${esc(k)}|prima">del mese prima</button><button class="chip ${r.T.prova ? "sel" : ""}" data-bcrif="${esc(k)}|stesso">dello stesso mese</button></div>${r.T.prova ? `<p class="muted" style="font-size:12px;margin:2px 0">⚗️ <b>Prova attiva</b>: paga base e competenze dello stesso mese, sia qui sia nel calcolo dello stipendio.</p>` : ""}
-    <p style="margin:6px 0">${r.warn.length ? `⚠️ <b>${r.warn.length} ${r.warn.length === 1 ? "voce non torna" : "voci non tornano"}</b>${tot ? ` · circa <b>${eur(tot)}</b> in meno` : ""}` : "✅ Tutto torna con i tuoi turni."}</p>
+  return `<div class="bcbox ${r.warn.length ? "warn" : "ok"}"><b>🔎 Controllo busta</b> <span class="muted">· maggiorazioni dai turni di ${lbl(r.T.m)}, malattia e 104 di ${lbl(r.T.mB)}</span>
+        <p style="margin:6px 0">${r.warn.length ? `⚠️ <b>${r.warn.length} ${r.warn.length === 1 ? "voce non torna" : "voci non tornano"}</b>${tot ? ` · circa <b>${eur(tot)}</b> in meno` : ""}` : "✅ Tutto torna con i tuoi turni."}</p>
     <table class="saltab"><tr><td class="muted">Voce</td><td class="muted">In busta</td><td class="muted">Dai turni</td><td></td></tr>${r.items.map(x => `<tr class="${Math.abs(x.d) >= 0.5 ? (x.d > 0 ? "bcneg" : "bcpos") : ""}"><td>${x.n}</td><td>${bcH(x.b)}${x.u ? " " + x.u : ""}</td><td>${bcH(x.t)}${x.u ? " " + x.u : ""}</td><td>${Math.abs(x.d) < 0.5 ? "✓" : x.d > 0 ? `mancano ${bcH(x.d)}${x.eur ? `<br><span class="muted">≈ ${eur(x.eur)}</span>` : ""}` : `+${bcH(-x.d)} in busta`}</td></tr>`).join("")}</table>
-    <p class="muted" style="font-size:11px;margin:4px 0 0">Paga base del mese della busta, voci variabili (presenze, notturni, festivi, malattia, 104, buoni pasto…) dei turni ${SAL.cfg.compStesso ? "dello stesso mese (prova)" : "del mese prima"}. Allunghi e straordinari li vedo solo se li hai segnati nei giorni. Se qualcosa non torna, chiedi verifica all'ufficio del personale.</p></div>`;
+    <p class="muted" style="font-size:11px;margin:4px 0 0">Paga base del mese della busta; voci variabili (presenze, notturni, domeniche, festivi, allunghi, straordinari, buoni) dei turni del mese prima; <b>malattia e 104 del mese stesso</b>. Allunghi e straordinari li vedo solo se li hai segnati nei giorni. Se qualcosa non torna, chiedi verifica all'ufficio del personale.</p></div>`;
 }
-document.addEventListener("click", ev => { const c = ev.target.closest && ev.target.closest("[data-bcrif]"); if (!c) return; const mk = c.dataset.bcrif.split("|")[1]; SAL.cfg.compStesso = mk === "stesso"; salSave(); renderSal(); });
+
 
 // ================= ALLARME RIPOSI (D.Lgs. 66/2003: 11 ore tra due turni, riposo settimanale) =================
 function restWarn(m, name) {
@@ -5541,7 +5541,7 @@ function salCompTxt(a) { const C = SAL.cfg, cm = a.compM ? MESI_L[a.compM.month 
   return `<b>Competenze dei turni di ${esc(cm)}</b>: 🍽️ ${a.buoni} buoni pasto${nz(C.buonoVal) ? " = " + eur(a.buoniVal) : ""} · 🌙 ${hfx(a.nott + a.ordNott + a.strNott)} h notturne${a.dom ? " · ☀️ " + hfx(a.dom) + " h di domenica" : ""}${a.fest ? " · 🎉 " + hfx(a.fest) + " h festive" : ""}${a.ordH ? " · ➕ " + hfx(a.ordH) + " h allungo" : ""}${a.strH ? " · ⏱ " + hfx(a.strH) + " h straordinario" : ""}${a.mrH ? " · 🔁 " + hfx(a.mrH) + " h mancati riposo" : ""}<br>Turni di ${esc(a.bustaM ? MESI_L[a.bustaM.month - 1] : "")}: ${a.giorni} giorni lavorativi${a.assenze ? ` (di cui ${a.assenze} di malattia, ferie o permesso)` : ""} · ${hfx(a.ore)} h`; }
 function salPrevM(m) { const py = m.month === 1 ? m.year - 1 : m.year, pmn = m.month === 1 ? 12 : m.month - 1; return salMonths().find(x => x.year === py && x.month === pmn) || null; }
 function salMese(m, opt) {
-  opt = opt || {}; const pm = SAL.cfg && SAL.cfg.compStesso ? m : salPrevM(m); // prova: competenze dello stesso mese
+  opt = opt || {}; const pm = salPrevM(m);
   // competenze del mese precedente (notturni, domeniche e festivi, indennità a giornata, buoni pasto; con gli extra anche allunghi, straordinari e mancati riposo)
   const pr = pm ? salMeseRaw(pm, opt.noExtra ? { noExtra: true } : {}) : null;
   const own = !opt.noExtra ? salMeseRaw(m, opt) : null;       // extra di questo mese: finiscono nella busta del mese dopo
@@ -5608,7 +5608,7 @@ function salMeseRaw(m, opt) {
     if (c && c.kind === "lavoro" && !mrLab && dt >= todayMid) R.dispFut += Math.max(0, soglia - baseH - row.ord); // allungo ordinario ancora possibile (giorni da oggi)
     R.rows.push(row);
   });
-  if (opt.pr) { const q = opt.pr; R.ownVar = { buoni: R.buoni, nott: R.nott }; ["mNott", "mDom", "mFest", "nott", "dom", "fest", "ind", "sostInd", "buoni", "mal"].forEach(k => { R[k] = q[k]; }); R.ordH += q.ordH; R.vOrd += q.vOrd; R.ordNott += q.ordNott; R.strH += q.strH; R.vStr += q.vStr; R.strNott += q.strNott; R.mrH += q.mrH; R.vMR += q.vMR; R.dispOrd = q.dispOrd; R.dispFut = q.dispFut; R.prevRows = q.rows; }
+  if (opt.pr) { const q = opt.pr; R.ownVar = { buoni: R.buoni, nott: R.nott }; ["mNott", "mDom", "mFest", "nott", "dom", "fest", "ind", "sostInd", "buoni"].forEach(k => { R[k] = q[k]; }); R.ordH += q.ordH; R.vOrd += q.vOrd; R.ordNott += q.ordNott; R.strH += q.strH; R.vStr += q.vStr; R.strNott += q.strNott; R.mrH += q.mrH; R.vMR += q.vMR; R.dispOrd = q.dispOrd; R.dispFut = q.dispFut; R.prevRows = q.rows; }
   const dim = new Date(m.year, m.month, 0).getDate(), frac = opt.fino ? Math.max(0, Math.min(1, (opt.fino < new Date(m.year, m.month - 1, 1) ? 0 : opt.fino >= new Date(m.year, m.month, 0, 23, 59) ? dim : opt.fino.getDate()) / dim)) : 1;
   const voci = (C.voci || []).map(v => { const n = v.tipo === "giorno" ? (R.lav || 0) : v.tipo === "ora" ? R.ore : frac; return { n: v.n || "Voce", val: nz(v.v) * n, tass: v.tass || "normale" }; })
     .concat((C.tarExtra || []).filter(x => nz(x.v) > 0).map(x => ({ n: x.n || "Voce", val: nz(x.v) * (x.tipo === "giorno" ? (R.lav || 0) : x.tipo === "ora" ? R.ore : nz(x.q)), tass: "normale" })).filter(v => v.val));
@@ -5715,8 +5715,7 @@ function renderSal() {
     const nxTxt = nx ? `<div class="salgate"><div class="gd"><b>${nx.d.getDate()}</b><small>${esc(MESI_L[nx.d.getMonth()].slice(0, 3))}</small></div><div class="gt"><b>Prossimo accredito · ${nx.giorni === 0 ? "oggi" : nx.giorni === 1 ? "domani" : "tra " + nx.giorni + " giorni"}</b><br>busta di ${esc(MESI_L[nx.m.month - 1])} · netto stimato <b>${eur0(nxNet)}</b></div></div>` : "";
     const warnPrev = all.prevM ? "" : `<p class="muted" style="font-size:13px;margin:0 0 8px;padding:8px;border:1px solid var(--line,#8886);border-radius:8px">⚠️ Manca il calendario di ${esc(MESI_L[(m.month + 10) % 12])}: le competenze della busta di ${esc(busta)} vengono da quei turni. Per ora allunghi, straordinari e mancati risultano a zero e notturni, festivi e buoni pasto li stimo dai turni di ${esc(busta)}. Caricalo dalla pagina Carica.</p>`;
     const insB = `<div class="salins"><label class="btn" style="flex:1;text-align:center">📥 Inserisci busta paga<input type="file" id="salinsf" accept="application/pdf,.pdf,image/*" multiple hidden></label><span class="muted" style="font-size:12px">${V.reale ? `Busta di ${esc(busta)} già caricata ✓` : `PDF della busta: sostituisce la stima`}</span></div><div id="salinsm"></div>`;
-    const regB = `<div class="salreg"><span class="muted">Competenze (notturni, domeniche, malattia, 104, buoni…):</span> <span class="chip ${C.compStesso ? "" : "sel"}" data-creg="0">dal mese prima</span><span class="chip ${C.compStesso ? "sel" : ""}" data-creg="1">dallo stesso mese</span>${C.compStesso ? `<p class="muted" style="font-size:12px;margin:4px 0 0">⚗️ <b>Prova attiva</b>: paga base e competenze della busta di ${esc(busta)} vengono entrambe dai turni di ${esc(busta)}. Tocca «dal mese prima» per tornare alla regola di sempre.</p>` : ""}</div>`;
-    h += nxTxt + insB + regB + (C.compStesso ? "" : warnPrev) + `<div class="salnav"><button class="mini" id="salp" ${idx <= 0 ? "disabled" : ""}>◀</button><b>${esc(MESI_L[m.month - 1])} ${m.year}</b><button class="mini" id="saln" ${idx >= ms.length - 1 ? "disabled" : ""}>▶</button></div>
+    h += nxTxt + insB + warnPrev + `<div class="salnav"><button class="mini" id="salp" ${idx <= 0 ? "disabled" : ""}>◀</button><b>${esc(MESI_L[m.month - 1])} ${m.year}</b><button class="mini" id="saln" ${idx >= ms.length - 1 ? "disabled" : ""}>▶</button></div>
       <div class="salbig"><span class="muted" id="sallab">${salLab(V, busta)}</span><div class="muted" style="font-size:13px">${pagaTxt}</div><div class="salnum" id="salnet">${eur0(all.netto)}</div>
         <div id="salver">${salVerHtml(V)}</div>
         <div class="muted" style="font-size:13px;margin-top:4px" id="salcomp">${salCompoTxt(all)}</div>
@@ -5753,7 +5752,6 @@ function renderSal() {
   const live = SALLIVE = !m ? null : () => { const V2 = salVista(m, ms), a = V2.a, ob2 = nz((SAL.mesi[m.key] || {}).obiettivo); f = salMese(m, { fino: (() => { const t = new Date(); t.setHours(23, 59, 59, 0); return t; })(), ora: salOra() }); $("salwork").innerHTML = salLavTxt(f); $("salobt").innerHTML = salObBlock(a, m) + salAliqBlock(m); $("salbar").innerHTML = salBar(a, f, ob2); salTabLabel(); $("salnet").textContent = eur0(a.netto); if ($("sallab")) $("sallab").innerHTML = salLab(V2, MESI_L[m.month - 1]); if ($("salver")) $("salver").innerHTML = salVerHtml(V2); if ($("salcomp")) $("salcomp").innerHTML = salCompoTxt(a); if ($("salkpi")) $("salkpi").innerHTML = salKpiHtml(a, MESI_L[m.month - 1]);
     $("salbuo").innerHTML = salCompTxt(a); };
   out.querySelectorAll("input").forEach(i => { i.addEventListener("focus", () => SALT = true); i.addEventListener("blur", () => { SALT = false; }); });
-  out.querySelectorAll("[data-creg]").forEach(c => c.onclick = () => { C.compStesso = c.dataset.creg === "1"; salSave(); renderSal(); });
   if ($("salinsf")) $("salinsf").onchange = async e => { const fs = [...(e.target.files || [])]; if (!fs.length) return; const mbox = $("salinsm"), say = t => { mbox.innerHTML = `<p class="muted"><span class="busy"></span>${esc(t)}</p>`; };
     try { const r = await salImportMolte(fs, say, m ? String(m.month).padStart(2, "0") + "/" + m.year : null); SALM = r.ok.length ? (r.ok[r.ok.length - 1].replace("-", "")) : SALM; renderSal(); const b2 = $("salinsm"); if (b2) b2.innerHTML = r.html + (r.ok.length ? "" : `<p class="muted" style="font-size:12px">Se è una foto e non viene letta, usa il PDF originale della busta.</p>`); }
     catch (er) { mbox.innerHTML = `<p class="err">Non riuscito: ${esc(er && er.message || String(er))}</p>`; } };

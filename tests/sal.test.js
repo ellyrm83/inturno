@@ -149,7 +149,7 @@ test("non si parte mai da zero: busta letta male e trattenute non fisse", () => 
 });
 
 test("tariffe in € dalla busta: notturno, allungo, straordinario, mancato R1 e malattia al 50%", () => {
-  const api = nuovo(), set = mese(2026, 9, { 3: "@15:00-21:00", 4: "MAL" }), ott = mese(2026, 10, {}); aggiungi(api, set, ott);
+  const api = nuovo(), set = mese(2026, 9, { 3: "@15:00-21:00" }), ott = mese(2026, 10, { 4: "MAL" }); aggiungi(api, set, ott);
   const base = api.salMese(ott);
   api.SAL.cfg.tNott = "3"; const t1 = api.salMese(ott); vicino(t1.mNott, 3, "1 ora notturna × 3 €");
   api.SAL.cfg.malPerc = "50"; const t2 = api.salMese(ott); vicino(t1.lordo - t2.lordo, 1650 / 26 / 2, "metà quota giornaliera tolta per 1 giorno di malattia");
@@ -179,8 +179,7 @@ test("busta vera al posto della stima, e correzione imparata per i mesi dopo", (
   const vd = api.salVista(dic, ms); vicino(vd.cal.n, 2, "imparato da 2 buste"); vicino(vd.a.netto - sd, Math.min(60, Math.round(sd * 0.08)), "dicembre corretto della differenza tipica");
 });
 
-test("prova: competenze dallo stesso mese della busta", () => {
-  const api = nuovo(), ott = mese(2026, 10, { 4: "@20:00-23:00" }), nov = mese(2026, 11, {}); aggiungi(api, ott, nov);
-  const a = api.salMese(nov); vicino(a.compM.month, 10, "di base le competenze di novembre vengono da ottobre");
-  api.SAL.cfg.compStesso = true; const b = api.salMese(nov); vicino(b.compM.month, 11, "in prova vengono da novembre"); vicino(b.nott, 0, "novembre non ha notti");
+test("malattia del mese della busta, maggiorazioni del mese prima", () => {
+  const api = nuovo(), ott = mese(2026, 10, { 4: "@20:00-23:00", 12: "MAL", 13: "MAL" }), nov = mese(2026, 11, { 2: "MAL" }); aggiungi(api, ott, nov);
+  const a = api.salMese(nov); vicino(a.compM.month, 10, "competenze di novembre da ottobre"); vicino(a.nott, 3, "notti di ottobre"); vicino(a.mal, 1, "malattia: il giorno di novembre, non quelli di ottobre");
 });
