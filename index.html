@@ -4965,7 +4965,7 @@ async function renderCC() {
       const cm = month(); const secs = cm ? [...new Set([...cm.sectorOf.values()])] : [];
       h += `<div class="gbox" style="border-color:${gColor(g)}"><div class="ph"><b style="font-size:16px">${gEmo(gd)} ${esc(gd.nome)}</b><span><button class="mini" id="gren">Rinomina</button> <button class="mini" id="gleave">${(gd.membri || []).length <= 1 ? "🗑️ Elimina gruppo" : "Esci"}</button></span></div>
         <button class="btn orgbtn" id="gorg">🎉 Organizza con ${esc(gd.nome)}</button>
-        ${window.__isOwner ? `<p class="muted" style="font-size:12px;margin:4px 0">Per far entrare qualcuno di nuovo nell'app crea un codice invito (riquadro 🎟️ Codici invito nella pagina 🕘 Turni), poi invitalo nel gruppo qui.</p>` : ""}
+        ${window.__isOwner ? `<p class="muted" style="font-size:12px;margin:4px 0">Per far entrare qualcuno di nuovo nell'app crea un invito in Home → 🎟️ Inviti e persone, poi aggiungilo al gruppo qui sotto, tra gli «Invitati che non sono ancora entrati».</p>` : ""}
         <div class="muted" style="margin:4px 0">Membri: tu${mem.map(x => ", " + esc(x.d.nome) + (x.sh ? "" : " <span title=\"non condivide i turni con questo gruppo\">🔒</span>")).join("")}</div>
         <label class="row shrow" style="gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" data-shg="${g}" ${CC.shareG[g] ? "checked" : ""} style="margin-top:3px"> <span>Condividi con <b>${esc(gd.nome)}</b> i miei turni (con le modifiche) e gli statini</span></label>
         ${inv.length ? `<div class="muted">Invitate in attesa: ${inv.map(u => esc(nameOfU(u))).join(", ")}</div>` : ""}
@@ -4976,7 +4976,8 @@ async function renderCC() {
         ${secs.length ? `<details class="more"><summary>📋 Unisci persone da una griglia (anche di altri settori)</summary>
           <div class="row" style="margin:6px 0"><select id="gsec">${secs.map(x => `<option>${esc(x)}</option>`).join("")}</select><input type="text" id="gsecq" placeholder="Filtra…" style="flex:1"></div>
           <div id="gsecl" class="seclist"></div></details>` : ""}
-        ${(() => { const att = (window.__invAttesa || []).filter(x => !x.d.usatoDa && x.d.nome); if (!window.__isOwner || !att.length) return "";
+        ${(() => { const tutti = window.__invAttesa || [], entrati = new Set(tutti.filter(x => x.d.usatoDa).map(x => String(x.d.nomeUsato || x.d.nome || "").trim().toUpperCase()));
+          const att = tutti.filter(x => !x.d.usatoDa && x.d.nome && !(x.d.scade <= Date.now()) && !entrati.has(String(x.d.nome).trim().toUpperCase())); if (!window.__isOwner || !att.length) return "";
           return `<details class="more"><summary>⏳ Invitati all'app che non sono ancora entrati (${att.length})</summary><p class="muted" style="font-size:12px">Aggiungili adesso: appena entrano con il codice ricevono l'invito a questo gruppo.</p>
             ${att.map(x => { const dentro = (x.d.gruppi || []).includes(g), scad = x.d.scade && x.d.scade <= Date.now(); return `<div class="req"><span><b>${esc(x.d.nome)}</b> <span class="muted">${scad ? "· codice scaduto" : "· invito inviato"}</span></span><button class="mini" data-ginvatt="${esc(x.id)}" ${dentro ? "disabled" : ""}>${dentro ? "In attesa ✓" : "Aggiungi"}</button></div>`; }).join("")}</details>`; })()}
         <details class="more"><summary>➕ Invita persone che usano l'app (${cand.length})</summary><input type="text" id="ccq" placeholder="Cerca per nome…" autocomplete="off" style="margin:6px 0">
