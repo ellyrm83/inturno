@@ -6624,7 +6624,7 @@ async function redeemCode(db, raw, nome) {
   try { sessionStorage.removeItem("turni.invito"); localStorage.setItem("turni.profilo", N); } catch {}
   P.name = N; URL_CODE = "";
   gateMsg(`<h2>✅ Codice accettato</h2><p>Benvenuto! Sto aprendo l'app…</p>`);
-  try { await Promise.race([pushToOwner("🎟️ Nuova persona nell'app", N.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()) + " è entrata con il tuo invito"), new Promise(r => setTimeout(r, 3500))]); } catch (e) {}
+  try { await Promise.race([pushToOwner("🎟️ Nuova persona nell'app", N.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()) + " è entrata con il tuo invito"), new Promise(r => setTimeout(r, 9000))]); } catch (e) {}
   setTimeout(() => { try { location.replace(location.pathname); } catch (e) { location.reload(); } }, 1200);
   return true;
 }
@@ -6699,10 +6699,15 @@ function startInviti(db, anchor) {
     ib.querySelectorAll("[data-icx]").forEach(b => b.onclick = async () => { if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma"; return; } try { await db.doc("inviti/" + b.dataset.icx).delete(); } catch {} });
     ib.querySelectorAll("[data-icr]").forEach(b => b.onclick = async () => { const x = X(b.dataset.icr); b.disabled = true; try { const c = newCode(); await db.doc("inviti/" + c).set({ creato: new Date().toISOString(), scade: Date.now() + 48 * 3600e3, usatoDa: null, nome: x.d.nome || "", nota: x.d.nota || "", cond: x.d.cond === true, gruppi: x.d.gruppi || [] }); await db.doc("inviti/" + x.id).delete(); fresh = new Set([c]); } catch { b.disabled = false; } });
   };
-  db.collection("inviti").onSnapshot(s => { list = s.docs.map(d => ({ id: d.id, d: d.data() })); window.__invAttesa = list; draw(); invGruppiFai(db, list); try { if (document.body.dataset.tab === "cc") renderCC(); } catch (e) {} }, () => {});
+  db.collection("inviti").onSnapshot(s => { list = s.docs.map(d => ({ id: d.id, d: d.data() })); window.__invAttesa = list; draw(); invGruppiFai(db, list); invEntrati(list); try { if (document.body.dataset.tab === "cc") renderCC(); } catch (e) {} }, () => {});
   draw();
 }
 
+// avviso sul telefono della proprietaria quando qualcuno entra con un suo codice (non dipende dal telefono di chi entra)
+function invEntrati(list) { let v = {}; try { v = JSON.parse(localStorage.getItem("inturno.invEntrati") || "{}") || {}; } catch (e) {}
+  const nuovi = (list || []).filter(x => x.d && x.d.usatoDa && !v[x.id] && (Date.now() - Date.parse(x.d.usatoIl || 0) < 7 * 864e5));
+  (list || []).forEach(x => { if (x.d && x.d.usatoDa) v[x.id] = 1; }); try { localStorage.setItem("inturno.invEntrati", JSON.stringify(v)); } catch (e) {}
+  nuovi.forEach(x => { const n = String(x.d.nomeUsato || x.d.nome || "Una persona").toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()); try { ntfSend("🎟️ Nuova persona nell'app", n + " è entrata con il tuo invito", "inv" + x.id); } catch (e) {} }); }
 // invitati all'app che sono entrati: li metto negli inviti dei gruppi scelti prima che accettassero
 async function invGruppiFai(db, list) { for (const x of list || []) { const d = x.d || {}; if (!d.usatoDa || !(d.gruppi || []).length || d.gruppiFatto) continue;
     let ok = true; for (const g of d.gruppi) { try { const gd = await db.doc("gruppi/" + g).get(); if (!gd.exists) continue; const v = gd.data(); if ((v.membri || []).includes(d.usatoDa)) continue;
