@@ -4993,7 +4993,11 @@ async function renderCC() {
     <p class="muted" style="font-size:12px;margin:4px 0">Scegli gruppo per gruppo. I membri vedono i tuoi turni e statini solo nei gruppi che spunti; gli impegni personali compaiono solo come "occupato". Senza spunta non condividi nulla.</p>
     ${myG.map(g => `<label class="row" style="gap:8px;margin:4px 0"><input type="checkbox" data-shg="${g}" ${CC.shareG[g] ? "checked" : ""}> <span>${gEmo(CC.groups.get(g))} ${esc(CC.groups.get(g).nome)}</span></label>`).join("")}</div>`;
   h += `<p class="muted" style="font-size:12px;margin-top:8px">Il tuo nome è visibile a chi usa l'app, così possono invitarti nei gruppi.</p>`;
-  h += compSecHtml(); out.innerHTML = h; try { compBind(out); } catch (e) { console.warn("compleanni", e); }
+  h += compSecHtml(); out.innerHTML = h;
+  // aggiungi al gruppo chi ha l'invito all'app ma non è ancora entrato (collegato subito, prima di tutto il resto)
+  if (!out.__ginv) { out.__ginv = 1; out.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-ginvatt]"); if (!b || b.disabled) return; ev.preventDefault();
+    const g = CC.sel, id = b.dataset.ginvatt; if (!g || g === "tutti") return; invGSet(id, [...new Set(invG(id).concat(g))]); b.disabled = true; b.textContent = "Aggiunta ✓";
+    setTimeout(() => { try { renderCC(); } catch (e) {} }, 400); }); } try { compBind(out); } catch (e) { console.warn("compleanni", e); }
   out.querySelectorAll("[data-g]").forEach(c => c.onclick = () => { CC.sel = c.dataset.g; renderCC(); });
   out.querySelectorAll("[data-gnew]").forEach(bt => bt.onclick = () => openNewGroup(bt.dataset.gnew));
   function openNewGroup(t0) { $("gnewbox").innerHTML = `<div class="ovbox"><div class="fgrid"><div class="full"><label>Nome del gruppo</label><input type="text" id="gname" placeholder="es. Disagio"></div></div>
@@ -5020,8 +5024,6 @@ async function renderCC() {
     out.querySelectorAll("[data-gdel]").forEach(b => b.onclick = () => { GUEST[g].splice(+b.dataset.gdel, 1); saveGuests(); }); }
   out.querySelectorAll("[data-acc]").forEach(b => b.onclick = async () => { const g = b.dataset.acc; const d = CC.groups.get(g); b.disabled = true; try { await joinGroup(g); } catch (e) { b.disabled = false; b.textContent = "Riprova"; } });
   out.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => { const g = b.dataset.dec; const d = CC.groups.get(g); b.disabled = true; await groupUpdate(g, { invitati: (d.invitati || []).filter(u => u !== ST.uid) }); });
-  out.querySelectorAll("[data-ginvatt]").forEach(b => b.onclick = async () => { const g = CC.sel, x = (window.__invAttesa || []).find(y => y.id === b.dataset.ginvatt); if (!x) return; b.disabled = true;
-    try { invGSet(x.id, [...new Set(invG(x.id).concat(g))]); b.textContent = "Aggiunta ✓"; setTimeout(() => { try { renderCC(); } catch (e) {} }, 600); } catch (e) { b.disabled = false; b.textContent = "Riprova"; } });
   out.querySelectorAll("[data-inv]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "Invitato ✓"; const g = CC.sel, d = CC.groups.get(g); await groupUpdate(g, { invitati: [...new Set((d.invitati || []).concat(b.dataset.inv))] }); });
   if ($("ccprev")) { $("ccprev").onclick = () => { CC.day--; renderCC(); }; $("ccnext").onclick = () => { CC.day++; renderCC(); }; }
   if ($("ccq")) $("ccq").oninput = e => { const q = e.target.value.toLowerCase(); out.querySelectorAll("#ccl [data-nm]").forEach(r => r.style.display = r.dataset.nm.includes(q) ? "" : "none"); };
