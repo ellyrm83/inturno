@@ -102,8 +102,12 @@
       <p class="err" id="lerr">${msg || ""}</p>`);
     const em = () => document.getElementById("lem").value.trim(), pw = () => document.getElementById("lpw").value;
     const fail = e => { const m = { "auth/invalid-credential": "Email o password non corretti.", "auth/wrong-password": "Password non corretta.", "auth/user-not-found": "Account non trovato: tocca «Crea account».", "auth/email-already-in-use": "Esiste già un account con questa email: tocca «Accedi».", "auth/weak-password": "La password deve avere almeno 6 caratteri.", "auth/invalid-email": "Email non valida." }; document.getElementById("lerr").textContent = m[e.code] || e.message; };
-    document.getElementById("lin").onclick = () => auth.signInWithEmailAndPassword(em(), pw()).catch(fail);
-    document.getElementById("lup").onclick = () => { document.getElementById("lpw").setAttribute("autocomplete", "new-password"); auth.createUserWithEmailAndPassword(em(), pw()).catch(fail); };
+    // dalla password ricavo la chiave che custodisce online la chiave dei dati personali (così si ritrovano su ogni dispositivo); resta solo in questa sessione
+    const kch = (p, r) => { try { const uid = r && r.user && r.user.uid; if (!uid || !p) return;
+      crypto.subtle.importKey("raw", new TextEncoder().encode(p), "PBKDF2", false, ["deriveBits"]).then(b => crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode("inturno:" + uid), iterations: 250000, hash: "SHA-256" }, b, 256))
+        .then(bits => { let x = ""; new Uint8Array(bits).forEach(c => x += String.fromCharCode(c)); sessionStorage.setItem("inturno.kch", JSON.stringify({ uid, k: btoa(x) })); window.__kchPronta && window.__kchPronta(); }).catch(() => {}); } catch (e) {} };
+    document.getElementById("lin").onclick = () => { const p = pw(); auth.signInWithEmailAndPassword(em(), p).then(r => kch(p, r)).catch(fail); };
+    document.getElementById("lup").onclick = () => { document.getElementById("lpw").setAttribute("autocomplete", "new-password"); const p = pw(); auth.createUserWithEmailAndPassword(em(), p).then(r => kch(p, r)).catch(fail); };
     // arrivo da un invito: basta scegliere la password (l'email la prendo dal lucchetto, il codice si usa da solo dopo)
     try { if (/[?&]invito=/.test(location.search)) {
       document.querySelector("#gatebox h2, h2").textContent = "🎟️ Ultimo passo";

@@ -3779,12 +3779,52 @@ function e2eStato(g) { return e2eKid(g) ? "🔒 Cifrato end-to-end" : "⏳ Cifra
 async function e2eMeKey() { await e2eInit(); if (!E2E.meK) { let raw = null; try { const s = JSON.parse(localStorage.getItem(e2eK()) || "{}"); if (s.me) raw = bkUnB64(s.me); } catch (e) {}
     if (!raw) { raw = crypto.getRandomValues(new Uint8Array(32)); try { const s = JSON.parse(localStorage.getItem(e2eK()) || "{}"); s.me = bkB64(raw); localStorage.setItem(e2eK(), JSON.stringify(s)); } catch (e) {} }
     E2E.meRaw = bkB64(raw); E2E.meK = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]); } return E2E.meK; }
+// ---- la chiave personale su tutti i dispositivi: la custodisco online, cifrata con la password dell'account (che il server non conosce)
+const KCH_ID = "_chiave";
+function kchSetMe(raw) { try { const s = JSON.parse(localStorage.getItem(e2eK()) || "{}"); s.me = bkB64(raw); localStorage.setItem(e2eK(), JSON.stringify(s)); } catch (e) {} E2E.meK = null; E2E.meRaw = null; }
+async function kchKey(pw) { if (pw) { const b = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode("inturno:" + ST.uid), iterations: 250000, hash: "SHA-256" }, b, 256); return crypto.subtle.importKey("raw", bits, "AES-GCM", false, ["encrypt", "decrypt"]); }
+  try { const o = JSON.parse(sessionStorage.getItem("inturno.kch") || "null"); if (o && o.uid === ST.uid) return crypto.subtle.importKey("raw", bkUnB64(o.k), "AES-GCM", false, ["encrypt", "decrypt"]); } catch (e) {} return null; }
+// risultato: "ok" (già allineata) | "presa" (presa la chiave online: ricarico) | "salvata" (custodita la mia) | "sbagliata" (password diversa da quella usata)
+async function kchSync(pw) { if (!ST.raw) return "no"; const K = await kchKey(pw); if (!K) return "no"; await e2eMeKey();
+  const sn = await ST.raw.doc(KCH_ID).get(), x = sn.exists ? sn.data() : null;
+  if (x && x.w) { let raw = null; try { raw = await e2eAesDec(K, x.w); } catch (e) {}
+    if (raw) { if (bkB64(raw) === E2E.meRaw) { kchFatto(); return "ok"; }
+      kchSetMe(raw); try { localStorage.setItem("inturno.kch.ripubblica", "1"); } catch (e) {} kchFatto(); return "presa"; }
+    if ((E2E.chiusi || []).length) return "sbagliata"; } // password cambiata: se qui leggo tutto, la ricustodisco con quella nuova
+  await ST.raw.doc(KCH_ID).set({ w: await e2eAes(K, bkUnB64(E2E.meRaw)), quando: Date.now() }); kchFatto(); return "salvata"; }
+function kchFatto() { try { localStorage.setItem("inturno.kch.ok", ST.uid); sessionStorage.removeItem("inturno.kch"); } catch (e) {} const b = $("kchbox"); if (b) b.remove(); }
+// dopo aver preso la chiave online: riscrivo con quella i dati che avevo solo qui (prima erano cifrati con la chiave vecchia)
+async function kchRipubblica(chiusi) { const ids = new Set(chiusi || []); if (!ids.size) return; E2E.chiusi = [];
+  const put = (id, o) => ST.col.doc(id).set(o).catch(() => {});
+  for (const sh of S.sheets) { const k = sheetKey(sh); if (ids.has(k) || ids.has("mese_" + k.slice(7, 13))) await put(ids.has(k) ? k : "mese_" + k.slice(7, 13), serSheet(sh)); }
+  const v = { mie: S.mine, esportati: EXPD, impostazioni: SET, impegni: IMP, eventi: EVP, ospiti: GUEST, ferie: FER, fissi: FIX, modifiche: OV };
+  for (const [id, val] of Object.entries(v)) if (ids.has(id) && val != null) await put(id, { v: val });
+  if (ids.has("profilo") && P.name) await put("profilo", { nome: P.name });
+  for (const e of ST.list || []) if (ids.has(e.id)) await put(e.id, e); }
+// richiesta della password, quando serve: dati di un altro dispositivo non leggibili, oppure chiave non ancora custodita
+function kchChiedi(perche) { if ($("kchbox")) return; const d = document.createElement("div"); d.id = "kchbox";
+  d.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9998;background:var(--card,#fff);border-radius:16px;padding:14px;box-shadow:0 8px 30px #0003";
+  d.innerHTML = `<b>🔐 ${perche === "chiusi" ? "Ritrova i tuoi dati" : "I tuoi dati su ogni dispositivo"}</b><p class="muted" style="margin:4px 0 8px;font-size:13px">${perche === "chiusi" ? "Una parte dei tuoi dati (turni, ferie, modifiche…) è stata salvata da un altro dispositivo. Scrivi la password del tuo account InTurno per vederli anche qui." : "Scrivi una volta la password del tuo account InTurno: così i tuoi turni li ritrovi su qualsiasi telefono o computer da cui entri."}</p>
+    <input type="password" id="kchpw" autocomplete="current-password" placeholder="Password dell'account" style="width:100%;box-sizing:border-box"><p class="muted" id="kchmsg" style="font-size:12px;min-height:1em;margin:4px 0"></p>
+    <div class="stbtn"><button class="btn" id="kchok">Conferma</button><button class="btn ghost" id="kchno">Più tardi</button></div>`;
+  document.body.appendChild(d); $("kchno").onclick = () => { d.remove(); try { sessionStorage.setItem("inturno.kch.dopo", "1"); } catch (e) {} };
+  $("kchok").onclick = async () => { const pw = $("kchpw").value, msg = $("kchmsg"), bt = $("kchok"); if (!pw) return; bt.disabled = true; msg.textContent = "Controllo…";
+    try { const u = firebase.auth().currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw)); } catch (e) { msg.textContent = "Password non corretta."; bt.disabled = false; return; }
+    try { const r = await kchSync(pw); if (r === "presa") { msg.textContent = "✓ Fatto: ricarico i tuoi dati…"; setTimeout(() => location.reload(), 800); }
+      else if (r === "sbagliata") { msg.textContent = "I dati online sono stati protetti con una password diversa (forse quella di prima). Scrivi quella."; bt.disabled = false; }
+      else { msg.textContent = "✓ Fatto."; setTimeout(kchFatto, 900); } } catch (e) { msg.textContent = "Non riuscito: riprova tra poco."; bt.disabled = false; } }; }
+async function kchControlla(chiusi) { try { if (!ST.raw || typeof firebase === "undefined" || !firebase.auth().currentUser) return;
+    if (localStorage.getItem("inturno.kch.ripubblica")) { localStorage.removeItem("inturno.kch.ripubblica"); await kchRipubblica(chiusi); return; }
+    const r = await kchSync(); if (r === "presa") return location.reload(); if (r === "ok" || r === "salvata") return;
+    if (sessionStorage.getItem("inturno.kch.dopo") && !(chiusi || []).length) return;
+    if ((chiusi || []).length) kchChiedi("chiusi"); else if (localStorage.getItem("inturno.kch.ok") !== ST.uid) { const sn = await ST.raw.doc(KCH_ID).get(); if (!sn.exists) kchChiedi("nuovo"); else kchChiedi("chiusi"); } } catch (e) { console.warn("chiave", e); } }
 // la raccolta personale su Firebase, vista dall'app sempre in chiaro ma salvata cifrata
 function e2eCol(raw) {
   return {
-    doc: id => ({ set: async o => raw.doc(id).set({ e2e: await e2eAes(await e2eMeKey(), new TextEncoder().encode(JSON.stringify(o))) }), delete: () => raw.doc(id).delete() }),
+    doc: id => ({ set: async o => { if ((E2E.chiusi || []).includes(id)) return; return raw.doc(id).set({ e2e: await e2eAes(await e2eMeKey(), new TextEncoder().encode(JSON.stringify(o))) }); }, delete: () => (E2E.chiusi || []).includes(id) ? Promise.resolve() : raw.doc(id).delete() }),
     onSnapshot: (cb, err) => { let ver = 0; return raw.onSnapshot(snap => { const v = ++ver; (async () => { const k = await e2eMeKey(), docs = [], ids = [], chiusi = [];
-        for (const d of snap.docs) { ids.push(d.id); const x = d.data(); if (x && typeof x.e2e === "string") { try { const p = JSON.parse(new TextDecoder().decode(await e2eAesDec(k, x.e2e))); docs.push({ id: d.id, data: () => p }); } catch (e) { chiusi.push(d.id); } } else { docs.push({ id: d.id, data: () => x }); if (x && !snap.metadata.fromCache) { try { raw.doc(d.id).set({ e2e: await e2eAes(k, new TextEncoder().encode(JSON.stringify(x))) }).catch(() => {}); } catch (e) {} } } }
+        for (const d of snap.docs) { if (d.id === KCH_ID) continue; ids.push(d.id); const x = d.data(); if (x && typeof x.e2e === "string") { try { const p = JSON.parse(new TextDecoder().decode(await e2eAesDec(k, x.e2e))); docs.push({ id: d.id, data: () => p }); } catch (e) { chiusi.push(d.id); } } else { docs.push({ id: d.id, data: () => x }); if (x && !snap.metadata.fromCache) { try { raw.doc(d.id).set({ e2e: await e2eAes(k, new TextEncoder().encode(JSON.stringify(x))) }).catch(() => {}); } catch (e) {} } } }
         if (v !== ver) return; E2E.chiusi = chiusi; cb({ docs, ids, metadata: snap.metadata, chiusi }); })().catch(e => console.warn("e2e archivio", e)); }, err); }
   };
 }
@@ -6917,7 +6957,7 @@ async function initCaps() {
   try {
     let sample; [db, user, sample] = await Promise.all([C.use("db"), C.use("user"), C.use("sample")]);
     if (sample) { try { const lim = await sample.limits(); if (lim && lim.images) ST.sample = sample; } catch {} }
-    if (db && user) { const id = await user.id(); if (id) { ST.db = db; ST.uid = id; ST.user = user; ST.col = e2eCol(db.collection("data/users/" + id)); } }
+    if (db && user) { const id = await user.id(); if (id) { ST.db = db; ST.uid = id; ST.user = user; ST.raw = db.collection("data/users/" + id); ST.col = e2eCol(ST.raw); } }
   } catch (e) { console.warn(e); }
   const okGate = await gate(db, user);
   if (!okGate) return;
@@ -6951,7 +6991,8 @@ async function initCaps() {
       if (changedMonths) { rebuildMonths(); renderAll(); }
       const rids = new Set(remote.map(r => r.id));
       const pending = ST.list.filter(e => !rids.has(e.id));
-      if ((snap.chiusi || []).length) try { $("stsync").textContent = "🔒 Una parte dei tuoi dati online è cifrata con la chiave di un altro telefono: ripristina il backup per leggerla."; } catch (e) {}
+      if ((snap.chiusi || []).length) try { $("stsync").textContent = "🔒 Una parte dei tuoi dati è stata salvata da un altro dispositivo: scrivi la password dell'account per vederla."; } catch (e) {}
+      if (!snap.metadata.fromCache && !ST.kchVisto) { ST.kchVisto = 1; setTimeout(() => kchControlla(snap.chiusi), 1500); }
       if (!snap.metadata.fromCache && !ST.synced) {
         ST.synced = true; clearTimeout(timer); stStatus();
         for (const e of pending) { try { await ST.col.doc(e.id).set(e); } catch {} }
