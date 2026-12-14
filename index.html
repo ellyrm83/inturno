@@ -935,9 +935,9 @@ function nextPreview() {
       <div class="row"><span class="muted">Mese:</span>${monthSelects("pvm", "pvy", r.month, r.year)}</div>
       <div class="fgrid"><div class="full"><label>Il tuo nome nella griglia</label><input id="pvq" value="${esc(q)}" placeholder="es. ROSSI, MARIO" autocomplete="off"></div></div>
       ${hit.length > 1 && !n ? `<div class="sug">${hit.slice(0, 8).map(x => `<div data-pn="${esc(x)}">${esc(x)}</div>`).join("")}</div>` : ""}
-      ${n ? `<p class="muted">Trovata: <b>${esc(n)}</b>${unk ? ` · ⚠️ ${unk} codici non riconosciuti: verificali` : ""}</p>` : q.trim().length > 1 ? `<p class="err">Non trovo questo nome nella griglia.</p>` : ""}</div>
+      ${n ? `<p class="muted">Trovata: <b>${esc(n)}</b>${unk ? ` · ⚠️ ${unk} codici non riconosciuti: verificali` : ""}</p>` : q.trim().length > 1 ? `<p class="muted">Il tuo nome non c'è in questa griglia: va bene se è quella dei colleghi.</p>` : ""}</div>
       <div class="pvbody">${rows ? `<table class="htab pvtab"><tr><th>Data</th><th>Tipo</th><th>Orario</th><th>Codice</th></tr>${rows}</table>` : `<p class="muted">Scrivi il tuo nome per vedere l'anteprima dei tuoi turni.</p>`}</div>
-      <div class="pvfoot"><button class="btn" id="pvok" ${n && okM ? "" : "disabled"}>✓ Conferma e salva</button>${!n && okM ? `<button class="btn ghost" id="pvall">Salva solo per i confronti</button>` : ""}<button class="btn ghost" id="pvno">Annulla</button></div></div>`;
+      <div class="pvfoot">${!n && okM ? `<button class="btn" id="pvall">✓ Salva la griglia dei colleghi</button><p class="muted" style="font-size:12px;margin:4px 0;flex-basis:100%">Il tuo nome qui non c'è: la salvo lo stesso, si unisce alla tua riga dello stesso mese. Serve per cambi turno, confronti e uscite.</p>` : `<button class="btn" id="pvok" ${n && okM ? "" : "disabled"}>✓ Conferma e salva</button>`}<button class="btn ghost" id="pvno">Annulla</button></div></div>`;
     const inp = $("pvq"); inp.oninput = () => { q = inp.value; clearTimeout(inp._t); inp._t = setTimeout(() => { draw(); const x = $("pvq"); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 500); };
     $("pvm").onchange = $("pvy").onchange = () => { r.month = +$("pvm").value; r.year = +$("pvy").value; draw(); };
     if (!okM) { r.month = +$("pvm").value; r.year = +$("pvy").value; }
@@ -950,7 +950,7 @@ function nextPreview() {
       $("status").innerHTML = saved ? `✓ ${esc(r.file)} salvata.` : `<span class="err">Griglia caricata ma non salvata sul dispositivo (spazio pieno?).</span>`;
       renderAll(); if (S.pending.length) nextPreview(); else { S.previewing = false; openSheetSettings(r, true); }
     };
-    $("pvok").onclick = () => fin(n); if ($("pvall")) $("pvall").onclick = () => fin(null);
+    if ($("pvok")) $("pvok").onclick = () => fin(n); if ($("pvall")) $("pvall").onclick = () => fin(null);
     $("pvno").onclick = () => { box.innerHTML = ""; $("status").textContent = "Importazione annullata: non ho salvato nulla."; if (S.pending.length) nextPreview(); else S.previewing = false; };
   };
   draw(); box.scrollIntoView({ behavior: "smooth", block: "start" });
