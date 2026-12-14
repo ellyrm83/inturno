@@ -5684,6 +5684,7 @@ function salExtra(e) { return { piu: nz(e.piu) || (nz(e.str) + nz(e.all)), dove:
 // Data di pagamento della busta di un mese: il giorno indicato (di solito il 10) del mese successivo.
 // Se cade di sabato o domenica si paga il giorno prima (il 9); se è un festivo infrasettimanale, il giorno lavorativo prima.
 function salPagaData(m, C) {
+  try { const v = ((SAL && SAL.datePag) || {})[m.year + "-" + String(m.month).padStart(2, "0")]; if (v) { const d = new Date(v + "T12:00"); d.setHours(0, 0, 0, 0); d.moved = false; d.vera = true; return d; } } catch (e) {}
   const bi = m.month - 1, dd = Math.max(1, Math.min(31, Math.round(nz(C.giornoPaga)) || 10)), last = new Date(m.year, bi + 2, 0).getDate();
   const d0 = new Date(m.year, bi + 1, Math.min(dd, last)), d = new Date(d0);
   if (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1); else while (festivo(d) || d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);
@@ -5902,7 +5903,9 @@ function renderSal() {
     const nxTxt = nx ? `<div class="salgate"><div class="gd"><b>${nx.d.getDate()}</b><small>${esc(MESI_L[nx.d.getMonth()].slice(0, 3))}</small></div><div class="gt"><b>Prossimo accredito · ${nx.giorni === 0 ? "oggi" : nx.giorni === 1 ? "domani" : "tra " + nx.giorni + " giorni"}</b><br>busta di ${esc(MESI_L[nx.m.month - 1])} · netto stimato <b>${eur0(nxNet)}</b></div></div>` : "";
     const warnPrev = all.prevM ? "" : `<p class="muted" style="font-size:13px;margin:0 0 8px;padding:8px;border:1px solid var(--line,#8886);border-radius:8px">⚠️ Manca il calendario di ${esc(MESI_L[(m.month + 10) % 12])}: le competenze della busta di ${esc(busta)} vengono da quei turni. Per ora allunghi, straordinari e mancati risultano a zero e notturni, festivi e buoni pasto li stimo dai turni di ${esc(busta)}. Caricalo dalla pagina Carica.</p>`;
     const insB = `<div class="salins"><label class="btn" style="flex:1;text-align:center">📥 Inserisci busta paga<input type="file" id="salinsf" accept="application/pdf,.pdf,image/*" multiple hidden></label><span class="muted" style="font-size:12px">${V.reale ? `Busta di ${esc(busta)} già caricata ✓` : `PDF della busta: sostituisce la stima`}</span></div><div id="salinsm"></div>`;
-    h += nxTxt + insB + warnPrev + `<div class="salnav"><button class="mini" id="salp" ${idx <= 0 ? "disabled" : ""}>◀</button><b>${esc(MESI_L[m.month - 1])} ${m.year}</b><button class="mini" id="saln" ${idx >= ms.length - 1 ? "disabled" : ""}>▶</button></div>
+    const pagA = PAG_ANNO || m.year, oggi0 = new Date(new Date().toDateString()), t13 = Object.entries(SAL.datePag || {}).filter(([k, v]) => /-T$/.test(k) && new Date(v + "T00:00") >= oggi0).map(([k, v]) => new Date(v + "T00:00")).sort((x, y) => x - y)[0];
+    const t13Txt = t13 && (t13 - oggi0) / 864e5 <= 60 ? `<p style="margin:-4px 0 10px">🎄 <b>Tredicesima</b> il ${t13.getDate()} ${MESI_L[t13.getMonth()]} · ${(t13 - oggi0) / 864e5 === 0 ? "oggi" : "tra " + Math.round((t13 - oggi0) / 864e5) + " giorni"}</p>` : "";
+    h += nxTxt + t13Txt + insB + pagHtml(pagA) + warnPrev + `<div class="salnav"><button class="mini" id="salp" ${idx <= 0 ? "disabled" : ""}>◀</button><b>${esc(MESI_L[m.month - 1])} ${m.year}</b><button class="mini" id="saln" ${idx >= ms.length - 1 ? "disabled" : ""}>▶</button></div>
       <div class="salbig"><span class="muted" id="sallab">${salLab(V, busta)}</span><div class="muted" style="font-size:13px">${pagaTxt}</div><div class="salnum" id="salnet">${eur0(all.netto)}</div>
         <div id="salver">${salVerHtml(V)}</div>
         <div class="muted" style="font-size:13px;margin-top:4px" id="salcomp">${salCompoTxt(all)}</div>
@@ -5939,6 +5942,7 @@ function renderSal() {
   const live = SALLIVE = !m ? null : () => { const V2 = salVista(m, ms), a = V2.a, ob2 = nz((SAL.mesi[m.key] || {}).obiettivo); f = salMese(m, { fino: (() => { const t = new Date(); t.setHours(23, 59, 59, 0); return t; })(), ora: salOra() }); $("salwork").innerHTML = salLavTxt(f); $("salobt").innerHTML = salObBlock(a, m) + salAliqBlock(m); $("salbar").innerHTML = salBar(a, f, ob2); salTabLabel(); $("salnet").textContent = eur0(a.netto); if ($("sallab")) $("sallab").innerHTML = salLab(V2, MESI_L[m.month - 1]); if ($("salver")) $("salver").innerHTML = salVerHtml(V2); if ($("salcomp")) $("salcomp").innerHTML = salCompoTxt(a); if ($("salkpi")) $("salkpi").innerHTML = salKpiHtml(a, MESI_L[m.month - 1]);
     $("salbuo").innerHTML = salCompTxt(a); };
   out.querySelectorAll("input").forEach(i => { i.addEventListener("focus", () => SALT = true); i.addEventListener("blur", () => { SALT = false; }); });
+  try { const pb = $("pagbox"); if (pb) { const mm = month(); pagBind(pb.parentNode, PAG_ANNO || (pb.querySelector("[data-pag]") ? +pb.querySelector("[data-pag]").dataset.pag.slice(0, 4) : new Date().getFullYear())); } } catch (e) { console.warn(e); }
   if ($("salinsf")) $("salinsf").onchange = async e => { const fs = [...(e.target.files || [])]; if (!fs.length) return; const mbox = $("salinsm"), say = t => { mbox.innerHTML = `<p class="muted"><span class="busy"></span>${esc(t)}</p>`; };
     try { const r = await salImportMolte(fs, say, m ? String(m.month).padStart(2, "0") + "/" + m.year : null); SALM = r.ok.length ? (r.ok[r.ok.length - 1].replace("-", "")) : SALM; renderSal(); const b2 = $("salinsm"); if (b2) b2.innerHTML = r.html + (r.ok.length ? "" : `<p class="muted" style="font-size:12px">Se è una foto e non viene letta, usa il PDF originale della busta.</p>`); }
     catch (er) { mbox.innerHTML = `<p class="err">Non riuscito: ${esc(er && er.message || String(er))}</p>`; } };
@@ -6129,10 +6133,63 @@ function salParseBusta(lines) {
   return out;
 }
 // più buste insieme (anche degli anni passati): le leggo una per una sul telefono e le archivio in ordine di mese, dalla più vecchia alla più recente
+// ---- tabella annuale delle date di pagamento (foto o PDF): busta di ogni mese → giorno dell'accredito, più la tredicesima ("AAAA-T")
+function pagParse(txt) { const MES = { jan: 1, gen: 1, feb: 2, mar: 3, apr: 4, may: 5, mag: 5, jun: 6, giu: 6, jul: 7, lug: 7, aug: 8, ago: 8, sep: 9, set: 9, oct: 10, ott: 10, nov: 11, dec: 12, dic: 12, dee: 12 };
+  const out = {}, certe = new Set(), metti = (k, v, certa) => { if (certe.has(k) && !certa) return; out[k] = v; if (certa) certe.add(k); }, p2 = n => String(n).padStart(2, "0");
+  for (const riga of String(txt || "").split(/\n/)) {
+    const dm = /(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(20\d\d)/.exec(riga); if (!dm) continue; const prima = riga.slice(0, dm.index);
+    let gg = +dm[1]; const mm = +dm[2], aa = +dm[3]; if (!(gg >= 1 && gg <= 31)) gg = 10;
+    if (/1\s*3\s*m|tredic/i.test(prima)) { metti(aa + "-T", `${aa}-12-${p2(gg)}`, true); continue; }
+    const lm = new RegExp("\\b(" + Object.keys(MES).join("|") + ")[a-z]*[^a-z0-9]{0,3}(\\d{2})?", "i").exec(prima), lb = lm && MES[lm[1].toLowerCase()];
+    if (lb) { const by = lm[2] ? 2000 + +lm[2] : (lb === 12 && mm === 1 ? aa - 1 : aa), py = lb === 12 ? by + 1 : by, pm = lb === 12 ? 1 : lb + 1; metti(`${by}-${p2(lb)}`, `${py}-${p2(pm)}-${p2(gg)}`, true); continue; }
+    if (!(mm >= 1 && mm <= 12)) continue;
+    if (mm === 12 && gg >= 14) { metti(aa + "-T", `${aa}-12-${p2(gg)}`); continue; }
+    const bm = mm === 1 ? 12 : mm - 1, by = mm === 1 ? aa - 1 : aa; metti(`${by}-${p2(bm)}`, `${aa}-${p2(mm)}-${p2(gg)}`); }
+  return out; }
+// foto: tolgo le righe della tabella (danno fastidio alla lettura), poi leggo sul telefono
+async function pagSenzaRighe(f) { const img = await createImageBitmap(f), sc = Math.min(2, 2400 / Math.max(img.width, img.height)), W = Math.round(img.width * sc), H = Math.round(img.height * sc);
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"); x.drawImage(img, 0, 0, W, H); const D = x.getImageData(0, 0, W, H), a = D.data, ink = new Uint8Array(W * H);
+  let som = 0; for (let i = 0, p = 0; i < a.length; i += 4, p++) som += a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11; const soglia = som / (W * H) * 0.72;
+  for (let i = 0, p = 0; i < a.length; i += 4, p++) ink[p] = (a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11) < soglia ? 1 : 0;
+  const via = new Uint8Array(W * H), LH = Math.round(W * 0.12), LV = Math.round(H * 0.08);
+  for (let y = 0; y < H; y++) { let r = 0; for (let X = 0; X <= W; X++) { if (X < W && ink[y * W + X]) r++; else { if (r >= LH) for (let k = X - r; k < X; k++) { via[y * W + k] = 1; if (y) via[(y - 1) * W + k] = 1; if (y < H - 1) via[(y + 1) * W + k] = 1; } r = 0; } } }
+  for (let X = 0; X < W; X++) { let r = 0; for (let y = 0; y <= H; y++) { if (y < H && ink[y * W + X]) r++; else { if (r >= LV) for (let k = y - r; k < y; k++) { via[k * W + X] = 1; if (X) via[k * W + X - 1] = 1; if (X < W - 1) via[k * W + X + 1] = 1; } r = 0; } } }
+  for (let i = 0, p = 0; i < a.length; i += 4, p++) { const g = ink[p] && !via[p] ? 0 : 255; a[i] = a[i + 1] = a[i + 2] = g; } x.putImageData(D, 0, 0);
+  return await new Promise(r => c.toBlob(b => r(b), "image/png")); }
+async function pagDaFile(f, say) { say = say || (() => {}); let txt = "";
+  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || "")) { const pg = await salPdfRows(f); txt = pg.map(rs => rs.map(r => r.t).join("\n")).join("\n"); }
+  else { say("Leggo la tabella sul telefono…"); try { txt = await ocrLocal(await pagSenzaRighe(f), p => say(`Leggo la tabella… ${p}%`)); } catch (e) { txt = ""; }
+    if (Object.keys(pagParse(txt)).length < 6) { try { txt += "\n" + await ocrLocal(f, p => say(`Rileggo… ${p}%`)); } catch (e) {} } }
+  const r = pagParse(txt); return { date: r, n: Object.keys(r).length, pagamenti: /pagament/i.test(txt) }; }
+window.__pagDaFile = (f, say) => pagDaFile(f, say); // per le prove
+function pagSalva(date) { salLoad(); SAL.datePag = Object.assign({}, SAL.datePag || {}, date); salSave(); }
+// riquadro: le date dell'anno, da controllare e correggere a mano
+function pagHtml(anno) { const D = SAL.datePag || {}, C = SAL.cfg || {}, righe = [];
+  for (let mm = 1; mm <= 12; mm++) { const k = `${anno}-${String(mm).padStart(2, "0")}`, v = D[k] || ""; let st = ""; if (!v) { const d = salPagaData({ year: anno, month: mm }, Object.assign({}, C)); st = isoDay(d); }
+    righe.push(`<div class="req"><span>Busta di <b>${MESI_L[mm - 1]}</b></span><input type="date" data-pag="${k}" value="${v || st}" style="max-width:160px${v ? "" : ";opacity:.6"}"></div>`);
+    if (mm === 11) righe.push(`<div class="req"><span>🎄 <b>Tredicesima</b></span><input type="date" data-pag="${anno}-T" value="${D[anno + "-T"] || ""}" style="max-width:160px"></div>`); }
+  const quante = Object.keys(D).filter(k => k.startsWith(anno + "-")).length;
+  return `<details class="more" id="pagbox"><summary>📅 Date dei pagamenti ${anno}${quante ? ` · ${quante} dalla tabella` : ""}</summary>
+    <p class="muted" style="font-size:12px">Carica la tabella che vi danno ogni anno (foto o PDF): leggo le date e la data del prossimo accredito diventa quella vera. Controlla e correggi se serve; le date sbiadite sono stimate.</p>
+    <div class="stbtn"><label class="btn ghost">📷 Carica la tabella<input type="file" id="pagf" accept="image/*,application/pdf,.pdf" hidden></label><button class="btn ghost" id="pagprev">◀ ${anno - 1}</button><button class="btn ghost" id="pagnext">${anno + 1} ▶</button></div>
+    <p class="muted" id="pagmsg" style="font-size:12px;min-height:1em"></p>${righe.join("")}<div class="stbtn"><button class="btn" id="pagok">Salva le date</button></div></details>`; }
+function pagBind(box, anno) { const msg = t => { const e = box.querySelector("#pagmsg"); if (e) e.textContent = t; };
+  const q = s => box.querySelector(s); if (!q("#pagbox")) return;
+  q("#pagprev").onclick = () => { PAG_ANNO = anno - 1; renderSal(); setTimeout(() => { const b = $("pagbox"); if (b) b.open = true; }, 50); };
+  q("#pagnext").onclick = () => { PAG_ANNO = anno + 1; renderSal(); setTimeout(() => { const b = $("pagbox"); if (b) b.open = true; }, 50); };
+  q("#pagok").onclick = () => { const date = {}; box.querySelectorAll("[data-pag]").forEach(i => { if (i.value && i.style.opacity !== "0.6") date[i.dataset.pag] = i.value; }); box.querySelectorAll("[data-pag]").forEach(i => { if (i.dataset.cambiata) date[i.dataset.pag] = i.value; }); pagSalva(date); msg("✓ Date salvate."); renderSal(); setTimeout(() => { const b = $("pagbox"); if (b) b.open = true; }, 50); };
+  box.querySelectorAll("[data-pag]").forEach(i => i.onchange = () => { i.dataset.cambiata = 1; i.style.opacity = 1; });
+  q("#pagf").onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { const r = await pagDaFile(f, msg); if (!r.n) { msg("Non sono riuscita a leggere le date: inseriscile qui sotto a mano."); return; }
+      pagSalva(r.date); const anni = [...new Set(Object.keys(r.date).map(k => +k.slice(0, 4)))].sort(); PAG_ANNO = anni.includes(anno) ? anno : anni[0]; renderSal();
+      setTimeout(() => { const b = $("pagbox"); if (b) { b.open = true; const m = b.querySelector("#pagmsg"); if (m) m.textContent = `✓ Ho letto ${r.n} date: controllale e correggi se qualcuna è sbagliata.`; } }, 60); } catch (e) { msg("Non riuscito: " + (e.message || e)); } }; }
+let PAG_ANNO = 0;
 async function salImportMolte(fs, say, meseDefault) {
   say = say || (() => {}); salLoad(); if (!SAL.cfg.on) { SAL.cfg.on = true; salSave(); }
   const ok = [], ko = [];
+  let dateLette = 0;
   for (let i = 0; i < fs.length; i++) { const f = fs[i]; say(`Leggo la busta ${i + 1} di ${fs.length}: ${f.name || ""}`);
+    try { if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name || "")) { const r = await pagDaFile(f, say); if (r.n >= 4 || (r.pagamenti && r.n)) { pagSalva(r.date); dateLette += r.n; continue; } }
+      else { const pg = await salPdfRows(f), t = pg.map(rs => rs.map(r => r.t).join("\n")).join("\n"); if (/pagamento\s+stipendi/i.test(t)) { const d = pagParse(t); if (Object.keys(d).length) { pagSalva(d); dateLette += Object.keys(d).length; continue; } } } } catch (e) { console.warn(e); }
     try { const z = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || "") ? await (async () => { const pg = await salPdfRows(f), z = salParseZucchetti(pg); if (z) z.scatto = salScattoDa(pg); return z; })() : null; if (z && z.righe.length > 3) { const d = salZuToImport(z); ok.push({ d, f, k: d.mese && /^(\d{1,2})\/(\d{4})$/.test(d.mese) ? d.mese.replace(/^(\d{1,2})\/(\d{4})$/, (m, a, b) => b + "-" + a.padStart(2, "0")) : "0000-00" }); } else ko.push(f.name || "file"); }
     catch (e) { console.warn(e); ko.push(f.name || "file"); } }
   // busta senza mese leggibile: se l'ho caricata dalla pagina di un mese, va a quel mese
@@ -6142,7 +6199,7 @@ async function salImportMolte(fs, say, meseDefault) {
   for (const x of ok) { try { impBusta(x.d, document.createElement("div"), true); fatte.push(x.k); } catch (e) { console.warn(e); ko.push(x.f.name || "file"); } }
   try { salLoad(); } catch (e) {} try { renderAll(); } catch (e) {}
   const lab = k => /^\d{4}-\d{2}$/.test(k) ? MESI_L[+k.slice(5) - 1].slice(0, 3) + " " + k.slice(0, 4) : "senza mese";
-  return { ok: fatte, ko, html: `${fatte.length ? `<p>✓ <b>${fatte.length} buste paga archiviate</b>: ${fatte.map(lab).join(", ")}. Lo stipendio segue la più recente.</p>` : ""}${ko.length ? `<p class="err">Non sono riuscita a leggere come busta: ${ko.map(esc).join(", ")}. Se sono foto, prova con il PDF originale.</p>` : ""}` };
+  return { ok: fatte, ko, html: `${dateLette ? `<p>✓ <b>Tabella dei pagamenti letta: ${dateLette} date.</b> Controllale in «📅 Date dei pagamenti».</p>` : ""}${fatte.length ? `<p>✓ <b>${fatte.length} buste paga archiviate</b>: ${fatte.map(lab).join(", ")}. Lo stipendio segue la più recente.</p>` : ""}${ko.length ? `<p class="err">Non sono riuscita a leggere come busta: ${ko.map(esc).join(", ")}. Se sono foto, prova con il PDF originale.</p>` : ""}` };
 }
 async function salImport(f) {
   const box = $("salimp"); if (!box) return; box.innerHTML = `<p class="muted"><span class="busy"></span>Leggo la busta paga qui sul telefono…</p>`;
