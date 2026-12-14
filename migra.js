@@ -292,6 +292,20 @@
       document.body.prepend(d);
     };
     if (document.body) bar(); else addEventListener("DOMContentLoaded", bar);
+    // schermata grande, obbligatoria: nella vecchia app non si va avanti senza passare alla nuova
+    const obbl = () => { if (document.getElementById("mgobb") || fatto()) return; const o = document.createElement("div"); o.id = "mgobb";
+      o.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(30,20,15,.72);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)";
+      o.innerHTML = `<div style="background:#fff;border-radius:22px;max-width:420px;width:100%;padding:24px 20px;text-align:center;box-shadow:0 12px 40px #0005;font-family:inherit">
+        <div style="font-size:54px;line-height:1">📦</div><h2 style="margin:8px 0 6px;font-size:22px">InTurno ha cambiato casa</h2>
+        <p style="margin:0 0 14px;color:#5a504a;line-height:1.45">C'è la <b>nuova InTurno</b>, più sicura. Questa versione sta per essere chiusa.<br>Il passaggio dura <b>2 minuti</b> e porta con te <b>tutti i tuoi dati</b>: turni, modifiche, stipendio, statini.</p>
+        <button type="button" data-mgv style="width:100%;font-size:18px;font-weight:700;padding:15px;border:0;border-radius:14px;background:#b3261e;color:#fff">Passa alla nuova InTurno</button>
+        <p style="margin:12px 0 0;font-size:12px;color:#8a7f78">Hai bisogno di aiuto? Scrivi a Elisa.</p></div>`;
+      o.querySelector("[data-mgv]").onclick = () => { o.remove(); avvia(); };
+      document.body.appendChild(o); };
+    const dopo = () => setTimeout(obbl, 1500);
+    if (document.body) dopo(); else addEventListener("DOMContentLoaded", dopo);
+    // ogni volta che si rientra nell'app, se il trasloco non è fatto, torna la schermata
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !document.querySelector(".mgover")) setTimeout(obbl, 800); });
   }
   if (quiVecchio && !fatto()) mostraBar();
 })();
