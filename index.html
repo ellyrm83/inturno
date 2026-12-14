@@ -393,6 +393,7 @@ html.dark .localbar{background:#3d3418!important;color:#f3e3a3!important}
 .ctok{font-size:12px;color:#16834a}.ctwarn{font-size:12px;color:#b26a00}html.dark .ctok{color:#6fd49a}html.dark .ctwarn{color:#f2b766}
 .ctli{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;border-top:1px solid var(--line);padding:6px 0}.ctli>span:first-child{display:flex;flex-direction:column}.ctli small{font-size:12px}.ctsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .crwrap{margin-top:14px}.crform{background:var(--bg);border-radius:14px;padding:10px 12px;margin:6px 0 10px}.crform label{display:block;margin-top:8px}
+.cell.attesa{outline:2px dashed #d99a00;outline-offset:-3px;background:linear-gradient(0deg,#ffd25a33,#ffd25a33)}.crattbox{border:2px dashed #d99a00;background:#fff6dc;border-radius:12px;padding:10px;margin:8px 0}
 .crsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.crsug:empty{display:none}.crsug .chip{font-size:13px}
 .crfoto{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.crth{position:relative;width:72px;height:96px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--card);cursor:zoom-in}
 .crth img{width:100%;height:100%;object-fit:cover}.crth .mini{position:absolute;top:2px;right:2px;padding:0 6px}
@@ -1096,7 +1097,8 @@ function renderMe() {
     const iso = m.month ? `${m.year}-${String(m.month).padStart(2,"0")}-${String(i+1).padStart(2,"0")}` : "";
     const nv = iso ? stFlightsOn(iso) : 0;
     const t = (c.kind === "lavoro" && nightH(c) ? `<span class="nt">🌙${fmtH(Math.round(nightH(c) * 100) / 100)}h</span>` : "") + (nv ? `<br><span class="pl">✈${nv}</span>` : "");
-    h += `<td><div class="cell k-${c.kind} ${c.mod ? "mod" : ""}${c.mod && c.mod.mr ? " mr" : ""} ${c.pred ? "pred" : ""}" data-day="${i}"><span class="n">${i + 1}${c.mod ? " ✎" : ""}</span><span class="c">${c.kind === "lavoro" ? `${hhmm(c.start)}<br>${hhmm(c.end)}` : c.kind === "ignoto" ? "" : esc(c.label)}</span>${isoTag(m, name, i, c)}${c.imp ? `<span class="pl">📌</span>` : ""}<span>${t}</span></div></td>`;
+    const att = iso && P.name && matchName(P.name, name) ? crAttesaDi(iso) : [];
+    h += `<td><div class="cell k-${c.kind} ${c.mod ? "mod" : ""}${c.mod && c.mod.mr ? " mr" : ""} ${c.pred ? "pred" : ""}${att.length ? " attesa" : ""}" data-day="${i}"><span class="n">${i + 1}${c.mod ? " ✎" : ""}${att.length ? " ⏳" : ""}</span><span class="c">${c.kind === "lavoro" ? `${hhmm(c.start)}<br>${hhmm(c.end)}` : c.kind === "ignoto" ? "" : esc(c.label)}</span>${isoTag(m, name, i, c)}${c.imp ? `<span class="pl">📌</span>` : ""}<span>${t}</span></div></td>`;
   });
   h += `</tr></table><div class="stbtn" style="margin-top:10px"><button class="btn ghost" id="bulkbtn">📝 Richiesta variazione (più giorni)</button><button class="btn" id="wabtn">📲 Variazione da screenshot</button></div>${m.month && !m.predicted ? `<div class="stbtn" style="margin-top:8px"><button class="btn ghost" id="cxquick">📅 Metti ${esc(MESI[m.month - 1])} nel calendario del telefono</button></div>` : ""}${calExportHtml()}${name === findIn(m, P.name) ? cntHtml() : ""}${ferieHtml()}<p class="muted" style="margin:8px 0 0">Tocca un giorno per modificarlo (cambio turno, malattia, 104, congedo, donazione sangue, variazione orario).</p><div id="ovedit"></div>`;
   out.innerHTML = h;
@@ -1425,6 +1427,7 @@ function openOv(m, name, i, keep) {
     box.innerHTML = `<div class="ovbox"><b style="text-transform:capitalize">${esc(d)}</b> ${(() => { const c = applyOv(orig, cur); const tipo = c.kind === "lavoro" ? "Lavoro" : c.kind === "riposo" ? "Riposo " + (c.label || "") : c.kind === "ferie" ? "Ferie" : c.kind === "assenza" ? c.label : c.kind === "off" ? "OFF" : c.kind === "altro" ? "Codice non riconosciuto" : "Da definire";
         const stato = cur ? "Modificato" : orig.pred ? "Previsto" : (orig.kind === "vuoto" || orig.kind === "ignoto") ? "Da definire" : "Confermato"; const raw = (m.people.get(name) || [])[i] || "";
         return `<div class="detail"><span>Tipo: <b>${esc(tipo)}</b></span>${c.kind === "lavoro" ? `<span>Orario: <b>${hhmm(c.start)}–${hhmm(c.end)}</b></span><span>Durata: <b>${String(Math.round(c.hours * 100) / 100).replace(".", ",")} h</b></span>` : ""}<span>Codice originale: <b>${esc(raw && raw[0] !== "@" && raw !== "?" ? raw.replace("~", "") : "—")}</b></span><span>Stato: <b>${stato}</b></span>${cur && shortC(orig) && shortC(orig) !== shortC(c) ? `<span>ISO (al posto di): <b>${esc(shortC(orig))}</b></span>` : ""}</div>`; })()}
+      ${P.name && matchName(P.name, name) ? crAttesaHtml(isoOf(m, i)) : ""}
       ${ovStoriaHtml(orig, cur)}
       ${giornoStatHtml(isoOf(m, i))}
       <div class="ovtypes">${Object.entries(Object.assign({}, { cambio: OVT.cambio, variazione: OVT.variazione, mr1: { label: "🔁 Mancato R1" }, mr2: { label: "🔁 Mancato R2" } }, OVT)).map(([t, o]) => `<span class="chip ${(t === "mr1" ? draft.tipo === "variazione" && draft.mr === "R1" : t === "mr2" ? draft.tipo === "variazione" && draft.mr === "R2" : t === "variazione" ? draft.tipo === "variazione" && !draft.mr : draft.tipo === t) ? "sel" : ""}" data-t="${t}">${o.label}</span>`).join("")}</div>
@@ -3473,6 +3476,12 @@ function crCodeOf(data, nome) { if (!data || !nome) return ""; const { m, nm } =
 function crGiorno(iso) { try { return new Date(iso + "T12:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); } catch (e) { return iso; } }
 function crGiorni(r) { const out = []; if (!r.data) return out; const a = new Date(r.data + "T12:00"), b = new Date((r.al && r.al >= r.data ? r.al : r.data) + "T12:00"); for (let d = a; d <= b && out.length < 120; d = new Date(d.getTime() + 864e5)) out.push(isoDay(d)); return out; }
 function crInCal(r) { if (!P.name) return false; const G = crGiorni(r); return G.length > 0 && G.every(g => { const o = OV[g + "|" + crMonthName(g, P.name).nm]; return o && o.crid === r.id; }); }
+// richieste di cambio in attesa di risposta: nel calendario il giorno è segnato (bordo tratteggiato, ⏳) e i dettagli sono nella scheda del giorno
+function crAttesaDi(iso) { try { return crLoad().filter(r => crKind(r) === "cambio" && (r.stato || "attesa") === "attesa" && r.data === iso); } catch (e) { return []; } }
+function crAttesaHtml(iso) { const L = crAttesaDi(iso); if (!L.length) return "";
+  return L.map(r => `<div class="crattbox"><b>⏳ Cambio in attesa di risposta</b><div class="muted" style="font-size:13px;margin:4px 0">Con <b>${esc(r.collega || "—")}</b>${r.mio ? ` · tu cedi <b>${esc(r.mio)}</b>` : ""}${r.suo ? ` · prendi <b>${esc(r.suo)}</b>` : ""}${r.chi ? ` · chiesto da ${r.chi === "io" ? "te" : esc(r.collega || "collega")}` : ""}${r.nota ? `<br>${esc(r.nota)}` : ""}</div>
+    <div class="chips"><span class="chip" data-crday="${r.id}" data-v="ok">✅ Confermato</span><span class="chip" data-crday="${r.id}" data-v="no">❌ Rifiutato</span></div></div>`).join(""); }
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-crday]"); if (!b) return; ev.preventDefault(); crEsito("cambio", b.dataset.crday, b.dataset.v).then(() => { try { renderAll(); } catch (e) {} }); });
 // richiesta approvata → nel calendario; negata o di nuovo in attesa → tolta dal calendario
 function crApplica(r) { const fe = crKind(r) === "ferie"; if (!P.name || (!fe && !r.suo)) return false;
   for (const g of crGiorni(r)) ovPut(g + "|" + crMonthName(g, P.name).nm, fe ? { tipo: "ferie", crid: r.id, nota: "Ferie concesse" } : { tipo: "cambio", codice: r.suo, crid: r.id, nota: "Cambio con " + (r.collega || "collega") + (r.mio ? " (prima " + r.mio + ")" : "") + (r.chi ? " · chiesto da " + (r.chi === "io" ? "me" : (r.collega || "collega")) : "") }); return true; }
@@ -3481,7 +3490,7 @@ async function crEsito(K, id, stato) { const L = crLoad(), r = L.find(x => x.id 
   if (stato === "ok" && !fe && !r.suo) { const c = prompt("Che turno prendi quel giorno? (es. F14)", crCodeOf(r.data, r.collega) || ""); if (!c) return; r.suo = c.trim().toUpperCase(); }
   r.stato = stato; crSave(L); let cambiato = false;
   if (stato === "ok") cambiato = crApplica(r); else cambiato = crTogli(r) > 0;
-  if (cambiato) { await saveOv(); try { renderAll(); } catch (e) {} }
+  if (cambiato) await saveOv(); try { renderAll(); } catch (e) {}
   try { ntfToast(stato === "ok" ? (fe ? "✅ Ferie concesse: segnate nel calendario." : `✅ Cambio approvato: il ${crGiorno(r.data)} hai ${r.suo}.`) : stato === "no" ? "❌ Segnata come negata" + (cambiato ? ": tolta dal calendario." : ".") : "⏳ Di nuovo in attesa."); } catch (e) {}
   crRender(K); if (fe) { try { renderFP(); } catch (e) {} } }
 function crFormHtml(K) {
@@ -3573,7 +3582,7 @@ function crRender(K) {
   $("crok").onclick = () => { crCollect(K); if (!f.data) { alert(fe ? "Metti la data di inizio delle ferie." : "Metti la data del cambio."); return; } const L = crLoad(); (f._rm || []).forEach(stFotoDel); delete f._rm; delete f._am; delete f._as;
     if (!f.id) { f.id = "cr" + Date.now().toString(36); f.creato = Date.now(); L.push(f); } else { const i = L.findIndex(r => r.id === f.id); if (i >= 0) L[i] = f; else L.push(f); }
     crSave(L); CR[K].form = null; const r = f; let ch = false; if ((r.stato || "attesa") === "ok") { crTogli(r); ch = crApplica(r); } else ch = crTogli(r) > 0;
-    if (ch) saveOv().then(() => { try { renderAll(); } catch (e) {} if (fe) { try { renderFP(); } catch (e) {} } }); crRender(K); };
+    if (ch) saveOv().then(() => { try { renderAll(); } catch (e) {} if (fe) { try { renderFP(); } catch (e) {} } }); else { try { renderAll(); } catch (e) {} } crRender(K); };
 }
 
 
