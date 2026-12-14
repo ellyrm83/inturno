@@ -1409,7 +1409,7 @@ function codesOf(m, name) {
   }); __r.__nome = name; return __r;
 }
 async function saveOv() {
-  try { localStorage.setItem("turni.modifiche", JSON.stringify(OV)); } catch {}
+  try { localStorage.setItem("turni.modifiche", JSON.stringify(OV)); } catch {} try { calFeedDopo(); } catch (e) {}
   if (ST.col) { try { await ST.col.doc("modifiche").set({ v: OV }); } catch (e) { console.warn(e); } }
 }
 const fmtHH = h => { const x = ((h % 24) + 24) % 24; return String(Math.floor(x)).padStart(2, "0") + ":" + String(Math.round((x % 1) * 60)).padStart(2, "0"); };
@@ -1526,8 +1526,49 @@ let keepFerOpen = false;
 
 // ================= ESPORTA SU CALENDARIO (Google / iPhone) =================
 let EXPD = {}; try { EXPD = JSON.parse(localStorage.getItem("turni.esportati") || "{}") || {}; } catch {}
+// ---- calendario in abbonamento (Google / iPhone): un indirizzo fisso che si aggiorna da solo, un evento per giorno → niente doppioni
+const CALF_K = "inturno.calfeed";
+function calFeedUrl() { try { return localStorage.getItem(CALF_K) || ""; } catch (e) { return ""; } }
+function calFeedIcs() { const pad = n => String(n).padStart(2, "0"), oggi = new Date(), da = `${oggi.getFullYear()}-${pad(oggi.getMonth() + 1)}`, prima = new Date(oggi.getFullYear(), oggi.getMonth() - 2, 1), daK = prima.getFullYear() * 100 + prima.getMonth() + 1;
+  const es = t => String(t).replace(/\\/g, "\\\\").replace(/[;,]/g, x => "\\" + x).replace(/\n/g, "\\n"), st = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z", L = [];
+  const dt = (y, mo, d, h) => { const x = new Date(y, mo - 1, d, 0, 0); x.setMinutes(Math.round(h * 60)); return `${x.getFullYear()}${pad(x.getMonth() + 1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`; };
+  const ev = (uid, tit, a, b, nota, giorno) => L.push(["BEGIN:VEVENT", `UID:${uid}@inturno`, `DTSTAMP:${st}`, giorno ? `DTSTART;VALUE=DATE:${a}` : `DTSTART;TZID=Europe/Rome:${a}`, giorno ? `DTEND;VALUE=DATE:${b}` : `DTEND;TZID=Europe/Rome:${b}`, `SUMMARY:${es(tit)}`, nota ? `DESCRIPTION:${es(nota)}` : "", giorno ? "TRANSP:TRANSPARENT" : "", "END:VEVENT"].filter(Boolean).join("\r\n"));
+  const crs = (() => { try { return crLoad(); } catch (e) { return []; } })();
+  for (const m of S.months) { if (!m.month || m.year * 100 + m.month < daK) continue; const n = findIn(m, P.name || ""); if (!n) continue; const raw = m.people.get(n) || [];
+    codesOf(m, n).forEach((c, i) => { const y = m.year, mo = m.month, d = i + 1, iso = `${y}-${pad(mo)}-${pad(d)}`, o = OV[ovKey(m, n, i)], orig = String(raw[i] || "");
+      const det = []; if (o) { const r = o.crid ? crs.find(x => x.id === o.crid) : null;
+        if (orig && orig !== (c.label || "")) det.push("Turno originale: " + orig);
+        if (o.tipo === "cambio" || r) det.push("Cambio turno" + (r && r.collega ? " con " + r.collega : "")); if (r && r.chi) det.push("Richiesto da: " + (r.chi === "io" ? "me" : (r.collega || "collega")));
+        if (o.nota) det.push(o.nota); }
+      if (c.pred) det.push("Previsto dallo schema a rotazione");
+      const nota = det.filter((x, k, a) => a.indexOf(x) === k).join("\n"), g0 = `${y}${pad(mo)}${pad(d)}`, g1d = new Date(y, mo - 1, d + 1), g1 = `${g1d.getFullYear()}${pad(g1d.getMonth() + 1)}${pad(g1d.getDate())}`;
+      if (c.kind === "lavoro" && c.start != null) ev(iso + "-giorno", `${o ? "🔄 " : ""}Turno ${/^\d\d:\d\d$/.test(c.label) ? "" : c.label + " "}${hhmm(c.start)}–${hhmm(c.end)}`.replace(/\s+/g, " "), dt(y, mo, d, c.start), dt(y, mo, d, c.end), nota);
+      else if (c.kind === "riposo" || c.kind === "ferie" || c.kind === "assenza") ev(iso + "-giorno", c.kind === "riposo" ? `Riposo ${c.label || ""}${c.pred ? " (previsto)" : ""}`.trim() : c.kind === "ferie" ? `Ferie${c.pred ? " (previste)" : ""}` : (c.label || "Assenza"), g0, g1, nota, true); }); }
+  try { for (const e of allEvents()) { if (!e.data || e.data < da + "-01" && e.data.slice(0, 7) < `${prima.getFullYear()}-${pad(prima.getMonth() + 1)}`) continue; const [y, mo, d] = e.data.split("-").map(Number), tit = String(e.titolo || "Uscita"), id = (e.id || tit).toString().replace(/[^A-Za-z0-9]/g, "").slice(0, 24);
+      const ok = /^\d{1,2}:\d{2}$/.test(e.ora || ""), nota = e.priv ? "" : "Con " + (e.gname || "il gruppo");
+      if (ok) { const h = tHm(e.ora); ev(`${e.data}-u-${id}`, tit, dt(y, mo, d, h), dt(y, mo, d, h + 2.5), nota); } else { const f = new Date(y, mo - 1, d + Math.max(1, e.giorni || 1)); ev(`${e.data}-u-${id}`, tit, `${y}${pad(mo)}${pad(d)}`, `${f.getFullYear()}${pad(f.getMonth() + 1)}${pad(f.getDate())}`, nota, true); } } } catch (e) {}
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//InTurno//IT", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:InTurno", "X-WR-TIMEZONE:Europe/Rome", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H",
+    "BEGIN:VTIMEZONE", "TZID:Europe/Rome", "BEGIN:STANDARD", "DTSTART:19701025T030000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "END:STANDARD", "BEGIN:DAYLIGHT", "DTSTART:19700329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "END:DAYLIGHT", "END:VTIMEZONE",
+    ...L, "END:VCALENDAR"].join("\r\n") + "\r\n"; }
+async function calFeedInvia() { const tok = await pushToken(); if (!tok || !PUSH.url) throw new Error("servizio non raggiungibile");
+  const r = await fetch(PUSH.url.replace(/\/$/, "") + "/cal", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ ics: calFeedIcs() }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.url) throw new Error(j.errore || "stato " + r.status); try { localStorage.setItem(CALF_K, j.url); localStorage.setItem(CALF_K + ".quando", Date.now()); } catch (e) {} return j.url; }
+let calFeedTm = null; function calFeedDopo() { if (!calFeedUrl()) return; clearTimeout(calFeedTm); calFeedTm = setTimeout(() => calFeedInvia().catch(() => {}), 4000); }
+setTimeout(() => { try { if (calFeedUrl()) calFeedInvia().catch(() => {}); } catch (e) {} }, 15000);
+function calFeedHtml() { const u = calFeedUrl(), wc = u.replace(/^https:/, "webcal:");
+  return `<div class="ovbox" style="margin:8px 0"><b>🔄 Calendario sempre aggiornato</b><p class="muted" style="font-size:13px;margin:4px 0">Lo aggiungi una volta a Google o all'iPhone: ogni cambio turno, ferie o uscita si aggiorna da solo, senza doppioni (l'evento vecchio viene sostituito). Nella descrizione: turno originale, con chi hai cambiato e chi l'ha chiesto.</p>
+    ${u ? `<div class="stbtn"><a class="btn" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(wc)}" target="_blank" rel="noopener">🗓️ Aggiungi a Google</a><a class="btn ghost" href="${esc(wc)}">📅 Aggiungi a iPhone</a></div>
+      <div class="stbtn"><button class="mini" id="cfnow">Aggiorna adesso</button><button class="mini" id="cfcopy">Copia indirizzo</button><button class="mini" id="cfoff" style="color:#b42318">Disattiva</button></div>`
+      : `<div class="stbtn"><button class="btn" id="cfon">Attiva</button></div>`}<p class="muted" id="cfmsg" style="font-size:12px;min-height:1em;margin:4px 0 0"></p>
+    <p class="muted" style="font-size:11px;margin:0">L'indirizzo è segreto: chi lo conosce vede i tuoi turni. Google lo rilegge da solo ogni qualche ora, l'iPhone più spesso.</p></div>`; }
+function bindCalFeed(root) { const m = t => { const e = root.querySelector("#cfmsg"); if (e) e.textContent = t; }, rif = () => { const box = root.querySelector("#cfbox"); if (box) { box.innerHTML = calFeedHtml(); bindCalFeed(root); } };
+  const on = root.querySelector("#cfon"); if (on) on.onclick = async () => { on.disabled = true; m("Preparo il calendario…"); try { await calFeedInvia(); rif(); } catch (e) { m("Non riuscito: " + (e.message || e)); on.disabled = false; } };
+  const nw = root.querySelector("#cfnow"); if (nw) nw.onclick = async () => { m("Aggiorno…"); try { await calFeedInvia(); m("✓ Aggiornato. Google lo vedrà al prossimo controllo (anche qualche ora)."); } catch (e) { m("Non riuscito: " + (e.message || e)); } };
+  const cp = root.querySelector("#cfcopy"); if (cp) cp.onclick = () => { try { navigator.clipboard.writeText(calFeedUrl()); m("✓ Indirizzo copiato."); } catch (e) { m(calFeedUrl()); } };
+  const of = root.querySelector("#cfoff"); if (of) of.onclick = async () => { if (!confirm("Disattivare il calendario sempre aggiornato? Su Google e iPhone smetterà di aggiornarsi.")) return; try { const tok = await pushToken(); await fetch(PUSH.url.replace(/\/$/, "") + "/cal-off", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: "{}" }); } catch (e) {} try { localStorage.removeItem(CALF_K); } catch (e) {} rif(); }; }
 function calExportHtml() {
-  return `<details class="hist calx"><summary>📆 Aggiungi al calendario</summary>
+  return `<details class="hist calx"><summary>📆 Aggiungi al calendario</summary><div id="cfbox">${calFeedHtml()}</div>
+    <p class="muted" style="font-size:12px;margin-top:10px">Oppure, una volta sola, con un file:</p>
     <p class="muted">Crea un file da importare in Google Calendar (e da lì lo vedi anche sull'iPhone, se hai l'account Google nel telefono).</p>
     <div class="fgrid"><div class="full"><label>Quali mesi</label><select id="cxr"><option value="cur">Solo questo mese</option><option value="fut" selected>Da questo mese in poi</option><option value="all">Tutti i mesi caricati</option></select></div></div>
     <label class="row" style="gap:6px;margin-top:6px"><input type="checkbox" id="cxf" checked> <span class="muted">Con i riposi includi anche ferie e assenze</span></label>
@@ -1540,6 +1581,7 @@ function calExportHtml() {
   </details>`;
 }
 function bindCalExport(root, m0, name0) {
+  try { bindCalFeed(root); } catch (e) {}
   const msg = root.querySelector("#cxmsg"); if (!msg) return;
   root.querySelectorAll("[data-cx]").forEach(b => b.onclick = async () => {
     const what = b.dataset.cx, range = root.querySelector("#cxr").value, inclF = root.querySelector("#cxf").checked, inclP = root.querySelector("#cxp").checked, onlyNew = root.querySelector("#cxn").checked;
@@ -3427,7 +3469,7 @@ function crGiorni(r) { const out = []; if (!r.data) return out; const a = new Da
 function crInCal(r) { if (!P.name) return false; const G = crGiorni(r); return G.length > 0 && G.every(g => { const o = OV[g + "|" + crMonthName(g, P.name).nm]; return o && o.crid === r.id; }); }
 // richiesta approvata → nel calendario; negata o di nuovo in attesa → tolta dal calendario
 function crApplica(r) { const fe = crKind(r) === "ferie"; if (!P.name || (!fe && !r.suo)) return false;
-  for (const g of crGiorni(r)) ovPut(g + "|" + crMonthName(g, P.name).nm, fe ? { tipo: "ferie", crid: r.id, nota: "Ferie concesse" } : { tipo: "cambio", codice: r.suo, crid: r.id, nota: "Cambio con " + (r.collega || "collega") + (r.mio ? " (prima " + r.mio + ")" : "") }); return true; }
+  for (const g of crGiorni(r)) ovPut(g + "|" + crMonthName(g, P.name).nm, fe ? { tipo: "ferie", crid: r.id, nota: "Ferie concesse" } : { tipo: "cambio", codice: r.suo, crid: r.id, nota: "Cambio con " + (r.collega || "collega") + (r.mio ? " (prima " + r.mio + ")" : "") + (r.chi ? " · chiesto da " + (r.chi === "io" ? "me" : (r.collega || "collega")) : "") }); return true; }
 function crTogli(r) { let n = 0; for (const k of Object.keys(OV)) if (OV[k] && OV[k].crid === r.id) { delete OV[k]; n++; } return n; }
 async function crEsito(K, id, stato) { const L = crLoad(), r = L.find(x => x.id === id); if (!r) return; const fe = K === "ferie";
   if (stato === "ok" && !fe && !r.suo) { const c = prompt("Che turno prendi quel giorno? (es. F14)", crCodeOf(r.data, r.collega) || ""); if (!c) return; r.suo = c.trim().toUpperCase(); }
@@ -3442,6 +3484,7 @@ function crFormHtml(K) {
   <div class="fgrid">${fe ? `<div><label>Dal</label><input type="date" id="crdata" value="${esc(f.data || "")}"></div><div><label>Al</label><input type="date" id="cral" value="${esc(f.al || "")}"></div>`
     : `<div><label>Data</label><input type="date" id="crdata" value="${esc(f.data || "")}"></div>
   <div><label>Collega</label><input id="crcol" list="crcoll" value="${esc(f.collega || "")}" placeholder="Cognome, nome"><datalist id="crcoll">${o.lista.map(n => `<option value="${esc(n)}">`).join("")}</datalist></div>
+  <div class="full"><label>Chi l'ha chiesto</label><div class="chips" id="crchi"><span class="chip ${f.chi === "io" ? "sel" : ""}" data-crchi="io">🙋 Io</span><span class="chip ${f.chi === "collega" ? "sel" : ""}" data-crchi="collega">👤 Il collega</span></div></div>
   <div><label>Il tuo turno</label><input id="crmio" value="${esc(f.mio || "")}" placeholder="es. F30"></div><div><label>Turno che prendi</label><input id="crsuo" value="${esc(f.suo || "")}" placeholder="es. F14"></div>`}</div>
   <div class="chips" style="margin:8px 0">${Object.entries(CR_ST[K]).map(([k, [i, t]]) => `<span class="chip ${f.stato === k ? "sel" : ""}" data-crst="${k}">${i} ${t}</span>`).join("")}</div>
   <label>Screenshot delle mail (richiesta, conferma, ${fe ? "diniego" : "rifiuto"})</label><div class="crfoto">${(f.foto || []).map(id => `<span class="crth" data-crimg="${id}"><img data-crsrc="${id}" alt=""><button class="mini" data-crrm="${id}">✕</button></span>`).join("")}<button class="btn ghost" type="button" id="craddf">📷 Aggiungi screenshot</button><input type="file" id="crfile" accept="image/*" multiple class="hidden"></div>
@@ -3455,7 +3498,7 @@ function crListHtml(K) {
   return ["attesa", "ok", "no"].map(st => { const G = L.filter(r => (r.stato || "attesa") === st); if (!G.length) return "";
     return `<div class="sec">${CR_ST[K][st][0]} ${CR_ST[K][st][1]} (${G.length})</div>` + G.map(r => { const ng = crGiorni(r).length;
       const tit = fe ? (r.al && r.al > r.data ? `${crGiorno(r.data)} → ${crGiorno(r.al)}` : crGiorno(r.data)) : crGiorno(r.data);
-      const sub = fe ? `${ng} ${ng === 1 ? "giorno" : "giorni"}` : `con ${esc(r.collega || "—")}${r.mio || r.suo ? ` · ${esc(r.mio || "?")} → ${esc(r.suo || "?")}` : ""}`;
+      const sub = fe ? `${ng} ${ng === 1 ? "giorno" : "giorni"}` : `con ${esc(r.collega || "—")}${r.mio || r.suo ? ` · ${esc(r.mio || "?")} → ${esc(r.suo || "?")}` : ""}${r.chi ? ` · chiesto da ${r.chi === "io" ? "me" : esc(r.collega || "collega")}` : ""}`;
       const cal = st === "ok" && (fe || r.suo) ? (crInCal(r) ? `<small class="pos">📅 Già nel tuo calendario</small>` : `<button class="mini" data-crcal="${r.id}">📅 ${fe ? "Segna le ferie nel calendario" : "Metti " + esc(r.suo) + " nel calendario"}</button>`) : "";
       const esiti = `<div class="chips" style="margin:6px 0 2px">${[["ok", CR_ST[K].ok], ["no", CR_ST[K].no]].map(([k2, [ic, tx]]) => `<span class="chip ${st === k2 ? "sel" : ""}" data-cres="${r.id}" data-v="${st === k2 ? "attesa" : k2}">${ic} ${tx}</span>`).join("")}</div>`;
       return `<div class="crit"><div class="crh"><span><b>${esc(tit)}</b><small>${sub}</small>${r.nota ? `<small class="muted">${esc(r.nota)}</small>` : ""}</span><button class="mini" data-cred="${r.id}">✏️</button></div>${esiti}
@@ -3491,6 +3534,7 @@ function crRender(K) {
   if ($("crnew")) $("crnew").onclick = () => crNew(K);
   if (!f) return;
   box.querySelectorAll("[data-crst]").forEach(c => c.onclick = () => { crCollect(K); f.stato = c.dataset.crst; crRender(K); });
+  box.querySelectorAll("[data-crchi]").forEach(c => c.onclick = () => { crCollect(K); f.chi = f.chi === c.dataset.crchi ? "" : c.dataset.crchi; crRender(K); });
   $("crdata").onchange = () => { crCollect(K); if (K === "cambio" && !f.id) { f.mio = crCodeOf(f.data, P.name) || f.mio; if (f.collega) f.suo = crCodeOf(f.data, f.collega) || f.suo; } if (K === "ferie" && (!f.al || f.al < f.data)) f.al = f.data; crRender(K); };
   if ($("crcol")) $("crcol").onchange = () => { crCollect(K); if (f.collega && !f.suo) { f.suo = crCodeOf(f.data, f.collega); crRender(K); } };
   $("craddf").onclick = () => $("crfile").click();
@@ -6183,7 +6227,7 @@ async function pagDaFile(f, say) { say = say || (() => {}); let txt = "";
   else { say("Leggo la tabella sul telefono…"); try { txt = await ocrLocal(await pagSenzaRighe(f), p => say(`Leggo la tabella… ${p}%`)); } catch (e) { txt = ""; }
     if (Object.keys(pagParse(txt)).length < 6) { try { txt += "\n" + await ocrLocal(f, p => say(`Rileggo… ${p}%`)); } catch (e) {} } }
   const r = pagParse(txt); return { date: r, n: Object.keys(r).length, pagamenti: /pagament/i.test(txt) }; }
-window.__pagDaFile = (f, say) => pagDaFile(f, say); window.__ocrStrip = (f, say) => ocrStrip(f, say); // per le prove
+window.__pagDaFile = (f, say) => pagDaFile(f, say); window.__ocrStrip = (f, say) => ocrStrip(f, say); window.__calFeedIcs = () => calFeedIcs(); // per le prove
 function pagSalva(date) { salLoad(); SAL.datePag = Object.assign({}, SAL.datePag || {}, date); salSave(); }
 // riquadro: le date dell'anno, da controllare e correggere a mano
 function pagHtml(anno) { const D = SAL.datePag || {}, C = SAL.cfg || {}, righe = [];

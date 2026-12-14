@@ -105,6 +105,10 @@ export default {
     const out = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...cors, "Content-Type": "application/json" } });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const via = new URL(req.url).pathname.replace(/\/$/, "");
+    // calendario in abbonamento: Google / iPhone lo rileggono da soli, gli eventi cambiati si aggiornano senza doppioni
+    const mc = /^\/cal\/([a-f0-9]{40})\.ics$/.exec(via);
+    if (mc && req.method === "GET") { const ics = await env.SUBS.get("cal:" + mc[1]); if (!ics) return new Response("non trovato", { status: 404 });
+      return new Response(ics, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "max-age=900", "X-Robots-Tag": "noindex" } }); }
     if (via === "/benvenuto" && req.method === "GET") return new Response(PAGINA, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
     if (via === "/benvenuto" && req.method === "POST") {
       const ip = req.headers.get("CF-Connecting-IP") || "?", kip = "ip:" + ip + ":" + Math.floor(Date.now() / 3600e3), n = parseInt((await env.SUBS.get(kip)) || "0", 10);
@@ -151,6 +155,13 @@ export default {
       return out(body.prova === true ? { ok: true, inviati, iscritti, ultimo } : { ok: true, inviati });
     }
     // lucchetto Cloudflare: la proprietaria aggiunge le email delle persone autorizzate (serve il segreto CF_TOKEN)
+    if (path === "/cal" || path === "/cal-off") {
+      let tok = await env.SUBS.get("caltok:" + uid);
+      if (path === "/cal-off") { if (tok) { await env.SUBS.delete("cal:" + tok); await env.SUBS.delete("caltok:" + uid); } return out({ ok: true }); }
+      const ics = String(body.ics || ""); if (!/^BEGIN:VCALENDAR/.test(ics) || ics.length > 900000) return out({ errore: "calendario non valido" }, 400);
+      if (!tok) { const b = new Uint8Array(20); crypto.getRandomValues(b); tok = [...b].map(x => x.toString(16).padStart(2, "0")).join(""); await env.SUBS.put("caltok:" + uid, tok); }
+      await env.SUBS.put("cal:" + tok, ics); return out({ ok: true, url: new URL(req.url).origin + "/cal/" + tok + ".ics" });
+    }
     // solo la proprietaria: sblocco manuale e sincronizzazione dei codici invito attivi
     if (path === "/accesso" || path === "/inviti-sync") {
       const own = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/config/owner`, { headers: { Authorization: req.headers.get("Authorization") || "" } }).then(r => r.json()).catch(() => ({}));
