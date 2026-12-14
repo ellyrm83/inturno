@@ -1848,6 +1848,17 @@ async function inbSegna(ids, letto) { try { const set = new Set(ids), l = (await
 async function inbSvuota() { try { await inbTx("readwrite", st => { st.clear(); }); } catch (e) {} inbBadge(); }
 async function inbBadge() { const l = await inbAll(); INB.n = l.filter(x => !x.letto).length; document.querySelectorAll("[data-inbn]").forEach(e => { e.textContent = INB.n ? String(INB.n) : ""; e.classList.toggle("hidden", !INB.n); });
   const r = document.querySelector('.hrow[data-go="ntf"] .hx span'); if (r) r.textContent = INB.n ? `${INB.n} da leggere` : "Tutte lette · avvisi e impostazioni"; try { if (navigator.setAppBadge) INB.n ? navigator.setAppBadge(INB.n) : navigator.clearAppBadge(); } catch (e) {} }
+// statino di un collega dalla Home: orari, terminal, pausa e voli
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-collst]"); if (!b) return; const nm = b.dataset.collst, st = window.__collSt && window.__collSt(nm); if (!st) return;
+  const old = document.getElementById("collstpop"); if (old) old.remove(); const d = document.createElement("div"); d.id = "collstpop";
+  d.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0006;display:flex;align-items:flex-end;justify-content:center";
+  const voli = (st.voli || []).slice().sort((a, b2) => String(a.dalle || a.partenza || "").localeCompare(String(b2.dalle || b2.partenza || "")));
+  d.innerHTML = `<div style="background:var(--card,#fff);border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:80vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">📋 Statino di ${esc(nm)}</b><button class="mini" data-x>Chiudi</button></div>
+    <p class="muted" style="margin:6px 0 10px">${esc([st.turno, st.inizio && st.fine ? st.inizio + "–" + st.fine : "", st.terminal ? "Terminal " + st.terminal : "", st.pausa ? "pausa " + st.pausa : ""].filter(Boolean).join(" · "))}</p>
+    ${voli.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr class="muted" style="text-align:left"><th>Orario</th><th>Attività</th><th>Volo</th><th>Gate</th></tr>${voli.map(v => `<tr style="border-top:1px solid var(--line,#eee)"><td>${esc((v.dalle || "") + (v.alle ? "–" + v.alle : ""))}${v.partenza ? `<br><span class="muted" style="font-size:12px">part. ${esc(v.partenza)}</span>` : ""}</td><td>${esc(v.attivita || "")}</td><td><b>${esc(v.volo || "")}</b>${v.dest ? `<br><span class="muted" style="font-size:12px">${esc(v.dest)}</span>` : ""}</td><td>${esc(v.gate || v.banco || "")}</td></tr>`).join("")}</table>` : `<p class="muted">Statino senza voli${window.__noStat ? " (vedi solo gli orari)" : ""}.</p>`}
+    ${st.note ? `<p style="margin-top:10px">📝 ${esc(st.note)}</p>` : ""}</div>`;
+  d.onclick = e => { if (e.target === d || e.target.closest("[data-x]")) d.remove(); }; document.body.appendChild(d); });
 // apertura da notifica: casella notifiche, oppure inviti (proprietaria)
 function apriDa(x) { const vai = () => { if (document.body.classList.contains("locked")) return setTimeout(vai, 700); try { if (x === "inv" && window.__isOwner) showTab("inv"); else inbPanel(); } catch (e) {} }; vai(); }
 try { const q = new URLSearchParams(location.search).get("apri"); if (q) { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]apri=[^&]*/, "").replace(/^&/, "?")); setTimeout(() => apriDa(q), 800); } } catch (e) {}
@@ -2716,7 +2727,10 @@ function collOggiHtml() { try {
   const off = rows.filter(r => !(r.c && r.c.kind === "lavoro"));
   const sub = r => { const a = r.lv && (r.lv.cur || r.lv.next); return a ? esc([a.attivita, a.volo].filter(Boolean).join(" ") + (a.gate ? " · gate " + a.gate : "") + (r.lv.T ? " · " + r.lv.T : "")) : r.guest ? "turni caricati da te" : ""; };
   const offTxt = r => !r.c ? "turni non disponibili" : r.c.kind === "riposo" ? "riposo" : r.c.kind === "ferie" ? "ferie" : r.c.kind === "ignoto" || r.c.kind === "vuoto" ? "turno non noto" : r.c.label || "—";
-  const row = r => `<div class="hrow" style="cursor:default;min-height:58px"><span class="hx"><b style="font-size:16px">${esc(first(r.nm))}${r.lv ? ` <span style="color:#2e9d62;font-size:12px">● in turno</span>` : ""}${r.mod ? ` <span style="color:#E8A317;font-size:12px">variazione</span>` : ""}</b><span>${dayLine(r.c)}${sub(r) ? " · " + sub(r) : ""}</span></span></div>`;
+  // statino condiviso del giorno: toccando la persona si vedono i voli
+  const stOf = nm => { const x = all.find(y => y.nm === nm); return x && x.d && x.d.statini && x.d.statini[iso]; };
+  window.__collSt = nm => stOf(nm);
+  const row = r => { const st = stOf(r.nm), nv = st && (st.voli || []).length; return `<div class="hrow" ${st ? `data-collst="${esc(r.nm)}" style="min-height:58px"` : `style="cursor:default;min-height:58px"`}><span class="hx"><b style="font-size:16px">${esc(first(r.nm))}${r.lv ? ` <span style="color:#2e9d62;font-size:12px">● in turno</span>` : ""}${r.mod ? ` <span style="color:#E8A317;font-size:12px">variazione</span>` : ""}</b><span>${dayLine(r.c)}${sub(r) ? " · " + sub(r) : ""}${st ? ` · <span style="color:var(--accent,#b3261e)">📋 statino${nv ? ` (${nv} voli)` : ""} ›</span>` : ""}</span></span></div>`; };
   const offRow = L => L.length ? `<div class="hrow" style="cursor:default;min-height:0"><span class="hx"><span class="muted" style="font-size:13.5px">Non in turno: ${L.map(r => `${esc(first(r.nm))} (${esc(offTxt(r))})`).join(", ")}</span></span></div>` : "";
   const tit = oggi ? "I colleghi oggi" : "I colleghi · " + esc(hDayLab(t0));
   if (!rows.length) return `<div class="hgrp" id="hcoll"><span>${tit}</span><div class="hlist"><div class="hrow" style="cursor:default"><span class="hx"><span>Nessun collega nei tuoi gruppi: creane uno in Gruppi.</span></span></div></div></div>`;
@@ -6937,7 +6951,7 @@ function startInviti(db, anchor) {
         <div class="fgrid" style="margin-top:6px">
           <div class="full"><label>Nome e cognome (come nei turni, facoltativo)</label><input type="text" id="icnome" placeholder="es. Rossi Mario" maxlength="50" autocomplete="off"></div>
           <div><label>Quanti codici</label><select id="icn"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></div>
-          <div class="full"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" id="iccond" style="width:auto;margin-top:3px"> <span><b>Accesso completo</b> (statini con i voli)<br><span class="muted" style="font-size:12px">Senza spunta la persona condivide e vede gli statini <b>solo con gli orari</b> (turno, inizio, fine, pausa, terminal): niente numeri di volo né note, e in bacheca niente volo. Con la spunta vede anche i voli. Puoi cambiarlo quando vuoi da "Persone approvate".</span></span></label></div>
+          <p class="full muted" style="font-size:12px;margin:0">✈️ Chi entra vede e condivide gli statini completi, con i voli. Se serve, da «Persone approvate» puoi limitare una persona ai soli orari.</p>
           <div><label>Validità</label><select id="icdur"><option value="24">24 ore</option><option value="48" selected>48 ore</option><option value="168">7 giorni</option><option value="720">30 giorni</option></select></div>
         </div>
         <p class="muted" style="font-size:12px;margin:6px 0">Con il nome, il messaggio parte con «Ciao Mario!» e il nome è già scritto quando la persona si registra. Per più codici insieme lascia il nome vuoto.</p>
@@ -7030,7 +7044,7 @@ async function gate(db, user) {
     setTimeout(() => { if (!done && !shown) { shown = true; showRequest(db); } }, 9000);
     db.doc("approvati/" + ST.uid).onSnapshot(snap => {
       if (snap.exists && snap.data().ok) {
-        const ns = snap.data().cond !== true, prima = !!window.__noStat; window.__noStat = ns; try { localStorage.setItem("inturno.noStat", ns ? "1" : ""); } catch (e) {}
+        const ns = snap.data().limitato === true, prima = !!window.__noStat; window.__noStat = ns; try { localStorage.setItem("inturno.noStat", ns ? "1" : ""); } catch (e) {}
         if (done && prima !== ns) { setTimeout(() => location.reload(), 300); return; }
         if (!done) { done = true; consensoGate(db).then(() => { unlock(); setProfile(P.name || snap.data().nome); resolve(true); }); }
         else unlock();
@@ -7129,7 +7143,7 @@ function startAdmin(db, user) {
     const row = (id, nome, extra, btns) => `<div class="req"><img src="${ps[id] ? ps[id].avatarUrl : ""}" alt=""><div style="flex:1;min-width:0"><b data-nm="${id}"></b><br><span class="muted" data-acc="${id}"></span>${extra}</div><span>${btns}</span></div>`;
     box.innerHTML = `<h2>🔐 Richieste di accesso ${pend.length ? `<span class="badge">${pend.length}</span>` : ""}</h2>` +
       (pend.length ? pend.map(r => row(r.id, r.d.nome, `<br><span class="muted">${new Date(r.d.quando).toLocaleString("it-IT")}</span>`, `<button class="mini" data-ok="${r.id}">Approva</button> <button class="mini" data-no="${r.id}">Rifiuta</button>`)).join("") : `<p class="muted">Nessuna richiesta in attesa.</p>`) +
-      (apps.length ? `<details style="margin-top:8px"><summary class="muted">Persone approvate (${apps.length})</summary>${apps.map(a => row(a.id, a.d.nome, `<div id="ug_${a.id}"></div>`, `<button class="mini" data-ugo="${a.id}" data-un="${esc(a.d.nome || "")}">＋ gruppo</button> <button class="mini" data-cnd="${a.id}" data-v="${a.d.cond === true ? 1 : 0}">${a.d.cond === true ? "✈️ Accesso completo" : "🕘 Solo orari"}</button> <button class="mini" data-rev="${a.id}">Revoca</button>`)).join("")}</details>` : "");
+      (apps.length ? `<details style="margin-top:8px"><summary class="muted">Persone approvate (${apps.length})</summary>${apps.map(a => row(a.id, a.d.nome, `<div id="ug_${a.id}"></div>`, `<button class="mini" data-ugo="${a.id}" data-un="${esc(a.d.nome || "")}">＋ gruppo</button> <button class="mini" data-cnd="${a.id}" data-v="${a.d.limitato === true ? 0 : 1}">${a.d.limitato === true ? "🕘 Solo orari" : "✈️ Statini completi"}</button> <button class="mini" data-rev="${a.id}">Revoca</button>`)).join("")}</details>` : "");
     trasBox(box, apps);
     const nameOf = id => (reqs.find(r => r.id === id) || apps.find(a => a.id === id) || { d: {} }).d.nome || "";
     box.querySelectorAll("[data-nm]").forEach(el => el.textContent = nameOf(el.dataset.nm));
@@ -7137,7 +7151,7 @@ function startAdmin(db, user) {
     box.querySelectorAll("[data-ok]").forEach(b => b.onclick = async () => { b.disabled = true; const id = b.dataset.ok; try { await db.doc("approvati/" + id).set({ ok: true, nome: nameOf(id), email: ((reqs.find(r => r.id === id) || {d:{}}).d.email || ""), quando: new Date().toISOString() }); await db.doc("richieste/" + id).update({ stato: "approvata" }); } catch (e) { alertBox("Approvazione non riuscita: " + (e.message || e.code)); } });
     box.querySelectorAll("[data-no]").forEach(b => b.onclick = async () => { b.disabled = true; try { await db.doc("richieste/" + b.dataset.no).update({ stato: "rifiutata" }); } catch {} });
     ugBind(box);
-    box.querySelectorAll("[data-cnd]").forEach(b => b.onclick = async () => { b.disabled = true; try { await db.doc("approvati/" + b.dataset.cnd).update({ cond: b.dataset.v !== "1" }); } catch (e) { b.disabled = false; b.textContent = "Non riuscito"; } });
+    box.querySelectorAll("[data-cnd]").forEach(b => b.onclick = async () => { b.disabled = true; try { await db.doc("approvati/" + b.dataset.cnd).update({ limitato: b.dataset.v === "1" }); } catch (e) { b.disabled = false; b.textContent = "Non riuscito"; } });
     box.querySelectorAll("[data-rev]").forEach(b => b.onclick = async () => { if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma"; return; } try { await db.doc("approvati/" + b.dataset.rev).delete(); await db.doc("richieste/" + b.dataset.rev).update({ stato: "rifiutata" }).catch(() => {}); } catch {} });
   };
   const alertBox = t => { const p = document.createElement("p"); p.className = "err"; p.textContent = t; box.appendChild(p); };
