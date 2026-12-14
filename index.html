@@ -6968,7 +6968,7 @@ async function invSync(list, ridisegna) { if (!INV_LUCC()) return; const att = (
 setInterval(() => { if (window.__isOwner && window.__invAttesa && document.visibilityState === "visible") { INV_SIG = ""; invSync(window.__invAttesa); } }, 120000);
 // trasloco: dico al servizio da quale indirizzo è aperta l'app (una volta al giorno), così la proprietaria sa chi è già passato
 setTimeout(async () => { try { const k = "inturno.dove." + location.host, oggi = new Date().toDateString(); if (localStorage.getItem(k) === oggi) return; const tok = await pushToken(); if (!tok || !PUSH.url) return;
-  const r = await fetch(PUSH.url.replace(/\/$/, "") + "/dove", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ host: location.host }) }); if (r.ok) localStorage.setItem(k, oggi); } catch (e) {} }, 20000);
+  const r = await fetch(PUSH.url.replace(/\/$/, "") + "/dove", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ host: location.host, nome: (typeof P !== "undefined" && P.name) || "" }) }); if (r.ok) localStorage.setItem(k, oggi); } catch (e) {} }, 20000);
 // avviso sul telefono della proprietaria quando qualcuno entra con un suo codice (non dipende dal telefono di chi entra)
 function invEntrati(list) { let v = {}; try { v = JSON.parse(localStorage.getItem("inturno.invEntrati") || "{}") || {}; } catch (e) {}
   const nuovi = (list || []).filter(x => x.d && x.d.usatoDa && !v[x.id] && (Date.now() - Date.parse(x.d.usatoIl || 0) < 7 * 864e5));

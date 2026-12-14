@@ -157,7 +157,11 @@ export default {
     // lucchetto Cloudflare: la proprietaria aggiunge le email delle persone autorizzate (serve il segreto CF_TOKEN)
     // trasloco: ogni app dice da quale indirizzo è aperta; la proprietaria vede chi è già passato al nuovo
     if (path === "/dove") { const nuovo = /\.pages\.dev$/.test(String(body.host || "")), k = "dove:" + uid, prima = JSON.parse((await env.SUBS.get(k)) || "{}");
-      const rec = { ultimo: Date.now(), nuovo: nuovo ? (prima.nuovo || Date.now()) : (prima.nuovo || 0), vecchio: nuovo ? (prima.vecchio || 0) : Date.now() }; await env.SUBS.put(k, JSON.stringify(rec)); return out({ ok: true }); }
+      const rec = { ultimo: Date.now(), nuovo: nuovo ? (prima.nuovo || Date.now()) : (prima.nuovo || 0), vecchio: nuovo ? (prima.vecchio || 0) : Date.now(), nome: String(body.nome || prima.nome || "").slice(0, 60) }; await env.SUBS.put(k, JSON.stringify(rec));
+      // prima volta dal nuovo indirizzo: avviso alla proprietaria
+      if (nuovo && !prima.nuovo) { const own = await env.SUBS.get("owner"); if (own && own !== uid) { const msg = { t: "✅ Trasloco fatto", b: (rec.nome || "Una persona") + " è passata alla nuova InTurno", apri: "inv" };
+        const l = JSON.parse((await env.SUBS.get("s:" + own)) || "[]"); for (const sub of l) { try { await invia(sub, env, msg); } catch (e) {} } } }
+      return out({ ok: true }); }
     if (path === "/migrati") {
       const own = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/config/owner`, { headers: { Authorization: req.headers.get("Authorization") || "" } }).then(r => r.json()).catch(() => ({}));
       if (!own.fields || !own.fields.uid || own.fields.uid.stringValue !== uid) return out({ errore: "solo la proprietaria" }, 403);
