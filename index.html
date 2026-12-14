@@ -3462,10 +3462,13 @@ function crSave(L) { try { localStorage.setItem("turni.cambiReq", JSON.stringify
 const crKind = r => r.tipo || "cambio";
 const CR_ST = { cambio: { attesa: ["⏳", "In attesa"], ok: ["✅", "Confermato"], no: ["❌", "Rifiutato"] }, ferie: { attesa: ["⏳", "In attesa"], ok: ["✅", "Concesse"], no: ["❌", "Negate"] } };
 function crShrink(file) { return new Promise(res => { try { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { const k = Math.min(1, 1800 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => res(b || file), "image/jpeg", 0.85); }; im.onerror = () => res(file); im.src = u; } catch (e) { res(file); } }); }
-function crMonthName(iso, nome) { const [y, mo] = iso.split("-").map(Number); const m = S.months.find(x => x.year === y && x.month === mo); return { m, nm: (m && nome && findIn(m, nome)) || nome }; }
+// il mese di una data: se ce n'è più di uno (griglia vera e riposi previsti) preferisco quello dove la persona c'è, e la griglia vera
+function crMonthName(iso, nome) { const [y, mo] = iso.split("-").map(Number); const tutti = S.months.filter(x => +x.year === y && +x.month === mo);
+  const ord = tutti.slice().sort((a, b) => (a.predicted ? 1 : 0) - (b.predicted ? 1 : 0)); const conNome = nome ? ord.find(x => findIn(x, nome)) : null, m = conNome || ord[0];
+  return { m, nm: (m && nome && findIn(m, nome)) || nome }; }
 function crCodeOf(data, nome) { if (!data || !nome) return ""; const { m, nm } = crMonthName(data, nome); if (!m || !m.people.has(nm)) return ""; const d = +data.slice(8, 10);
   // il turno vero del giorno (con le modifiche); "?" = giorno non ancora noto
-  let v = ""; try { const c = codesOf(m, nm)[d - 1]; v = c ? (c.label || "") : ""; } catch (e) { v = String((m.people.get(nm) || [])[d - 1] || ""); } return /^\?*$/.test(v.trim()) ? "" : v; }
+  let v = ""; try { const c = codesOf(m, nm)[d - 1]; v = c ? (c.label || c.code || "") : ""; } catch (e) {} if (!v || /^\?*$/.test(v.trim())) v = String((m.people.get(nm) || [])[d - 1] || ""); return /^\?*$/.test(v.trim()) ? "" : v.trim(); }
 function crGiorno(iso) { try { return new Date(iso + "T12:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); } catch (e) { return iso; } }
 function crGiorni(r) { const out = []; if (!r.data) return out; const a = new Date(r.data + "T12:00"), b = new Date((r.al && r.al >= r.data ? r.al : r.data) + "T12:00"); for (let d = a; d <= b && out.length < 120; d = new Date(d.getTime() + 864e5)) out.push(isoDay(d)); return out; }
 function crInCal(r) { if (!P.name) return false; const G = crGiorni(r); return G.length > 0 && G.every(g => { const o = OV[g + "|" + crMonthName(g, P.name).nm]; return o && o.crid === r.id; }); }
@@ -3544,6 +3547,10 @@ function crRender(K) {
     if (!f.mio || f.mio === f._am) { f.mio = mio; $("crmio").value = mio; f._am = mio; } if (!f.suo || f.suo === f._as) { f.suo = suo; $("crsuo").value = suo; f._as = suo; }
     const nm = f.collega && f.data ? crMonthName(f.data, f.collega) : null, h = $("crautomsg");
     const mm0 = f.data ? crMonthName(f.data, P.name || "").m : null, mesN = f.data ? MESI_L[+f.data.slice(5, 7) - 1] : "";
+    const altri = f.data ? S.months.filter(x => +x.month === +f.data.slice(5, 7) && +x.year !== +f.data.slice(0, 4) && !x.predicted).map(x => x.year) : [];
+    const anniAltri = altri.length ? ` (ho la griglia di ${mesN} ${[...new Set(altri)].join(", ")}: forse è stata salvata con l'anno sbagliato)` : "";
+    if (h && f.data && mm0 && !mm0.predicted && !mio && !suo) { h.textContent = `Nella griglia di ${mesN} ${f.data.slice(0, 4)} non trovo i turni del giorno ${+f.data.slice(8, 10)}${P.name && !findIn(mm0, P.name) ? " (non trovo il tuo nome " + P.name + ")" : ""}.`; return; }
+    if (h && f.data && (!mm0 || (mm0.predicted && !mio && !suo)) && anniAltri) { h.textContent = `Per ${mesN} ${f.data.slice(0, 4)} non ho la griglia${anniAltri}.`; return; }
     if (h) h.textContent = !f.data ? "" : !mm0 ? `La griglia di ${mesN} non è caricata: scrivi i turni a mano, oppure caricala in Turni.` : mm0.predicted && !mio && !suo ? `Di ${mesN} ci sono solo i riposi previsti, non i turni: carica la griglia (o la tua riga) in Turni, oppure scrivili a mano.` : f.collega && !suo ? (nm && nm.m && !nm.m.people.has(nm.nm) ? `Non trovo «${f.collega}» nella griglia di quel mese.` : "") : mio || suo ? "✓ Turni presi dalla griglia." : ""; };
   $("crdata").onchange = () => { crCollect(K); if (K === "ferie") { if (!f.al || f.al < f.data) f.al = f.data; crRender(K); return; } crAuto(); };
   $("crdata").oninput = () => { if (K === "cambio") crAuto(); };
