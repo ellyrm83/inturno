@@ -393,6 +393,7 @@ html.dark .localbar{background:#3d3418!important;color:#f3e3a3!important}
 .ctok{font-size:12px;color:#16834a}.ctwarn{font-size:12px;color:#b26a00}html.dark .ctok{color:#6fd49a}html.dark .ctwarn{color:#f2b766}
 .ctli{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;border-top:1px solid var(--line);padding:6px 0}.ctli>span:first-child{display:flex;flex-direction:column}.ctli small{font-size:12px}.ctsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .crwrap{margin-top:14px}.crform{background:var(--bg);border-radius:14px;padding:10px 12px;margin:6px 0 10px}.crform label{display:block;margin-top:8px}
+.crsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.crsug:empty{display:none}.crsug .chip{font-size:13px}
 .crfoto{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.crth{position:relative;width:72px;height:96px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--card);cursor:zoom-in}
 .crth img{width:100%;height:100%;object-fit:cover}.crth .mini{position:absolute;top:2px;right:2px;padding:0 6px}
 .crit{border-top:1px solid var(--line);padding:8px 0}.crh{display:flex;justify-content:space-between;gap:8px}.crh>span{display:flex;flex-direction:column}.crh small{font-size:12.5px}
@@ -3488,7 +3489,7 @@ function crFormHtml(K) {
   return `<div class="crform"><b>${f.id ? "✏️ Modifica richiesta" : fe ? "📨 Nuova richiesta di ferie" : "📨 Nuova richiesta di cambio"}</b>
   <div class="fgrid">${fe ? `<div><label>Dal</label><input type="date" id="crdata" value="${esc(f.data || "")}"></div><div><label>Al</label><input type="date" id="cral" value="${esc(f.al || "")}"></div>`
     : `<div><label>Data</label><input type="date" id="crdata" value="${esc(f.data || "")}"></div>
-  <div><label>Collega</label><input id="crcol" list="crcoll" value="${esc(f.collega || "")}" placeholder="Cognome, nome"><datalist id="crcoll">${o.lista.map(n => `<option value="${esc(n)}">`).join("")}</datalist></div>
+  <div><label>Collega</label><input id="crcol" value="${esc(f.collega || "")}" placeholder="Cognome, nome" autocomplete="off" autocapitalize="characters"><div class="crsug" id="crsug"></div></div>
   <div class="full"><label>Chi l'ha chiesto</label><div class="chips" id="crchi"><span class="chip ${f.chi === "io" ? "sel" : ""}" data-crchi="io">🙋 Io</span><span class="chip ${f.chi === "collega" ? "sel" : ""}" data-crchi="collega">👤 Il collega</span></div></div>
   <div><label>Turno che cedi (il tuo)</label><input id="crmio" value="${esc(f.mio || "")}" placeholder="es. F30"></div><div><label>Turno che prendi (del collega)</label><input id="crsuo" value="${esc(f.suo || "")}" placeholder="es. F14"></div><p class="muted full" id="crautomsg" style="font-size:12px;margin:0"></p>`}</div>
   <div class="chips" style="margin:8px 0">${Object.entries(CR_ST[K]).map(([k, [i, t]]) => `<span class="chip ${f.stato === k ? "sel" : ""}" data-crst="${k}">${i} ${t}</span>`).join("")}</div>
@@ -3542,7 +3543,6 @@ function crRender(K) {
   box.querySelectorAll("[data-crchi]").forEach(c => c.onclick = () => { crCollect(K); f.chi = f.chi === c.dataset.crchi ? "" : c.dataset.crchi; crRender(K); });
   // data e collega → il mio turno (che cedo) e il suo (che prendo) dalla griglia, compilati da soli
   const crAuto = () => { if (K !== "cambio") return; crCollect(K);
-    try { const mm = f.data ? crMonthName(f.data, P.name || "").m : null, dl = $("crcoll"); if (dl && mm && dl.dataset.k !== mm.key) { dl.dataset.k = mm.key; const nomi = [...new Set([...ctLoad().lista, ...[...mm.people.keys()].filter(n => !matchName(P.name || "", n))])]; dl.innerHTML = nomi.map(n => `<option value="${esc(n)}">`).join(""); } } catch (e) {} const mio = crCodeOf(f.data, P.name), suo = f.collega ? crCodeOf(f.data, f.collega) : "";
     // sostituisco solo quello che avevo compilato io (o i campi vuoti): se il giorno non è in griglia, il turno di prima non deve restare
     if (!f.mio || f.mio === f._am) { f.mio = mio; $("crmio").value = mio; f._am = mio; } if (!f.suo || f.suo === f._as) { f.suo = suo; $("crsuo").value = suo; f._as = suo; }
     const nm = f.collega && f.data ? crMonthName(f.data, f.collega) : null, h = $("crautomsg");
@@ -3554,7 +3554,15 @@ function crRender(K) {
     if (h) h.textContent = !f.data ? "" : !mm0 ? `La griglia di ${mesN} non è caricata: scrivi i turni a mano, oppure caricala in Turni.` : mm0.predicted && !mio && !suo ? `Di ${mesN} ci sono solo i riposi previsti, non i turni: carica la griglia (o la tua riga) in Turni, oppure scrivili a mano.` : f.collega && !suo ? (nm && nm.m && !nm.m.people.has(nm.nm) ? `Non trovo «${f.collega}» nella griglia di quel mese.` : "") : mio || suo ? "✓ Turni presi dalla griglia." : ""; };
   $("crdata").onchange = () => { crCollect(K); if (K === "ferie") { if (!f.al || f.al < f.data) f.al = f.data; crRender(K); return; } crAuto(); };
   $("crdata").oninput = () => { if (K === "cambio") crAuto(); };
-  if ($("crcol")) { let tm = null; $("crcol").oninput = () => { clearTimeout(tm); tm = setTimeout(crAuto, 350); }; $("crcol").onchange = crAuto; }
+  // suggerimenti mentre scrivi: la tua lista dei colleghi, poi i nomi della griglia di quel mese, poi tutte le griglie
+  const crSug = () => { const box2 = $("crsug"), q = ($("crcol").value || "").trim().toUpperCase(); if (!box2) return; if (q.length < 2) { box2.innerHTML = ""; return; }
+    const mm = f.data ? crMonthName(f.data, P.name || "").m : null, nomi = [];
+    const add = n => { if (n && !nomi.includes(n) && !(P.name && matchName(P.name, n))) nomi.push(n); };
+    ctLoad().lista.forEach(add); if (mm) [...mm.people.keys()].forEach(add); for (const m of S.months) [...m.people.keys()].forEach(add);
+    const hit = nomi.filter(n => n.toUpperCase().includes(q) || matchName(q, n)).slice(0, 8);
+    box2.innerHTML = hit.map(n => `<button type="button" class="chip" data-crsug="${esc(n)}">${esc(n)}</button>`).join("");
+    box2.querySelectorAll("[data-crsug]").forEach(c => c.onclick = () => { $("crcol").value = c.dataset.crsug; box2.innerHTML = ""; crAuto(); }); };
+  if ($("crcol")) { let tm = null; $("crcol").oninput = () => { crSug(); clearTimeout(tm); tm = setTimeout(crAuto, 350); }; $("crcol").onchange = crAuto; }
   if (K === "cambio" && f.data && (!f.mio || (f.collega && !f.suo))) setTimeout(crAuto, 0);
   $("craddf").onclick = () => $("crfile").click();
   $("crfile").onchange = async e => { crCollect(K); for (const file of e.target.files) { const id = (fe ? "ferie_" : "cambio_") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const blob = await crShrink(file); if (await stFotoSave(id, blob)) f.foto.push(id); } crRender(K); };
