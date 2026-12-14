@@ -6996,6 +6996,13 @@ async function invSync(list, ridisegna) { if (!INV_LUCC()) return; const att = (
   try { const tok = await pushToken(); if (!tok) { INV_SIG = ""; return; } const r = await fetch(PUSH.url.replace(/\/$/, "") + "/inviti-sync", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ inviti: att, app: location.origin }) });
     const j = await r.json().catch(() => ({})); if (!r.ok) { INV_SIG = ""; return; } window.__invAperti = j.aperti || {}; if (ridisegna) ridisegna(); } catch (e) { INV_SIG = ""; } }
 setInterval(() => { if (window.__isOwner && window.__invAttesa && document.visibilityState === "visible") { INV_SIG = ""; invSync(window.__invAttesa); } }, 120000);
+// messaggio della proprietaria a tutti: lo mostro una volta (riquadro) e lo metto nella casella notifiche
+setTimeout(async () => { try { const tok = await pushToken(); if (!tok || !PUSH.url) return; const r = await fetch(PUSH.url.replace(/\/$/, "") + "/annuncio", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: "{}" });
+  const j = await r.json().catch(() => ({})), a = j && j.a; if (!a || !a.id) return; const k = "inturno.annuncio"; if (+(localStorage.getItem(k) || 0) >= a.id) return; localStorage.setItem(k, a.id);
+  try { inbAdd(a.t, a.b, "app"); } catch (e) {} if (window.__isOwner) return;
+  const d = document.createElement("div"); d.style.cssText = "position:fixed;inset:0;z-index:99990;background:#0007;display:flex;align-items:center;justify-content:center;padding:18px";
+  d.innerHTML = `<div style="background:var(--card,#fff);border-radius:20px;max-width:440px;width:100%;max-height:85vh;overflow:auto;padding:20px"><h2 style="margin:0 0 10px;font-size:20px">${esc(a.t)}</h2><div style="white-space:pre-wrap;line-height:1.45">${esc(a.b)}</div><button class="btn" style="width:100%;margin-top:14px" data-x>Ho letto</button></div>`;
+  d.querySelector("[data-x]").onclick = () => d.remove(); document.body.appendChild(d); } catch (e) {} }, 9000);
 // trasloco: dico al servizio da quale indirizzo è aperta l'app (una volta al giorno), così la proprietaria sa chi è già passato
 setTimeout(async () => { try { const k = "inturno.dove." + location.host, oggi = new Date().toDateString(); if (localStorage.getItem(k) === oggi) return; const tok = await pushToken(); if (!tok || !PUSH.url) return;
   const r = await fetch(PUSH.url.replace(/\/$/, "") + "/dove", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ host: location.host, nome: (typeof P !== "undefined" && P.name) || "" }) }); if (r.ok) localStorage.setItem(k, oggi); } catch (e) {} }, 20000);
@@ -7098,6 +7105,19 @@ async function showRequest(db) {
 // ---- trasloco al nuovo indirizzo: email per il lucchetto e avviso a tutti (solo proprietaria) ----
 function trasBox(box, apps) {
   const altri = apps.filter(a => a.id !== ST.uid), em = [...new Set(apps.map(a => String(a.d.email || "").trim().toLowerCase()).filter(e => /@/.test(e)))], senza = apps.filter(a => !/@/.test(String(a.d.email || ""))).map(a => a.d.nome || "?");
+  box.insertAdjacentHTML("afterbegin", `<details class="more" style="margin:0 0 12px;border:2px solid #2e7d5b;border-radius:14px;padding:8px 10px;background:#eef8f2"><summary><b>📣 Messaggio a tutti nell'app</b></summary>
+    <p class="muted" style="font-size:12px">Lo vedono tutti appena aprono InTurno (un riquadro da leggere) e resta nelle loro Notifiche. A chi ha le notifiche attive arriva anche sul telefono.</p>
+    <input id="antit" value="🆕 Novità InTurno" style="width:100%;box-sizing:border-box;margin-bottom:6px"><textarea id="antxt" rows="7" style="width:100%;box-sizing:border-box">✈️ Statini con i voli: nella Home, sotto «I colleghi oggi», tocca «📋 statino» accanto a un collega per vedere i suoi voli.
+
+🚪 Uscire dall'account non cancella più niente: rientrando ritrovi tutto com'era, senza reimpostare l'app.
+
+🔐 Se compare il riquadro «I tuoi dati su ogni dispositivo», scrivi la password del tuo account: ritrovi i turni su qualsiasi telefono o computer.</textarea>
+    <div class="stbtn"><button class="btn" id="anok">📣 Invia a tutti</button></div><p class="muted" id="anmsg" style="font-size:12px"></p></details>`);
+  box.querySelector("#anok").onclick = async ev => { const bt = ev.currentTarget, m = t => box.querySelector("#anmsg").textContent = t, t = box.querySelector("#antit").value.trim(), b = box.querySelector("#antxt").value.trim(); if (!b) return m("Scrivi il messaggio.");
+    if (!bt.dataset.c) { bt.dataset.c = 1; bt.textContent = "Confermi? Tocca di nuovo"; return; } bt.disabled = true; m("Invio…");
+    try { const tok = await pushToken(), u = PUSH.url.replace(/\/$/, ""); const r = await fetch(u + "/annuncio-set", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ t, b }) }); const j = await r.json(); if (!r.ok) throw new Error(j.errore || r.status);
+      let n = 0; const to = altri.map(a => a.id); for (let i = 0; i < to.length; i += 50) { const rr = await fetch(u + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ to: to.slice(i, i + 50), tipo: "annuncio", msg: { t: t.slice(0, 60), b: b.replace(/\s+/g, " ").slice(0, 120) } }) }); const jj = await rr.json().catch(() => ({})); n += jj.inviati || 0; }
+      m(`✓ Messaggio pubblicato: lo vedranno tutti appena aprono InTurno. Notifica arrivata subito su ${n} telefoni.`); bt.textContent = "✓ Inviato"; } catch (e) { m("Non riuscito: " + (e.message || e)); bt.disabled = false; delete bt.dataset.c; bt.textContent = "📣 Riprova"; } };
   box.insertAdjacentHTML("afterbegin", `<details class="more" open style="margin:0 0 12px;border:2px solid #d99a00;border-radius:14px;padding:8px 10px;background:#fff6dc"><summary><b>📦 Trasloco alla nuova InTurno</b></summary>
     <p class="muted" style="font-size:12px;margin-top:6px"><b>1.</b> Sblocca le email di tutti nel lucchetto Cloudflare (lo fa l'app da sola).</p>
     <textarea readonly rows="4" style="width:100%;font-size:12px">${esc(em.join(", "))}</textarea>

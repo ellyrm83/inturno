@@ -162,6 +162,13 @@ export default {
       if (nuovo && !prima.nuovo) { const own = await env.SUBS.get("owner"); if (own && own !== uid) { const msg = { t: "✅ Trasloco fatto", b: (rec.nome || "Una persona") + " è passata alla nuova InTurno", apri: "inv" };
         const l = JSON.parse((await env.SUBS.get("s:" + own)) || "[]"); for (const sub of l) { try { await invia(sub, env, msg); } catch (e) {} } } }
       return out({ ok: true }); }
+    // messaggio della proprietaria a tutti: resta qui finché non ne manda un altro, ogni app lo mostra una volta
+    if (path === "/annuncio") return out({ ok: true, a: JSON.parse((await env.SUBS.get("annuncio")) || "null") });
+    if (path === "/annuncio-set") {
+      const own = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/config/owner`, { headers: { Authorization: req.headers.get("Authorization") || "" } }).then(r => r.json()).catch(() => ({}));
+      if (!own.fields || !own.fields.uid || own.fields.uid.stringValue !== uid) return out({ errore: "solo la proprietaria" }, 403);
+      const a = { id: Date.now(), t: String(body.t || "🆕 Novità InTurno").slice(0, 80), b: String(body.b || "").slice(0, 2000) }; if (!a.b.trim()) return out({ errore: "messaggio vuoto" }, 400);
+      await env.SUBS.put("annuncio", JSON.stringify(a)); return out({ ok: true, a }); }
     if (path === "/migrati") {
       const own = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/config/owner`, { headers: { Authorization: req.headers.get("Authorization") || "" } }).then(r => r.json()).catch(() => ({}));
       if (!own.fields || !own.fields.uid || own.fields.uid.stringValue !== uid) return out({ errore: "solo la proprietaria" }, 403);
