@@ -3487,7 +3487,7 @@ function crFormHtml(K) {
     : `<div><label>Data</label><input type="date" id="crdata" value="${esc(f.data || "")}"></div>
   <div><label>Collega</label><input id="crcol" list="crcoll" value="${esc(f.collega || "")}" placeholder="Cognome, nome"><datalist id="crcoll">${o.lista.map(n => `<option value="${esc(n)}">`).join("")}</datalist></div>
   <div class="full"><label>Chi l'ha chiesto</label><div class="chips" id="crchi"><span class="chip ${f.chi === "io" ? "sel" : ""}" data-crchi="io">🙋 Io</span><span class="chip ${f.chi === "collega" ? "sel" : ""}" data-crchi="collega">👤 Il collega</span></div></div>
-  <div><label>Il tuo turno</label><input id="crmio" value="${esc(f.mio || "")}" placeholder="es. F30"></div><div><label>Turno che prendi</label><input id="crsuo" value="${esc(f.suo || "")}" placeholder="es. F14"></div>`}</div>
+  <div><label>Turno che cedi (il tuo)</label><input id="crmio" value="${esc(f.mio || "")}" placeholder="es. F30"></div><div><label>Turno che prendi (del collega)</label><input id="crsuo" value="${esc(f.suo || "")}" placeholder="es. F14"></div><p class="muted full" id="crautomsg" style="font-size:12px;margin:0"></p>`}</div>
   <div class="chips" style="margin:8px 0">${Object.entries(CR_ST[K]).map(([k, [i, t]]) => `<span class="chip ${f.stato === k ? "sel" : ""}" data-crst="${k}">${i} ${t}</span>`).join("")}</div>
   <label>Screenshot delle mail (richiesta, conferma, ${fe ? "diniego" : "rifiuto"})</label><div class="crfoto">${(f.foto || []).map(id => `<span class="crth" data-crimg="${id}"><img data-crsrc="${id}" alt=""><button class="mini" data-crrm="${id}">✕</button></span>`).join("")}<button class="btn ghost" type="button" id="craddf">📷 Aggiungi screenshot</button><input type="file" id="crfile" accept="image/*" multiple class="hidden"></div>
   ${(f.foto || []).length ? `<button class="mini" type="button" id="crocr" ${CR[K].busy ? "disabled" : ""}>🔎 Leggi la mail (date ed esito)</button> <span id="crmsg" class="muted" style="font-size:12px"></span>` : ""}
@@ -3537,8 +3537,16 @@ function crRender(K) {
   if (!f) return;
   box.querySelectorAll("[data-crst]").forEach(c => c.onclick = () => { crCollect(K); f.stato = c.dataset.crst; crRender(K); });
   box.querySelectorAll("[data-crchi]").forEach(c => c.onclick = () => { crCollect(K); f.chi = f.chi === c.dataset.crchi ? "" : c.dataset.crchi; crRender(K); });
-  $("crdata").onchange = () => { crCollect(K); if (K === "cambio" && !f.id) { f.mio = crCodeOf(f.data, P.name) || f.mio; if (f.collega) f.suo = crCodeOf(f.data, f.collega) || f.suo; } if (K === "ferie" && (!f.al || f.al < f.data)) f.al = f.data; crRender(K); };
-  if ($("crcol")) $("crcol").onchange = () => { crCollect(K); if (f.collega && !f.suo) { f.suo = crCodeOf(f.data, f.collega); crRender(K); } };
+  // data e collega → il mio turno (che cedo) e il suo (che prendo) dalla griglia, compilati da soli
+  const crAuto = () => { if (K !== "cambio") return; crCollect(K);
+    try { const mm = f.data ? crMonthName(f.data, P.name || "").m : null, dl = $("crcoll"); if (dl && mm && dl.dataset.k !== mm.key) { dl.dataset.k = mm.key; const nomi = [...new Set([...ctLoad().lista, ...[...mm.people.keys()].filter(n => !matchName(P.name || "", n))])]; dl.innerHTML = nomi.map(n => `<option value="${esc(n)}">`).join(""); } } catch (e) {} const mio = crCodeOf(f.data, P.name), suo = f.collega ? crCodeOf(f.data, f.collega) : "";
+    if (mio) { f.mio = mio; $("crmio").value = mio; } if (suo) { f.suo = suo; $("crsuo").value = suo; }
+    const nm = f.collega && f.data ? crMonthName(f.data, f.collega) : null, h = $("crautomsg");
+    if (h) h.textContent = !f.data ? "" : !crMonthName(f.data, P.name || "").m ? "La griglia di quel mese non è caricata: scrivi i turni a mano." : f.collega && !suo ? (nm && nm.m && !nm.m.people.has(nm.nm) ? `Non trovo «${f.collega}» nella griglia di quel mese.` : "") : mio || suo ? "✓ Turni presi dalla griglia." : ""; };
+  $("crdata").onchange = () => { crCollect(K); if (K === "ferie") { if (!f.al || f.al < f.data) f.al = f.data; crRender(K); return; } crAuto(); };
+  $("crdata").oninput = () => { if (K === "cambio") crAuto(); };
+  if ($("crcol")) { let tm = null; $("crcol").oninput = () => { clearTimeout(tm); tm = setTimeout(crAuto, 350); }; $("crcol").onchange = crAuto; }
+  if (K === "cambio" && f.data && (!f.mio || (f.collega && !f.suo))) setTimeout(crAuto, 0);
   $("craddf").onclick = () => $("crfile").click();
   $("crfile").onchange = async e => { crCollect(K); for (const file of e.target.files) { const id = (fe ? "ferie_" : "cambio_") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const blob = await crShrink(file); if (await stFotoSave(id, blob)) f.foto.push(id); } crRender(K); };
   box.querySelectorAll("[data-crrm]").forEach(b => b.onclick = e => { e.stopPropagation(); crCollect(K); f.foto = f.foto.filter(x => x !== b.dataset.crrm); f._rm = (f._rm || []).concat(b.dataset.crrm); crRender(K); });
