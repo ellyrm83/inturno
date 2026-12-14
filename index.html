@@ -4389,7 +4389,7 @@ function stripParse(text) {
   let da = null, nGiorni = 0;
   for (const l of lines) { const tk = l.split(/\s+/), off = {}; let n = 0; tk.forEach((t, i) => { if (/^\d{1,2}\.?$/.test(t)) { const v = parseInt(t, 10); if (v >= 1 && v <= 31) { off[v - i] = (off[v - i] || 0) + 1; n++; } } });
     const best = Object.entries(off).sort((a, b) => b[1] - a[1])[0]; if (best && best[1] >= 5 && n >= tk.length * 0.6 && tk.length > nGiorni) { da = Math.max(1, +best[0]); nGiorni = tk.length; } }
-  const fix = t => { t = t.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); const m = t.match(/^([FPNM])([A-Z0-9]{1,2})$/); if (m) t = m[1] + m[2].replace(/[IL]/g, "1").replace(/O/g, "0").replace(/A/g, "4").replace(/S/g, "5").replace(/Z/g, "2").replace(/B/g, "8").replace(/G/g, "6");
+  const fix = t => { t = t.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); if (/^F\d{3}$/.test(t)) t = "F" + t.slice(-2); const m = t.match(/^([FPNM])([A-Z0-9]{1,2})$/); if (m) t = m[1] + m[2].replace(/[IL]/g, "1").replace(/O/g, "0").replace(/A/g, "4").replace(/S/g, "5").replace(/Z/g, "2").replace(/B/g, "8").replace(/G/g, "6");
     if (/^R[IL1]$/.test(t)) t = "R1"; if (/^R[Z2]$/.test(t)) t = "R2"; return t; };
   const isCode = t => /^(F\d{1,2}|R[12]|RP|FER|FE|MAL|PER|104|L104|ROL|ISO|P\d{1,2}|N\d{1,2}|M\d{1,2})$/.test(t);
   let codes = []; for (const l of lines) { const tk = l.split(/\s+/).map(fix).filter(Boolean), c = tk.filter(isCode);
@@ -4411,7 +4411,7 @@ async function ocrStrip(f, say) {
   if (!f || !/^image\//.test(f.type || "") && !/\.(jpe?g|png|heic|webp)$/i.test(f.name || "")) return null;
   say && say("Guardo se è una riga sola…"); const tutti = [];
   // la foto ingrandita, poi così com'è, poi ripulita (screenshot scuri o con righe tratteggiate): tengo la lettura migliore
-  for (const src of ["scale", "orig", "prep"]) { let text = ""; try { const blob = src === "orig" ? f : src === "scale" ? await ocrScale(f, 3) : await ocrPrep(f); text = await ocrLocal(blob, p => say && say(`Leggo la foto sul telefono… ${p}%`)); } catch (e) { continue; }
+  for (const src of ["linee", "scale", "orig", "prep"]) { let text = ""; try { const blob = src === "orig" ? f : src === "linee" ? await pagSenzaRighe(f, { sc: (w, h) => Math.max(1, Math.min(4, 6400 / w, 1600 / h)), lh: 0.05, lv: 0.25 }) : src === "scale" ? await ocrScale(f, 3) : await ocrPrep(f); text = await ocrLocal(blob, p => say && say(`Leggo la foto sul telefono… ${p}%`)); } catch (e) { continue; }
     try { window.__stripTxt = (window.__stripTxt || "") + "\n---" + src + "\n" + text; } catch (e) {}
     if ((text.match(/\n/g) || []).length > 8) continue; const r = stripParse(text); if (!r || r.codes.length > 31) continue; tutti.push(r);
     if (r.wd != null && r.codes.length >= 7) break; }
@@ -6166,11 +6166,14 @@ function pagParse(txt) { const MES = { jan: 1, gen: 1, feb: 2, mar: 3, apr: 4, m
     const bm = mm === 1 ? 12 : mm - 1, by = mm === 1 ? aa - 1 : aa; metti(`${by}-${p2(bm)}`, `${aa}-${p2(mm)}-${p2(gg)}`); }
   return out; }
 // foto: tolgo le righe della tabella (danno fastidio alla lettura), poi leggo sul telefono
-async function pagSenzaRighe(f) { const img = await createImageBitmap(f), sc = Math.min(2, 2400 / Math.max(img.width, img.height)), W = Math.round(img.width * sc), H = Math.round(img.height * sc);
+async function pagSenzaRighe(f, o) { o = o || {}; const img = await createImageBitmap(f), sc = o.sc ? o.sc(img.width, img.height) : Math.min(2, 2400 / Math.max(img.width, img.height)), W = Math.round(img.width * sc), H = Math.round(img.height * sc);
   const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"); x.drawImage(img, 0, 0, W, H); const D = x.getImageData(0, 0, W, H), a = D.data, ink = new Uint8Array(W * H);
-  let som = 0; for (let i = 0, p = 0; i < a.length; i += 4, p++) som += a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11; const soglia = som / (W * H) * 0.72;
+  // soglia di Otsu sul grigio: regge sia le foto sia gli screenshot con le intestazioni grigie
+  const hist = new Array(256).fill(0); for (let i = 0; i < a.length; i += 4) hist[Math.round(a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11)]++;
+  let tot = W * H, sumA = 0; for (let t = 0; t < 256; t++) sumA += t * hist[t]; let wB = 0, sB = 0, best = 0, soglia = 128;
+  for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = tot - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sumA - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; soglia = t + 0.5; } }
   for (let i = 0, p = 0; i < a.length; i += 4, p++) ink[p] = (a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11) < soglia ? 1 : 0;
-  const via = new Uint8Array(W * H), LH = Math.round(W * 0.12), LV = Math.round(H * 0.08);
+  const via = new Uint8Array(W * H), LH = Math.round(W * (o.lh || 0.12)), LV = Math.round(H * (o.lv || 0.08));
   for (let y = 0; y < H; y++) { let r = 0; for (let X = 0; X <= W; X++) { if (X < W && ink[y * W + X]) r++; else { if (r >= LH) for (let k = X - r; k < X; k++) { via[y * W + k] = 1; if (y) via[(y - 1) * W + k] = 1; if (y < H - 1) via[(y + 1) * W + k] = 1; } r = 0; } } }
   for (let X = 0; X < W; X++) { let r = 0; for (let y = 0; y <= H; y++) { if (y < H && ink[y * W + X]) r++; else { if (r >= LV) for (let k = y - r; k < y; k++) { via[k * W + X] = 1; if (X) via[k * W + X - 1] = 1; if (X < W - 1) via[k * W + X + 1] = 1; } r = 0; } } }
   for (let i = 0, p = 0; i < a.length; i += 4, p++) { const g = ink[p] && !via[p] ? 0 : 255; a[i] = a[i + 1] = a[i + 2] = g; } x.putImageData(D, 0, 0);
@@ -6180,7 +6183,7 @@ async function pagDaFile(f, say) { say = say || (() => {}); let txt = "";
   else { say("Leggo la tabella sul telefono…"); try { txt = await ocrLocal(await pagSenzaRighe(f), p => say(`Leggo la tabella… ${p}%`)); } catch (e) { txt = ""; }
     if (Object.keys(pagParse(txt)).length < 6) { try { txt += "\n" + await ocrLocal(f, p => say(`Rileggo… ${p}%`)); } catch (e) {} } }
   const r = pagParse(txt); return { date: r, n: Object.keys(r).length, pagamenti: /pagament/i.test(txt) }; }
-window.__pagDaFile = (f, say) => pagDaFile(f, say); // per le prove
+window.__pagDaFile = (f, say) => pagDaFile(f, say); window.__ocrStrip = (f, say) => ocrStrip(f, say); // per le prove
 function pagSalva(date) { salLoad(); SAL.datePag = Object.assign({}, SAL.datePag || {}, date); salSave(); }
 // riquadro: le date dell'anno, da controllare e correggere a mano
 function pagHtml(anno) { const D = SAL.datePag || {}, C = SAL.cfg || {}, righe = [];
