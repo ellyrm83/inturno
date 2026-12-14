@@ -2722,11 +2722,19 @@ function collOggiHtml() { try {
   if (!rows.length) return `<div class="hgrp" id="hcoll"><span>${tit}</span><div class="hlist"><div class="hrow" style="cursor:default"><span class="hx"><span>Nessun collega nei tuoi gruppi: creane uno in Gruppi.</span></span></div></div></div>`;
   // un blocco per gruppo: sopra il nome del gruppo, sotto le persone
   let gids = []; try { gids = myG.filter(g => CC.groups.has(g)); } catch (e) {}
-  const blocchi = gids.map(g => ({ nome: CC.groups.get(g).nome, col: gColor(g), L: rows.filter(r => gOf(r.nm).includes(g)) })).filter(b => b.L.length);
+  // gruppi con lo stesso nome: aggiungo chi l'ha creato, così si capisce che sono due gruppi diversi
+  const nomiG = gids.map(g => String(CC.groups.get(g).nome || "").trim().toLowerCase()), doppio = g => nomiG.filter(n => n === String(CC.groups.get(g).nome || "").trim().toLowerCase()).length > 1;
+  const nomeG = g => { const gd = CC.groups.get(g); if (!doppio(g)) return gd.nome; const c = gd.creatore === ST.uid ? "tu" : (() => { try { return first(nameOfU(gd.creatore) || "?"); } catch (e) { return "?"; } })(); return `${gd.nome} · creato da ${c}`; };
+  // chi è nel gruppo ma qui non compare: non condivide i turni, oppure non ha ancora accettato l'invito
+  const fuori = g => { const gd = CC.groups.get(g) || {}, dentro = rows.filter(r => gOf(r.nm).includes(g)).map(r => r.nm); const ns = [], inv = [];
+    try { groupMembers(g).forEach(x => { if (x.d && x.d.nome && !dentro.some(n => matchName(n, x.d.nome))) ns.push(first(x.d.nome)); }); } catch (e) {}
+    try { (gd.invitati || []).forEach(u => { const n = nameOfU(u); if (n) inv.push(first(n)); }); } catch (e) {}
+    return (ns.length ? `<div class="hrow" style="cursor:default;min-height:0"><span class="hx"><span class="muted" style="font-size:12.5px">🔒 Nel gruppo ma non condividono i turni: ${esc(ns.join(", "))}</span></span></div>` : "") + (inv.length ? `<div class="hrow" style="cursor:default;min-height:0"><span class="hx"><span class="muted" style="font-size:12.5px">⏳ Invitati, non hanno ancora accettato: ${esc(inv.join(", "))}</span></span></div>` : ""); };
+  const blocchi = gids.map(g => ({ g, nome: nomeG(g), col: gColor(g), L: rows.filter(r => gOf(r.nm).includes(g)), extra: fuori(g) })).filter(b => b.L.length || b.extra);
   const senza = rows.filter(r => !gids.some(g => gOf(r.nm).includes(g)));
   if (senza.length || !blocchi.length) blocchi.push({ nome: blocchi.length ? "Altri" : "", col: "", L: senza.length ? senza : rows });
   const out = blocchi.map(b => { const w = b.L.filter(r => r.c && r.c.kind === "lavoro").sort((x, y) => (x.lv ? 0 : 1) - (y.lv ? 0 : 1) || x.c.start - y.c.start || x.nm.localeCompare(y.nm)), o = b.L.filter(r => !(r.c && r.c.kind === "lavoro"));
-    return `${b.nome ? `<div class="hgname"><i style="background:${b.col || "var(--line)"}"></i>${esc(b.nome)}</div>` : ""}<div class="hlist">${w.map(row).join("") || `<div class="hrow" style="cursor:default;min-height:0"><span class="hx"><span>Nessuno in turno ${oggi ? "oggi" : "in questo giorno"}.</span></span></div>`}${offRow(o)}</div>`; }).join("");
+    return `${b.nome ? `<div class="hgname"><i style="background:${b.col || "var(--line)"}"></i>${esc(b.nome)}</div>` : ""}<div class="hlist">${w.map(row).join("") || (b.L.length ? `<div class="hrow" style="cursor:default;min-height:0"><span class="hx"><span>Nessuno in turno ${oggi ? "oggi" : "in questo giorno"}.</span></span></div>` : "")}${offRow(o)}${b.extra || ""}</div>`; }).join("");
   return `<div class="hgrp" id="hcoll"><span>${tit}</span>${out}</div>`; } catch (e) { console.warn(e); return ""; } }
 function ticketBind() {
   document.querySelectorAll("[data-hd]").forEach(x => x.onclick = e => { e.preventDefault(); const n = +x.dataset.hd; HOFF = n === 0 ? 0 : HOFF + n; oggiRender(); });
