@@ -3543,7 +3543,8 @@ function crRender(K) {
     // sostituisco solo quello che avevo compilato io (o i campi vuoti): se il giorno non è in griglia, il turno di prima non deve restare
     if (!f.mio || f.mio === f._am) { f.mio = mio; $("crmio").value = mio; f._am = mio; } if (!f.suo || f.suo === f._as) { f.suo = suo; $("crsuo").value = suo; f._as = suo; }
     const nm = f.collega && f.data ? crMonthName(f.data, f.collega) : null, h = $("crautomsg");
-    if (h) h.textContent = !f.data ? "" : !crMonthName(f.data, P.name || "").m ? "La griglia di quel mese non è caricata: scrivi i turni a mano." : f.collega && !suo ? (nm && nm.m && !nm.m.people.has(nm.nm) ? `Non trovo «${f.collega}» nella griglia di quel mese.` : "") : mio || suo ? "✓ Turni presi dalla griglia." : ""; };
+    const mm0 = f.data ? crMonthName(f.data, P.name || "").m : null, mesN = f.data ? MESI_L[+f.data.slice(5, 7) - 1] : "";
+    if (h) h.textContent = !f.data ? "" : !mm0 ? `La griglia di ${mesN} non è caricata: scrivi i turni a mano, oppure caricala in Turni.` : mm0.predicted && !mio && !suo ? `Di ${mesN} ci sono solo i riposi previsti, non i turni: carica la griglia (o la tua riga) in Turni, oppure scrivili a mano.` : f.collega && !suo ? (nm && nm.m && !nm.m.people.has(nm.nm) ? `Non trovo «${f.collega}» nella griglia di quel mese.` : "") : mio || suo ? "✓ Turni presi dalla griglia." : ""; };
   $("crdata").onchange = () => { crCollect(K); if (K === "ferie") { if (!f.al || f.al < f.data) f.al = f.data; crRender(K); return; } crAuto(); };
   $("crdata").oninput = () => { if (K === "cambio") crAuto(); };
   if ($("crcol")) { let tm = null; $("crcol").oninput = () => { clearTimeout(tm); tm = setTimeout(crAuto, 350); }; $("crcol").onchange = crAuto; }
