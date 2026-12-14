@@ -394,6 +394,7 @@ html.dark .localbar{background:#3d3418!important;color:#f3e3a3!important}
 .ctli{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;border-top:1px solid var(--line);padding:6px 0}.ctli>span:first-child{display:flex;flex-direction:column}.ctli small{font-size:12px}.ctsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .crwrap{margin-top:14px}.crform{background:var(--bg);border-radius:14px;padding:10px 12px;margin:6px 0 10px}.crform label{display:block;margin-top:8px}
 .cell.attesa{outline:2px dashed #d99a00;outline-offset:-3px;background:linear-gradient(0deg,#ffd25a33,#ffd25a33)}.crattbox{border:2px dashed #d99a00;background:#fff6dc;border-radius:12px;padding:10px;margin:8px 0}
+.crres{background:var(--card,#fff);border:1px solid #e8dfd6;border-radius:12px;padding:10px;margin:12px 0 6px}.crresn{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-bottom:8px}
 .crsug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.crsug:empty{display:none}.crsug .chip{font-size:13px}
 .crfoto{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.crth{position:relative;width:72px;height:96px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--card);cursor:zoom-in}
 .crth img{width:100%;height:100%;object-fit:cover}.crth .mini{position:absolute;top:2px;right:2px;padding:0 6px}
@@ -3515,14 +3516,19 @@ function crFormHtml(K) {
 function crListHtml(K) {
   const L = crLoad().filter(r => crKind(r) === K).sort((a, b) => (b.data || "").localeCompare(a.data || "")), fe = K === "ferie";
   if (!L.length) return `<p class="muted" style="font-size:13px">Nessuna richiesta salvata. Salva qui ${fe ? "la mail di richiesta e quella di conferma o diniego delle ferie" : "la mail di conferma o di rifiuto del cambio"}.</p>`;
-  return ["attesa", "ok", "no"].map(st => { const G = L.filter(r => (r.stato || "attesa") === st); if (!G.length) return "";
+  // resoconto: quante in attesa / confermate / rifiutate, con filtro
+  const cnt = st => L.filter(r => (r.stato || "attesa") === st).length, flt = CR[K].filt || "tutte", oggi = new Date().toISOString().slice(0, 10);
+  const res = `<div class="crres"><div class="crresn"><span>📋 <b>${L.length}</b> richieste</span><span>⏳ <b>${cnt("attesa")}</b> in attesa</span><span>✅ <b>${cnt("ok")}</b> ${fe ? "concesse" : "confermate"}</span><span>❌ <b>${cnt("no")}</b> ${fe ? "negate" : "rifiutate"}</span></div>
+    <div class="chips">${[["tutte", "Tutte"], ["attesa", "⏳ In attesa"], ["ok", fe ? "✅ Concesse" : "✅ Confermate"], ["no", fe ? "❌ Negate" : "❌ Rifiutate"], ["future", "📅 Da venire"]].map(([k, t]) => `<span class="chip ${flt === k ? "sel" : ""}" data-crflt="${k}">${t}</span>`).join("")}</div></div>`;
+  const vis = r => flt === "tutte" ? true : flt === "future" ? (r.al || r.data || "") >= oggi : (r.stato || "attesa") === flt;
+  return res + ["attesa", "ok", "no"].map(st => { const G = L.filter(r => (r.stato || "attesa") === st && vis(r)); if (!G.length) return "";
     return `<div class="sec">${CR_ST[K][st][0]} ${CR_ST[K][st][1]} (${G.length})</div>` + G.map(r => { const ng = crGiorni(r).length;
       const tit = fe ? (r.al && r.al > r.data ? `${crGiorno(r.data)} → ${crGiorno(r.al)}` : crGiorno(r.data)) : crGiorno(r.data);
       const sub = fe ? `${ng} ${ng === 1 ? "giorno" : "giorni"}` : `con ${esc(r.collega || "—")}${r.mio || r.suo ? ` · ${esc(r.mio || "?")} → ${esc(r.suo || "?")}` : ""}${r.chi ? ` · chiesto da ${r.chi === "io" ? "me" : esc(r.collega || "collega")}` : ""}`;
       const cal = st === "ok" && (fe || r.suo) ? (crInCal(r) ? `<small class="pos">📅 Già nel tuo calendario</small>` : `<button class="mini" data-crcal="${r.id}">📅 ${fe ? "Segna le ferie nel calendario" : "Metti " + esc(r.suo) + " nel calendario"}</button>`) : "";
       const esiti = `<div class="chips" style="margin:6px 0 2px">${[["ok", CR_ST[K].ok], ["no", CR_ST[K].no]].map(([k2, [ic, tx]]) => `<span class="chip ${st === k2 ? "sel" : ""}" data-cres="${r.id}" data-v="${st === k2 ? "attesa" : k2}">${ic} ${tx}</span>`).join("")}</div>`;
       return `<div class="crit"><div class="crh"><span><b>${esc(tit)}</b><small>${sub}</small>${r.nota ? `<small class="muted">${esc(r.nota)}</small>` : ""}</span><button class="mini" data-cred="${r.id}">✏️</button></div>${esiti}
-      ${(r.foto || []).length ? `<div class="crfoto">${r.foto.map(id => `<span class="crth" data-crimg="${id}"><img data-crsrc="${id}" alt=""></span>`).join("")}</div>` : ""}${cal}</div>`; }).join(""); }).join("");
+      ${(r.foto || []).length ? `<div class="crfoto">${r.foto.map(id => `<span class="crth" data-crimg="${id}"><img data-crsrc="${id}" alt=""></span>`).join("")}</div>` : ""}${cal}</div>`; }).join(""); }).join("") || `<p class="muted" style="font-size:13px">Nessuna richiesta con questo filtro.</p>`;
 }
 async function crThumbs(root) { for (const im of root.querySelectorAll("img[data-crsrc]")) { const b = await stFotoGet(im.dataset.crsrc); if (b) im.src = URL.createObjectURL(b); } }
 function crShow(id) { stFotoGet(id).then(b => { if (!b) return; const u = URL.createObjectURL(b), d = document.createElement("div"); d.className = "crzoom"; d.innerHTML = `<img src="${u}" alt=""><button class="btn">Chiudi</button>`; d.onclick = () => { d.remove(); URL.revokeObjectURL(u); }; document.body.appendChild(d); }); }
@@ -3551,6 +3557,7 @@ function crRender(K) {
   box.querySelectorAll("[data-crcal]").forEach(b => b.onclick = async () => { const r = crLoad().find(x => x.id === b.dataset.crcal); if (!r) return; if (!P.name) { alert("Prima imposta il tuo nome."); return; }
     crApplica(r); await saveOv(); try { renderAll(); } catch (e) {} crRender(K); if (K === "ferie") { try { renderFP(); } catch (e) {} } });
   box.querySelectorAll("[data-cres]").forEach(c => c.onclick = () => crEsito(K, c.dataset.cres, c.dataset.v));
+  box.querySelectorAll("[data-crflt]").forEach(c => c.onclick = () => { CR[K].filt = c.dataset.crflt; crRender(K); });
   if ($("crnew")) $("crnew").onclick = () => crNew(K);
   if (!f) return;
   box.querySelectorAll("[data-crst]").forEach(c => c.onclick = () => { crCollect(K); f.stato = c.dataset.crst; crRender(K); });
