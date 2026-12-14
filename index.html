@@ -3522,7 +3522,7 @@ async function crOcr(K) {
 }
 function crCollect(K) { const f = CR[K].form; if (!f || !$("crdata")) return; f.data = $("crdata").value; f.nota = $("crnota").value.trim();
   if (K === "ferie") f.al = $("cral").value; else { f.collega = $("crcol").value.trim(); f.mio = $("crmio").value.trim(); f.suo = $("crsuo").value.trim(); } }
-function crNew(K, pre) { CR[K].form = Object.assign({ tipo: K, data: K === "cambio" ? CT.data : "", stato: "attesa", foto: [] }, pre || {}); if (K === "cambio" && !CR[K].form.mio) CR[K].form.mio = crCodeOf(CR[K].form.data, P.name); crRender(K); const b = $(CR_BOX[K]); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" }); }
+function crNew(K, pre) { CR[K].form = Object.assign({ tipo: K, data: K === "cambio" ? CT.data : "", stato: "attesa", foto: [] }, pre || {}); if (K === "cambio" && !CR[K].form.mio) CR[K].form.mio = CR[K].form._am = crCodeOf(CR[K].form.data, P.name); crRender(K); const b = $(CR_BOX[K]); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" }); }
 function crRender(K) {
   const box = $(CR_BOX[K]); if (!box) return; const fe = K === "ferie", n = crLoad().filter(r => crKind(r) === K).length, f = CR[K].form;
   box.innerHTML = `<details class="ctg crwrap" open><summary><b>📨 Le mie richieste di ${fe ? "ferie" : "cambio"}</b> <span class="muted">(${n})</span><small>Con gli screenshot delle mail. Restano solo sul telefono e finiscono nel backup.</small></summary>
@@ -3540,7 +3540,8 @@ function crRender(K) {
   // data e collega → il mio turno (che cedo) e il suo (che prendo) dalla griglia, compilati da soli
   const crAuto = () => { if (K !== "cambio") return; crCollect(K);
     try { const mm = f.data ? crMonthName(f.data, P.name || "").m : null, dl = $("crcoll"); if (dl && mm && dl.dataset.k !== mm.key) { dl.dataset.k = mm.key; const nomi = [...new Set([...ctLoad().lista, ...[...mm.people.keys()].filter(n => !matchName(P.name || "", n))])]; dl.innerHTML = nomi.map(n => `<option value="${esc(n)}">`).join(""); } } catch (e) {} const mio = crCodeOf(f.data, P.name), suo = f.collega ? crCodeOf(f.data, f.collega) : "";
-    if (mio) { f.mio = mio; $("crmio").value = mio; } if (suo) { f.suo = suo; $("crsuo").value = suo; }
+    // sostituisco solo quello che avevo compilato io (o i campi vuoti): se il giorno non è in griglia, il turno di prima non deve restare
+    if (!f.mio || f.mio === f._am) { f.mio = mio; $("crmio").value = mio; f._am = mio; } if (!f.suo || f.suo === f._as) { f.suo = suo; $("crsuo").value = suo; f._as = suo; }
     const nm = f.collega && f.data ? crMonthName(f.data, f.collega) : null, h = $("crautomsg");
     if (h) h.textContent = !f.data ? "" : !crMonthName(f.data, P.name || "").m ? "La griglia di quel mese non è caricata: scrivi i turni a mano." : f.collega && !suo ? (nm && nm.m && !nm.m.people.has(nm.nm) ? `Non trovo «${f.collega}» nella griglia di quel mese.` : "") : mio || suo ? "✓ Turni presi dalla griglia." : ""; };
   $("crdata").onchange = () => { crCollect(K); if (K === "ferie") { if (!f.al || f.al < f.data) f.al = f.data; crRender(K); return; } crAuto(); };
@@ -3553,7 +3554,7 @@ function crRender(K) {
   if ($("crocr")) $("crocr").onclick = () => crOcr(K);
   $("crx").onclick = () => { if (!f.id) (f.foto || []).forEach(stFotoDel); CR[K].form = null; crRender(K); };
   if ($("crdel")) $("crdel").onclick = () => { if (!confirm("Eliminare questa richiesta e i suoi screenshot?")) return; crSave(crLoad().filter(r => r.id !== f.id)); (f.foto || []).concat(f._rm || []).forEach(stFotoDel); CR[K].form = null; crRender(K); };
-  $("crok").onclick = () => { crCollect(K); if (!f.data) { alert(fe ? "Metti la data di inizio delle ferie." : "Metti la data del cambio."); return; } const L = crLoad(); (f._rm || []).forEach(stFotoDel); delete f._rm;
+  $("crok").onclick = () => { crCollect(K); if (!f.data) { alert(fe ? "Metti la data di inizio delle ferie." : "Metti la data del cambio."); return; } const L = crLoad(); (f._rm || []).forEach(stFotoDel); delete f._rm; delete f._am; delete f._as;
     if (!f.id) { f.id = "cr" + Date.now().toString(36); f.creato = Date.now(); L.push(f); } else { const i = L.findIndex(r => r.id === f.id); if (i >= 0) L[i] = f; else L.push(f); }
     crSave(L); CR[K].form = null; const r = f; let ch = false; if ((r.stato || "attesa") === "ok") { crTogli(r); ch = crApplica(r); } else ch = crTogli(r) > 0;
     if (ch) saveOv().then(() => { try { renderAll(); } catch (e) {} if (fe) { try { renderFP(); } catch (e) {} } }); crRender(K); };
