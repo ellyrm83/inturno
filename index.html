@@ -3551,7 +3551,7 @@ function crRender(K) {
   box.querySelectorAll("[data-crst]").forEach(c => c.onclick = () => { crCollect(K); f.stato = c.dataset.crst; crRender(K); });
   box.querySelectorAll("[data-crchi]").forEach(c => c.onclick = () => { crCollect(K); f.chi = f.chi === c.dataset.crchi ? "" : c.dataset.crchi; crRender(K); });
   // data e collega → il mio turno (che cedo) e il suo (che prendo) dalla griglia, compilati da soli
-  const crAuto = () => { if (K !== "cambio") return; crCollect(K);
+  const crAuto = () => { if (K !== "cambio") return; crCollect(K); const mio = crCodeOf(f.data, P.name), suo = f.collega ? crCodeOf(f.data, f.collega) : "";
     // sostituisco solo quello che avevo compilato io (o i campi vuoti): se il giorno non è in griglia, il turno di prima non deve restare
     if (!f.mio || f.mio === f._am) { f.mio = mio; $("crmio").value = mio; f._am = mio; } if (!f.suo || f.suo === f._as) { f.suo = suo; $("crsuo").value = suo; f._as = suo; }
     const nm = f.collega && f.data ? crMonthName(f.data, f.collega) : null, h = $("crautomsg");
