@@ -7068,7 +7068,7 @@ async function showRequest(db) {
 // ---- trasloco al nuovo indirizzo: email per il lucchetto e avviso a tutti (solo proprietaria) ----
 function trasBox(box, apps) {
   const altri = apps.filter(a => a.id !== ST.uid), em = [...new Set(apps.map(a => String(a.d.email || "").trim().toLowerCase()).filter(e => /@/.test(e)))], senza = apps.filter(a => !/@/.test(String(a.d.email || ""))).map(a => a.d.nome || "?");
-  box.insertAdjacentHTML("beforeend", `<details class="more" style="margin-top:10px"><summary>📦 Trasloco alla nuova InTurno</summary>
+  box.insertAdjacentHTML("afterbegin", `<details class="more" open style="margin:0 0 12px;border:2px solid #d99a00;border-radius:14px;padding:8px 10px;background:#fff6dc"><summary><b>📦 Trasloco alla nuova InTurno</b></summary>
     <p class="muted" style="font-size:12px;margin-top:6px"><b>1.</b> Sblocca le email di tutti nel lucchetto Cloudflare (lo fa l'app da sola).</p>
     <textarea readonly rows="4" style="width:100%;font-size:12px">${esc(em.join(", "))}</textarea>
     <div class="stbtn"><button class="mini" id="trluc">🔒 Sblocca tutte le ${em.length} email nel lucchetto</button> <button class="mini" id="trcopia">📋 Copia</button></div>
