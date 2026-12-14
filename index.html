@@ -6966,6 +6966,9 @@ async function invSync(list, ridisegna) { if (!INV_LUCC()) return; const att = (
   try { const tok = await pushToken(); if (!tok) { INV_SIG = ""; return; } const r = await fetch(PUSH.url.replace(/\/$/, "") + "/inviti-sync", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ inviti: att, app: location.origin }) });
     const j = await r.json().catch(() => ({})); if (!r.ok) { INV_SIG = ""; return; } window.__invAperti = j.aperti || {}; if (ridisegna) ridisegna(); } catch (e) { INV_SIG = ""; } }
 setInterval(() => { if (window.__isOwner && window.__invAttesa && document.visibilityState === "visible") { INV_SIG = ""; invSync(window.__invAttesa); } }, 120000);
+// trasloco: dico al servizio da quale indirizzo è aperta l'app (una volta al giorno), così la proprietaria sa chi è già passato
+setTimeout(async () => { try { const k = "inturno.dove." + location.host, oggi = new Date().toDateString(); if (localStorage.getItem(k) === oggi) return; const tok = await pushToken(); if (!tok || !PUSH.url) return;
+  const r = await fetch(PUSH.url.replace(/\/$/, "") + "/dove", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ host: location.host }) }); if (r.ok) localStorage.setItem(k, oggi); } catch (e) {} }, 20000);
 // avviso sul telefono della proprietaria quando qualcuno entra con un suo codice (non dipende dal telefono di chi entra)
 function invEntrati(list) { let v = {}; try { v = JSON.parse(localStorage.getItem("inturno.invEntrati") || "{}") || {}; } catch (e) {}
   const nuovi = (list || []).filter(x => x.d && x.d.usatoDa && !v[x.id] && (Date.now() - Date.parse(x.d.usatoIl || 0) < 7 * 864e5));
@@ -7071,7 +7074,25 @@ function trasBox(box, apps) {
     <div class="stbtn"><button class="mini" id="trluc">🔒 Sblocca tutte le ${em.length} email nel lucchetto</button> <button class="mini" id="trcopia">📋 Copia</button></div>
     ${senza.length ? `<p class="muted" style="font-size:12px">Senza email registrata: ${esc(senza.join(", "))}. Chiedila a loro.</p>` : ""}
     <p class="muted" style="font-size:12px;margin-top:8px"><b>2.</b> Quando la lista è pronta, avvisa tutti: arriva una notifica a chi le ha attive, gli altri vedono la barra appena aprono l'app.</p>
-    <div class="stbtn"><button class="mini" id="travv">📣 Avvisa tutti (${altri.length})</button></div><p class="muted" id="trmsg" style="font-size:12px"></p></details>`);
+    <div class="stbtn"><button class="mini" id="travv">📣 Avvisa tutti (${altri.length})</button></div><p class="muted" id="trmsg" style="font-size:12px"></p>
+    <p class="muted" style="font-size:12px;margin-top:10px"><b>3.</b> Chi non è ancora passato alla nuova InTurno:</p><div id="trmanca"><p class="muted" style="font-size:12px">Controllo…</p></div></details>`);
+  // chi manca: nessun accesso dal nuovo indirizzo
+  (async () => { const bx = box.querySelector("#trmanca"); try { const tok = await pushToken(); const r = await fetch(PUSH.url.replace(/\/$/, "") + "/migrati", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: "{}" });
+      const j = await r.json(); if (!r.ok) throw new Error(j.errore || r.status); const D = j.dove || {};
+      const passati = altri.filter(a => D[a.id] && D[a.id].nuovo), manca = altri.filter(a => !(D[a.id] && D[a.id].nuovo));
+      const q = d => d ? new Date(d).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "";
+      bx.innerHTML = `<p style="font-size:13px;margin:4px 0">✅ Passati: <b>${passati.length}</b> · ⏳ Mancano: <b>${manca.length}</b></p>
+        ${manca.length ? `<div class="inbl">${manca.map(a => `<div class="req"><span><b>${esc(a.d.nome || "?")}</b> <span class="muted" style="font-size:12px">${D[a.id] && D[a.id].vecchio ? "usa ancora la vecchia, ultima volta " + q(D[a.id].vecchio) : "non ha ancora aperto l'app aggiornata"}${/@/.test(String(a.d.email || "")) ? "" : " · senza email"}</span></span></div>`).join("")}</div>
+          <div class="stbtn"><button class="btn" id="trmancav">📣 Sblocca e avvisa chi manca (${manca.length})</button></div><p class="muted" id="trmancam" style="font-size:12px"></p>` : `<p class="muted" style="font-size:12px">Sono passati tutti! 🎉 Ora si può rendere privato il vecchio indirizzo.</p>`}
+        ${passati.length ? `<details class="more"><summary>✅ Già passati (${passati.length})</summary>${passati.map(a => `<div class="req"><span>${esc(a.d.nome || "?")} <span class="muted" style="font-size:12px">dal ${q(D[a.id].nuovo)}</span></span></div>`).join("")}</details>` : ""}`;
+      const bt = bx.querySelector("#trmancav"); if (bt) bt.onclick = async () => { const mm = t => { const e = bx.querySelector("#trmancam"); if (e) e.innerHTML = t; }; if (!bt.dataset.c) { bt.dataset.c = 1; bt.textContent = "Confermi? Tocca di nuovo"; return; } bt.disabled = true;
+        const ems = [...new Set(manca.map(a => String(a.d.email || "").trim().toLowerCase()).filter(e => /@/.test(e)))]; let luc = "";
+        if (ems.length) { mm("Sblocco le email nel lucchetto…"); try { const x = await lucchettoAggiungi(ems); luc = `🔒 ${x.aggiunte} email sbloccate (${x.gia} c'erano già). `; } catch (e) { luc = "⚠️ Lucchetto non aggiornato: " + esc(e.message || e) + ". "; } }
+        mm(luc + "Invio l'avviso…"); let inviati = 0;
+        try { const tk = await pushToken(); for (let i = 0; i < manca.length; i += 50) { const rr = await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ to: manca.slice(i, i + 50).map(a => a.id), tipo: "trasloco", msg: { t: "📦 InTurno cambia casa", b: "Apri InTurno e tocca «Passa alla nuova»: in un minuto porti tutto, senza perdere niente." } }) });
+            const jj = await rr.json().catch(() => ({})); inviati += jj.inviati || 0; }
+          mm(luc + `✓ Avviso inviato a ${inviati} telefoni. Chi non ha le notifiche attive vedrà la barra «Passa alla nuova» appena apre l'app.`); } catch (e) { mm(luc + "Avviso non inviato: " + esc(e.message || e)); bt.disabled = false; delete bt.dataset.c; bt.textContent = "📣 Riprova"; } };
+    } catch (e) { bx.innerHTML = `<p class="muted" style="font-size:12px">Non riesco a leggere l'elenco adesso (${esc(e.message || e)}). Riprova tra qualche minuto.</p>`; } })();
   const m = t => { const e = box.querySelector("#trmsg"); if (e) e.innerHTML = t; };
   box.querySelector("#trluc").onclick = async ev => { const bt = ev.currentTarget; bt.disabled = true; m("Sblocco…"); try { const j = await lucchettoAggiungi(em); m(`✓ Lucchetto aggiornato: ${j.aggiunte} email aggiunte, ${j.gia} c'erano già (totale ${j.totale}).`); } catch (e) { m("Non riuscito: " + esc(e.message || e)); } bt.disabled = false; };
   box.querySelector("#trcopia").onclick = async () => { try { await navigator.clipboard.writeText(em.join(", ")); m("✓ Email copiate."); } catch (e) { const t = box.querySelector("textarea"); t.select(); m("Tieni premuto sul testo qui sopra e scegli Copia."); } };

@@ -155,6 +155,14 @@ export default {
       return out(body.prova === true ? { ok: true, inviati, iscritti, ultimo } : { ok: true, inviati });
     }
     // lucchetto Cloudflare: la proprietaria aggiunge le email delle persone autorizzate (serve il segreto CF_TOKEN)
+    // trasloco: ogni app dice da quale indirizzo è aperta; la proprietaria vede chi è già passato al nuovo
+    if (path === "/dove") { const nuovo = /\.pages\.dev$/.test(String(body.host || "")), k = "dove:" + uid, prima = JSON.parse((await env.SUBS.get(k)) || "{}");
+      const rec = { ultimo: Date.now(), nuovo: nuovo ? (prima.nuovo || Date.now()) : (prima.nuovo || 0), vecchio: nuovo ? (prima.vecchio || 0) : Date.now() }; await env.SUBS.put(k, JSON.stringify(rec)); return out({ ok: true }); }
+    if (path === "/migrati") {
+      const own = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/config/owner`, { headers: { Authorization: req.headers.get("Authorization") || "" } }).then(r => r.json()).catch(() => ({}));
+      if (!own.fields || !own.fields.uid || own.fields.uid.stringValue !== uid) return out({ errore: "solo la proprietaria" }, 403);
+      const res = {}; let cur; do { const l = await env.SUBS.list({ prefix: "dove:", cursor: cur }); for (const k of l.keys) { try { res[k.name.slice(5)] = JSON.parse(await env.SUBS.get(k.name)); } catch (e) {} } cur = l.list_complete ? null : l.cursor; } while (cur);
+      return out({ ok: true, dove: res }); }
     if (path === "/cal" || path === "/cal-off") {
       let tok = await env.SUBS.get("caltok:" + uid);
       if (path === "/cal-off") { if (tok) { await env.SUBS.delete("cal:" + tok); await env.SUBS.delete("caltok:" + uid); } return out({ ok: true }); }
