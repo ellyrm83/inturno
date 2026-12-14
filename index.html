@@ -4334,7 +4334,7 @@ function openSettings(startSec) {
       <p class="muted" style="font-size:12px">Il nome deve essere uguale a come compare nei fogli turni, così l'app ti trova.</p></div>
       <div class="setsec"><b>💼 Che lavoro fai</b><p class="muted" style="font-size:12px">Chi non lavora in aeroporto non vede statini, voli, «Chi c'è» e le pagine del contratto del trasporto aereo.</p><div class="ovtypes">${PROFILI.map(p => `<button class="chip ${(SET.tipo || "griglia") === p.k ? "sel" : ""}" data-stipo="${p.k}">${p.ico} ${p.t}</button>`).join("")}</div></div>
       <div class="setsec"><b>🧭 Configurazione guidata</b><p class="muted" style="font-size:12px">Rifai i passaggi iniziali: tipo di lavoro, turni e regole.</p><button class="btn ghost" id="swiz">Rifai la configurazione guidata</button></div>
-      ${window.__logout ? `<div class="setsec"><b>🚪 Esci dall'account</b><p class="muted" style="font-size:12px">Esci da questo telefono. I dati salvati online restano e li ritrovi accedendo di nuovo.</p><button class="btn ghost" id="sout">Esci dall'account</button></div>` : ""}`; };
+      ${window.__logout ? `<div class="setsec"><b>🚪 Esci dall'account</b><p class="muted" style="font-size:12px">Esci da questo telefono: i tuoi dati e le impostazioni restano qui, e rientrando ritrovi tutto com'era. Se il telefono non è tuo, usa «Esci e cancella».</p><div class="stbtn"><button class="btn ghost" id="sout">Esci dall'account</button><button class="btn ghost" id="soutc" style="color:#b42318">Esci e cancella da questo telefono</button></div></div>` : ""}`; };
   const body = () => ({
     account: accountSec,
     lavoro: () => `<p class="muted" style="margin-top:0">Ognuno imposta l'app sulle regole della sua società.</p>
@@ -4390,6 +4390,7 @@ function openSettings(startSec) {
       if ($("swiz")) $("swiz").onclick = () => { box.innerHTML = ""; openWizard(); };
       box.querySelectorAll("[data-stipo]").forEach(b => b.onclick = async () => { SET.tipo = b.dataset.stipo; if (SET.tipo !== "griglia") SET.statini = false; await saveSet(); aeroApply(); box.querySelectorAll("[data-stipo]").forEach(x => x.classList.toggle("sel", x === b)); try { homeTiles(); } catch (e) {} });
       if ($("sout")) $("sout").onclick = () => { const b = $("sout"); if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma: esci"; return; } window.__logout(); };
+      if ($("soutc")) $("soutc").onclick = () => { const b = $("soutc"); if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Conferma: esci e cancella"; return; } window.__logout(true); };
     }
     box.querySelectorAll("[data-rm]").forEach(c => c.onclick = () => { colX(); col(); R.mode = c.dataset.rm; draw(); });
     box.querySelectorAll("[data-rw]").forEach(c => c.onclick = () => { colX(); col(); const r = R.sett[+c.dataset.rw], d = +c.dataset.rd;

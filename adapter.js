@@ -121,7 +121,9 @@
     if (document.getElementById("lgo")) document.getElementById("lgo").onclick = () => { const p = new firebase.auth.GoogleAuthProvider(); const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
       (standalone ? auth.signInWithRedirect(p) : auth.signInWithPopup(p).catch(e => e.code === "auth/popup-blocked" ? auth.signInWithRedirect(p) : Promise.reject(e))).catch(fail); };
   }
-  window.__logout = () => auth.signOut().then(() => { try { Object.keys(localStorage).filter(k => k.startsWith("turni.")).forEach(k => localStorage.removeItem(k)); } catch (e) {} location.reload(); });
+  // uscire non cancella più i dati di questo telefono: rientrando con lo stesso account ritrovi tutto com'era (si cancellano solo se lo chiedi, o se entra un altro account)
+  const pulisci = () => { try { Object.keys(localStorage).filter(k => k.startsWith("turni.")).forEach(k => localStorage.removeItem(k)); localStorage.removeItem("inturno.datiUid"); } catch (e) {} };
+  window.__logout = cancella => auth.signOut().then(() => { if (cancella === true) pulisci(); location.reload(); });
 
   // se resta ferma su "Verifica accesso…", dice dove e offre di riprovare
   setTimeout(() => { try { const b = box(); if (!b || !document.body.classList.contains("locked") || !/Verifica accesso/.test(b.textContent)) return;
@@ -136,6 +138,8 @@
   let started = false;
   auth.onAuthStateChanged(async u => {
     if (!u) { whenDom(() => loginScreen()); return; }
+    // i dati sul telefono sono di un altro account: li tolgo prima di continuare
+    try { const prima = localStorage.getItem("inturno.datiUid"); if (prima && prima !== u.uid) { pulisci(); localStorage.setItem("inturno.datiUid", u.uid); location.reload(); return; } localStorage.setItem("inturno.datiUid", u.uid); } catch (e) {}
     if (started) return; started = true; window.__gstep = "proprietaria";
     // la prima persona che entra diventa la proprietaria (approva le altre)
     let ownerUid = null; const OK_OWN = "inturno.ownerUid";
