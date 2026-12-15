@@ -1298,11 +1298,16 @@ function elfoSorpresa(mr) { try { if (!document.documentElement.classList.contai
   ov.innerHTML = `<div class="elfob"><img src="${ELFO_MR}" alt=""><b>Ops! L'elfo dispettoso ha colpito 😈</b><p>Ti ha rubato il <b>riposo${mr ? " " + esc(mr) : ""}</b>… almeno questo te lo pagano come mancato riposo! 🎄</p><button class="btn">Pazienza, buon lavoro!</button></div>`;
   document.body.appendChild(ov); const via = () => { ov.classList.add("via"); setTimeout(() => ov.remove(), 300); }; ov.onclick = via; setTimeout(via, 9000); try { navigator.vibrate && navigator.vibrate([40, 60, 40]); } catch (e) {} } catch (e) {} }
 // resoconto della giornata: statino del giorno (orari, pausa, terminal, voli) e foto
+// volo tolto (resta sbarrato) e orario cambiato (si vede quello di prima barrato)
+function stOra(f) { const ora = (f.dalle || "") + (f.alle ? "–" + f.alle : ""), prima = f.orig ? (f.orig.dalle || "") + (f.orig.alle ? "–" + f.orig.alle : "") : "";
+  return prima && prima !== ora ? `<s class="muted">${esc(prima)}</s> <b style="color:#b7791f">${esc(ora)}</b>` : esc(ora); }
+const stTolto = f => f.tolto ? ' style="text-decoration:line-through;opacity:.55"' : "";
+const stTag = f => f.tolto ? ` <span class="pill" style="background:#fde2e1;color:#b42318;text-decoration:none">tolto</span>` : f.orig ? ` <span class="pill" style="background:#fff3d6;color:#8a5a00">orario cambiato</span>` : "";
 function giornoStatHtml(iso) { try { const L = (ST.list || []).filter(e => e.data === iso); if (!L.length) return `<details class="ovstoria"><summary>📋 Statino</summary><p class="muted" style="margin:6px 0 0">Nessuno statino salvato per questo giorno.</p></details>`;
   return L.map(e => { const vs = (e.voli || []).filter(v => v.volo || v.attivita);
     return `<details class="ovstoria" open><summary>📋 Statino${e.turno ? " · " + esc(e.turno) : ""}${e.inizio ? " · " + esc(e.inizio) + "–" + esc(e.fine || "") : ""}</summary>
       <div class="gstat">${e.terminal ? `<span>🏢 Terminal <b>${esc(e.terminal)}</b></span>` : ""}${e.pausa ? `<span>☕ Pausa <b>${esc(e.pausa)}</b></span>` : ""}${e.rit ? `<span>📞 RIT contattato</span>` : ""}</div>
-      ${vs.length ? `<table class="bvt gvoli"><tr><th>Volo</th><th>Dest.</th><th>STD</th><th>Dove</th><th>Orario</th></tr>${vs.map(v => `<tr><td><b>${esc(v.volo || v.attivita || "")}</b></td><td>${esc(v.destinazione || "")}</td><td>${esc(v.partenza || "")}</td><td>${esc([v.terminal, v.postazione, v.gate ? "gate " + v.gate : ""].filter(Boolean).join(" · "))}</td><td>${esc(v.dalle ? v.dalle + (v.alle ? "–" + v.alle : "") : "")}</td></tr>`).join("")}</table>` : `<p class="muted" style="margin:6px 0 0">Nessun volo segnato.</p>`}
+      ${vs.length ? `<table class="bvt gvoli"><tr><th>Volo</th><th>Dest.</th><th>STD</th><th>Dove</th><th>Orario</th></tr>${vs.map(v => `<tr${stTolto(v)}><td><b>${esc(v.volo || v.attivita || "")}</b>${stTag(v)}</td><td>${esc(v.destinazione || "")}</td><td>${esc(v.partenza || "")}</td><td>${esc([v.terminal, v.postazione, v.gate ? "gate " + v.gate : ""].filter(Boolean).join(" · "))}</td><td>${v.dalle ? stOra(v) : ""}</td></tr>`).join("")}</table>` : `<p class="muted" style="margin:6px 0 0">Nessun volo segnato.</p>`}
       ${e.note ? `<p class="muted" style="margin:6px 0 0">📝 ${esc(e.note)}</p>` : ""}
       ${e.foto ? `<img class="gfoto" data-gfoto="${esc(e.id)}" alt="Foto dello statino">` : ""}</details>`; }).join(""); } catch (x) { return ""; } }
 async function giornoFoto(root) { for (const im of root.querySelectorAll("img[data-gfoto]")) { const b = await stFotoGet(im.dataset.gfoto); if (b) { im.src = URL.createObjectURL(b); im.onclick = () => stFotoShow(im.dataset.gfoto); } else im.remove(); } }
@@ -1812,7 +1817,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">👤 ${esc(nm)}</b><button class="mini" data-x>Chiudi</button></div>
     <p class="muted" style="margin:6px 0 10px">${esc([st.turno, st.inizio && st.fine ? st.inizio + "–" + st.fine : "", st.terminal ? "Terminal " + st.terminal : "", st.pausa ? "pausa " + st.pausa : ""].filter(Boolean).join(" · "))}</p>
     ${window.__collG ? `<div style="margin:2px 0 6px">${window.__collG(nm)}</div>` : ""}
-    ${!st.voli && !st.inizio ? `<p class="muted" style="font-size:13px">Nessuno statino condiviso per oggi.</p>` : voli.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr class="muted" style="text-align:left"><th>Orario</th><th>Attività</th><th>Volo</th><th>Gate</th></tr>${voli.map(v => `<tr style="border-top:1px solid var(--line,#eee)"><td>${esc((v.dalle || "") + (v.alle ? "–" + v.alle : ""))}${v.partenza ? `<br><span class="muted" style="font-size:12px">part. ${esc(v.partenza)}</span>` : ""}</td><td>${esc(v.attivita || "")}</td><td><b>${esc(v.volo || "")}</b>${v.dest ? `<br><span class="muted" style="font-size:12px">${esc(v.dest)}</span>` : ""}</td><td>${esc(v.gate || v.banco || "")}</td></tr>`).join("")}</table>` : `<p class="muted">Statino senza voli${window.__noStat ? " (vedi solo gli orari)" : ""}.</p>`}
+    ${!st.voli && !st.inizio ? `<p class="muted" style="font-size:13px">Nessuno statino condiviso per oggi.</p>` : voli.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr class="muted" style="text-align:left"><th>Orario</th><th>Attività</th><th>Volo</th><th>Gate</th></tr>${voli.map(v => `<tr style="border-top:1px solid var(--line,#eee)${v.tolto ? ";text-decoration:line-through;opacity:.55" : ""}"><td>${stOra(v)}${v.partenza ? `<br><span class="muted" style="font-size:12px">part. ${esc(v.partenza)}</span>` : ""}</td><td>${esc(v.attivita || "")}</td><td><b>${esc(v.volo || "")}</b>${stTag(v)}${v.dest ? `<br><span class="muted" style="font-size:12px">${esc(v.dest)}</span>` : ""}</td><td>${esc(v.gate || v.banco || "")}</td></tr>`).join("")}</table>` : `<p class="muted">Statino senza voli${window.__noStat ? " (vedi solo gli orari)" : ""}.</p>`}
     ${st.note ? `<p style="margin-top:10px">📝 ${esc(st.note)}</p>` : ""}${sett}</div>`;
   d.onclick = e => { if (e.target === d || e.target.closest("[data-x]")) d.remove(); }; document.body.appendChild(d); });
 // apertura da notifica: casella notifiche, oppure inviti (proprietaria)
@@ -2150,7 +2155,7 @@ function stNowList() {
   const now = new Date(), iso = isoDay(now), hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, out = [];
   const inR = (a, b) => a && b && (a <= b ? hm >= a && hm <= b : hm >= a || hm <= b);
   const take = (nome, st, me) => {
-    if (!st) return; const vs = (st.voli || []).filter(v => v && (v.dalle || v.partenza));
+    if (!st) return; const vs = (st.voli || []).filter(v => v && !v.tolto && (v.dalle || v.partenza));
     let cur = vs.find(v => inR(v.dalle, v.alle || v.partenza)), next = null;
     if (!cur && !inR(st.inizio, st.fine)) { return; }
     if (!cur) next = vs.filter(v => (v.dalle || "") > hm).sort((a, b) => (a.dalle || "").localeCompare(b.dalle || ""))[0];
@@ -2612,7 +2617,7 @@ function myDayCode(dt) { if (!P.name) return null; const m = S.months.find(x => 
 function dayLine(c) { if (!c) return `<span class="muted">turno non caricato</span>`; if (c.kind === "lavoro") return `<b>${hhmm(c.start)}–${hhmm(c.end)}</b>${c.label && !/^\d/.test(c.label) ? ` <span class="muted">${esc(String(c.label).replace(/\*$/, ""))}</span>` : ""}${c.pred ? " <span class=\"muted\">(previsto)</span>" : ""}`;
   return c.kind === "riposo" ? "🌿 Riposo" : c.kind === "ferie" ? "🏖️ Ferie" : c.kind === "assenza" ? esc(c.label) : c.kind === "ignoto" ? `<span class="muted">—</span>` : esc(c.label || "—"); }
 function stNextAct(st, hm) {
-  if (!st) return null; const vs = (st.voli || []).filter(v => v && (v.dalle || v.partenza)).sort((a, b) => String(a.dalle || a.partenza).localeCompare(String(b.dalle || b.partenza)));
+  if (!st) return null; const vs = (st.voli || []).filter(v => v && !v.tolto && (v.dalle || v.partenza)).sort((a, b) => String(a.dalle || a.partenza).localeCompare(String(b.dalle || b.partenza)));
   return vs.find(v => String(v.alle || v.dalle || v.partenza) >= hm) || null;
 }
 function actLine(v, st) { if (!v) return ""; const T = v.terminal || (st && st.terminal) || "";
@@ -7161,7 +7166,7 @@ const LSK = "turni.statini";
 try { ST.list = JSON.parse(localStorage.getItem(LSK) || "[]") || []; } catch { ST.list = []; }
 const lsSave = () => { try { localStorage.setItem(LSK, JSON.stringify(ST.list)); } catch {} };
 const newId = () => "st_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function stFlightsOn(iso) { return ST.list.filter(e => e.data === iso).reduce((n, e) => n + (e.voli || []).filter(v => v.volo).length, 0); }
+function stFlightsOn(iso) { return ST.list.filter(e => e.data === iso).reduce((n, e) => n + (e.voli || []).filter(v => v.volo && !v.tolto).length, 0); }
 const fmtDate = iso => { if (!iso) return "Senza data"; const d = new Date(iso + "T12:00"); return isNaN(d) ? iso : d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); };
 
 async function initCaps() {
@@ -7294,7 +7299,7 @@ function renderDraft(msg) {
    <div class="sec">Voli e attività</div><div id="fls">`;
   d.voli.forEach((f, i) => {
     h += `<div class="fl" data-i="${i}"><button class="rm" data-rm="${i}" title="Rimuovi">×</button>` +
-      FFIELDS.map(([k, lab, cls]) => k === "terminal" ? `<div class="w2"><label>Terminal</label><div class="chips" style="margin:0">${["T1", "T3"].map(t => `<span class="chip ${f.terminal === t ? "sel" : ""}" data-fterm="${i}|${t}">🛫 ${t}</span>`).join("")}<input data-f="terminal" value="${v(f.terminal && !["T1", "T3"].includes(f.terminal) ? f.terminal : "")}" placeholder="altro" style="width:70px;display:inline-block"></div></div>` : `<div class="${cls === "w2" || cls === "w3" ? cls : ""}"><label>${lab}</label><input ${cls === "time" ? 'type="time"' : ""} ${k === "gate" ? 'placeholder="es. E21"' : k === "postazione" ? 'placeholder="es. 212"' : ""} data-f="${k}" value="${v(f[k])}"></div>`).join("") + `</div>`;
+      `<div class="w2 full" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px"><span class="chip ${f.tolto ? "sel" : ""}" data-ftol="${i}">${f.tolto ? "❌ Tolto (resta sbarrato)" : "❌ Me l'hanno tolto"}</span>${f.orig ? `<span class="muted" style="font-size:12px">Orario di prima: <s>${esc((f.orig.dalle || "") + (f.orig.alle ? "–" + f.orig.alle : ""))}</s></span><span class="chip" data-forig="${i}">↩ Rimetti l'orario di prima</span>` : ""}</div>` + FFIELDS.map(([k, lab, cls]) => k === "terminal" ? `<div class="w2"><label>Terminal</label><div class="chips" style="margin:0">${["T1", "T3"].map(t => `<span class="chip ${f.terminal === t ? "sel" : ""}" data-fterm="${i}|${t}">🛫 ${t}</span>`).join("")}<input data-f="terminal" value="${v(f.terminal && !["T1", "T3"].includes(f.terminal) ? f.terminal : "")}" placeholder="altro" style="width:70px;display:inline-block"></div></div>` : `<div class="${cls === "w2" || cls === "w3" ? cls : ""}"><label>${lab}</label><input ${cls === "time" ? 'type="time"' : ""} ${k === "gate" ? 'placeholder="es. E21"' : k === "postazione" ? 'placeholder="es. 212"' : ""} data-f="${k}" value="${v(f[k])}"></div>`).join("") + `</div>`;
   });
   h += `</div><div class="stbtn" style="margin-top:8px"><button class="mini" id="addfl">+ Aggiungi volo/attività</button></div>
    <div class="fgrid"><div class="full"><label>Note della giornata</label><textarea data-k="note" rows="2">${v(d.note)}</textarea></div></div>
@@ -7302,7 +7307,13 @@ function renderDraft(msg) {
    <div class="stbtn" style="margin-top:12px"><button class="btn ghost" id="stsave">Salva solo per me</button><button class="btn" id="stshare">Salva e condividi${ST.shareOpen || d.gruppi.length || d.persone.length ? "" : "…"}</button><button class="btn ghost" id="stcancel">Annulla</button></div>`;
   $("stedit").innerHTML = h;
   $("stedit").querySelectorAll("[data-k]").forEach(el => el.oninput = () => { d[el.dataset.k] = el.value; });
-  $("stedit").querySelectorAll(".fl").forEach(fl => fl.querySelectorAll("[data-f]").forEach(el => el.oninput = () => { d.voli[+fl.dataset.i][el.dataset.f] = el.value; }));
+  // cambio d'orario su uno statino già salvato: mi tengo l'orario di prima, così si vede barrato
+  const giaSalvato = ST.list.some(x => x.id === d.id);
+  $("stedit").querySelectorAll(".fl").forEach(fl => fl.querySelectorAll("[data-f]").forEach(el => el.oninput = () => { const f = d.voli[+fl.dataset.i], k = el.dataset.f;
+    if ((k === "dalle" || k === "alle") && giaSalvato && !f.orig && (f.dalle || f.alle)) f.orig = { dalle: f.dalle || "", alle: f.alle || "" }; f[k] = el.value;
+    if (f.orig && f.orig.dalle === (f.dalle || "") && f.orig.alle === (f.alle || "")) delete f.orig; }));
+  $("stedit").querySelectorAll("[data-ftol]").forEach(c => c.onclick = () => { const f = d.voli[+c.dataset.ftol]; f.tolto = !f.tolto; renderDraft(msg); });
+  $("stedit").querySelectorAll("[data-forig]").forEach(c => c.onclick = () => { const f = d.voli[+c.dataset.forig]; f.dalle = f.orig.dalle; f.alle = f.orig.alle; delete f.orig; renderDraft(msg); });
   $("stedit").querySelectorAll("[data-ctc]").forEach(c => c.onclick = () => { d.pausa = d.pausa === "CTC" ? "" : "CTC"; if (d.pausa === "CTC") d.rit = true; renderDraft(msg); });
   $("stedit").querySelectorAll("[data-fterm]").forEach(c => c.onclick = () => { const [i, t] = c.dataset.fterm.split("|"); d.voli[+i].terminal = d.voli[+i].terminal === t ? "" : t; renderDraft(msg); });
   $("stedit").querySelectorAll("[data-term]").forEach(c => c.onclick = () => { d.terminal = c.dataset.term; d.voli.forEach(f => { f.terminal = c.dataset.term; }); renderDraft(msg); });
@@ -7367,7 +7378,7 @@ function renderStList() { try { stMapRender(); } catch (e) {}
   const list = ST.list.slice().sort((a, b) => (b.data || "").localeCompare(a.data || ""));
   const hit = e => !q || JSON.stringify(e).toLowerCase().includes(q) || fmtDate(e.data).toLowerCase().includes(q);
   const shown = list.filter(hit);
-  const nVoli = ST.list.reduce((n, e) => n + (e.voli || []).filter(f => f.volo).length, 0);
+  const nVoli = ST.list.reduce((n, e) => n + (e.voli || []).filter(f => f.volo && !f.tolto).length, 0);
   const dest = {}; ST.list.forEach(e => (e.voli || []).forEach(f => { if (f.destinazione) { const k = f.destinazione.trim().toUpperCase(); dest[k] = (dest[k] || 0) + 1; } }));
   const top = Object.entries(dest).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${esc(k)} (${n})`).join(", ");
   $("ststats").innerHTML = ST.list.length ? `${ST.list.length} giornate · ${nVoli} voli${top ? " · più frequenti: " + top : ""}` : "";
@@ -7375,8 +7386,10 @@ function renderStList() { try { stMapRender(); } catch (e) {}
   $("stlist").innerHTML = shown.map(e => `<div class="entry"><h3><span>${esc(fmtDate(e.data))}${e.turno ? ` · <span class="pill">${esc(e.turno)}</span>` : ""}</span>
      <span>${e.foto ? `<button class="mini" data-stfoto="${esc(e.id)}">📷 Foto</button> ` : ""}<button class="mini" data-stcal="${esc(e.id)}">⏰ Promemoria</button> <button class="mini" data-ed="${esc(e.id)}">Modifica</button> <button class="mini" data-del="${esc(e.id)}">Elimina</button></span></h3>
      ${e.inizio || e.fine ? `<div class="muted">${esc(e.inizio || "?")}–${esc(e.fine || "?")}${e.pausa ? ` · ☕ ${e.pausa === "CTC" ? "pausa: contatta RIT" : "pausa alle " + esc(e.pausa)}` : ""}</div>` : ""}
-     ${(e.voli || []).map(f => `<div class="fli"><span class="t">${esc(f.dalle || "")}${f.alle ? "–" + esc(f.alle) : ""}</span><span><b>${esc(f.volo || f.attivita || "Attività")}</b>${f.destinazione ? " " + esc(f.destinazione) : ""}${f.partenza ? " · part. " + esc(f.partenza) : ""}${f.volo && f.attivita ? " · " + esc(f.attivita) : ""}${f.postazione ? " · " + esc(f.postazione) : ""}${f.gate ? " · <b>Gate " + esc(f.gate) + "</b>" : ""}${f.terminal ? " · " + esc(f.terminal) : ""}${f.note ? `<br><span class="muted">${esc(f.note)}</span>` : ""}</span></div>`).join("")}
+     ${(e.voli || []).map((f, fi) => `<div class="fli"${stTolto(f)}><span class="t">${stOra(f)}</span><span style="flex:1"><b>${esc(f.volo || f.attivita || "Attività")}</b>${stTag(f)}${f.destinazione ? " " + esc(f.destinazione) : ""}${f.partenza ? " · part. " + esc(f.partenza) : ""}${f.volo && f.attivita ? " · " + esc(f.attivita) : ""}${f.postazione ? " · " + esc(f.postazione) : ""}${f.gate ? " · <b>Gate " + esc(f.gate) + "</b>" : ""}${f.terminal ? " · " + esc(f.terminal) : ""}${f.note ? `<br><span class="muted">${esc(f.note)}</span>` : ""}</span><button class="mini" data-sttol="${esc(e.id)}|${fi}" style="text-decoration:none;opacity:1">${f.tolto ? "↩ Rimetti" : "❌ Tolto"}</button></div>`).join("")}
      ${e.note ? `<div class="muted" style="margin-top:4px">${esc(e.note)}</div>` : ""}</div>`).join("");
+  $("stlist").querySelectorAll("[data-sttol]").forEach(b => b.onclick = () => { const [id, fi] = b.dataset.sttol.split("|"), e = ST.list.find(x => x.id === id); if (!e || !e.voli[+fi]) return;
+    ST.draft = JSON.parse(JSON.stringify(e)); ST.img = null; const f = ST.draft.voli[+fi]; f.tolto = !f.tolto; if (f.tolto) f.toltoIl = new Date().toISOString(); else delete f.toltoIl; saveDraft().then(() => { try { renderStList(); } catch (x) {} }); });
   $("stlist").querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const e = ST.list.find(x => x.id === b.dataset.ed); ST.draft = JSON.parse(JSON.stringify(e)); if (!ST.draft.voli || !ST.draft.voli.length) ST.draft.voli = [{}]; ST.img = null; renderDraft(""); $("stedit").scrollIntoView({ behavior: "smooth" }); });
   let pend = null;
   $("stlist").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (pend === b.dataset.del) { delEntry(pend); } else { pend = b.dataset.del; b.textContent = "Conferma"; } });
