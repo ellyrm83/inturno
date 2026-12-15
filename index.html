@@ -3926,7 +3926,12 @@ function kchChiedi(perche) { if ($("kchbox")) return; const d = document.createE
   // password dimenticata: mando l'email per sceglierne una nuova; i dati di questo telefono restano, poi si conferma qui la nuova password
   $("kchdim").onclick = async () => { const msg = $("kchmsg"); try { const u = firebase.auth().currentUser; await firebase.auth().sendPasswordResetEmail(u.email); msg.innerHTML = `📧 Ti ho mandato un'email a <b>${esc(u.email)}</b>: apri il link, scegli una password nuova, poi torna qui e scrivila. Controlla anche nello spam.`; } catch (e) { msg.textContent = "Non riesco a mandare l'email adesso: riprova tra poco."; } };
   $("kchok").onclick = async () => { const pw = $("kchpw").value, msg = $("kchmsg"), bt = $("kchok"); if (!pw) return; bt.disabled = true; msg.textContent = "Controllo…";
-    try { const u = firebase.auth().currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw)); } catch (e) { const c = String(e && e.code || "");
+    // controllo la password con un accesso a parte, che non tocca quello in corso (funziona anche subito dopo il cambio password)
+    try { const u = firebase.auth().currentUser; let ok = false, err = null;
+      try { await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw)); ok = true; } catch (e1) { err = e1; }
+      if (!ok) { const a2 = firebase.apps.find(x => x.name === "verifica") || firebase.initializeApp(firebase.app().options, "verifica");
+        try { const r = await a2.auth().signInWithEmailAndPassword(u.email, pw); ok = !!(r && r.user && r.user.uid === u.uid); try { await a2.auth().signOut(); } catch (x) {} if (!ok) throw err; } catch (e2) { throw (String(e2 && e2.code || "").includes("wrong-password") || String(e2 && e2.code || "").includes("invalid") ? e2 : err || e2); } }
+    } catch (e) { const c = String(e && e.code || "");
       msg.innerHTML = /wrong-password|invalid-credential|invalid-login/.test(c) ? `Password non corretta per <b>${esc((firebase.auth().currentUser || {}).email || "")}</b>. Se l'hai appena cambiata, usa quella nuova; altrimenti tocca «Ho dimenticato la password».`
         : /too-many-requests/.test(c) ? "Troppi tentativi: aspetta qualche minuto e riprova."
         : /token-expired|user-mismatch|requires-recent-login|user-disabled|user-not-found/.test(c) ? "Dopo il cambio della password devi rientrare: vai in Impostazioni → Esci dall'account (i dati restano), poi entra con la password nuova. I dati si sbloccano da soli."

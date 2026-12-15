@@ -1,5 +1,5 @@
 // Service worker: l'app si apre anche senza rete (i dati si sincronizzano appena torna la connessione)
-const CACHE = "inturno-v258";
+const CACHE = "inturno-v259";
 // librerie pesanti con la versione nel nome (pdf.js): si scaricano una volta e restano, anche dopo gli aggiornamenti dell'app
 const LIB = "inturno-lib-1";
 const FILES = ["./", "index.html", "config.js", "adapter.js", "migra.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png", "privacy.html", "icon-180-natale.png", "icon-192-natale.png", "icon-512-natale.png"];
