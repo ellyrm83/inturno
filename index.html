@@ -3926,7 +3926,12 @@ function kchChiedi(perche) { if ($("kchbox")) return; const d = document.createE
   // password dimenticata: mando l'email per sceglierne una nuova; i dati di questo telefono restano, poi si conferma qui la nuova password
   $("kchdim").onclick = async () => { const msg = $("kchmsg"); try { const u = firebase.auth().currentUser; await firebase.auth().sendPasswordResetEmail(u.email); msg.innerHTML = `📧 Ti ho mandato un'email a <b>${esc(u.email)}</b>: apri il link, scegli una password nuova, poi torna qui e scrivila. Controlla anche nello spam.`; } catch (e) { msg.textContent = "Non riesco a mandare l'email adesso: riprova tra poco."; } };
   $("kchok").onclick = async () => { const pw = $("kchpw").value, msg = $("kchmsg"), bt = $("kchok"); if (!pw) return; bt.disabled = true; msg.textContent = "Controllo…";
-    try { const u = firebase.auth().currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw)); } catch (e) { msg.textContent = "Password non corretta."; bt.disabled = false; return; }
+    try { const u = firebase.auth().currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw)); } catch (e) { const c = String(e && e.code || "");
+      msg.innerHTML = /wrong-password|invalid-credential|invalid-login/.test(c) ? `Password non corretta per <b>${esc((firebase.auth().currentUser || {}).email || "")}</b>. Se l'hai appena cambiata, usa quella nuova; altrimenti tocca «Ho dimenticato la password».`
+        : /too-many-requests/.test(c) ? "Troppi tentativi: aspetta qualche minuto e riprova."
+        : /token-expired|user-mismatch|requires-recent-login|user-disabled|user-not-found/.test(c) ? "Dopo il cambio della password devi rientrare: vai in Impostazioni → Esci dall'account (i dati restano), poi entra con la password nuova. I dati si sbloccano da soli."
+        : /network/.test(c) ? "Non c'è connessione: riprova quando sei online." : "Non riuscito (" + esc(c || (e && e.message) || "errore") + "): riprova tra poco.";
+      bt.disabled = false; return; }
     try { const r = await kchSync(pw); if (r === "presa") { msg.textContent = "✓ Fatto: ricarico i tuoi dati…"; setTimeout(() => location.reload(), 800); }
       else if (r === "sbagliata") { msg.textContent = "I dati online sono stati protetti con una password diversa (forse quella di prima). Scrivi quella."; bt.disabled = false; }
       else { msg.textContent = "✓ Fatto."; setTimeout(kchFatto, 900); } } catch (e) { msg.textContent = "Non riuscito: riprova tra poco."; bt.disabled = false; } }; }
