@@ -1804,8 +1804,9 @@ async function inbBadge() { const l = await inbAll(); INB.n = l.filter(x => !x.l
 function apriGiorno(iso) { if (!iso || !P.name) return; const [y, mo, d] = iso.split("-").map(Number), i = S.months.findIndex(x => +x.year === y && +x.month === mo && findIn(x, P.name)); if (i < 0) { try { ntfToast("Il mese di quel giorno non è caricato."); } catch (e) {} return; }
   S.cur = i; showTab("me"); try { renderAll(); } catch (e) {} setTimeout(() => { const m = S.months[i], n = findIn(m, P.name); openOv(m, n, d - 1); const b = $("ovedit"); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }
 document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-apriday]"); if (!b || ev.target.closest("button,a,input")) return; apriGiorno(b.dataset.apriday); });
+function collDati(nm) { try { for (const [g, map] of CC.gdata) for (const [u, d] of map) if (u !== ST.uid && d && d.nome && (d.nome === nm || matchName(nm, d.nome))) return d; } catch (e) {} return null; }
 // statino di un collega dalla Home: orari, terminal, pausa e voli
-document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-collst]"); if (!b) return; const nm = b.dataset.collst, st = (window.__collSt && window.__collSt(nm)) || {}, dd = (window.__collD && window.__collD(nm)) || {};
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-collst]"); if (!b || ev.target.closest("summary,button,a,input")) return; const nm = b.dataset.collst, giorno = b.dataset.iso || isoDay(hDay()), dd = (window.__collD && window.__collD(nm)) || collDati(nm) || {}, st = (dd.statini && dd.statini[giorno]) || (!b.dataset.iso && window.__collSt && window.__collSt(nm)) || {};
   // i prossimi 7 giorni del collega
   let sett = ""; try { const g0 = hDay(); const righe = []; for (let k = 0; k < 7; k++) { const t = new Date(g0.getFullYear(), g0.getMonth(), g0.getDate() + k), iso2 = isoDay(t), inf = dayInfoFor(nm, t, dd.statini && dd.statini[iso2]);
       righe.push(`<tr style="border-top:1px solid var(--line,#eee)"><td style="padding:5px 0">${t.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" })}</td><td>${dayLine(inf && inf.c)}</td></tr>`); }
@@ -1817,7 +1818,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest && ev.tar
     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">👤 ${esc(nm)}</b><button class="mini" data-x>Chiudi</button></div>
     <p class="muted" style="margin:6px 0 10px">${esc([st.turno, st.inizio && st.fine ? st.inizio + "–" + st.fine : "", st.terminal ? "Terminal " + st.terminal : "", st.pausa ? "pausa " + st.pausa : ""].filter(Boolean).join(" · "))}</p>
     ${window.__collG ? `<div style="margin:2px 0 6px">${window.__collG(nm)}</div>` : ""}
-    ${!st.voli && !st.inizio ? `<p class="muted" style="font-size:13px">Nessuno statino condiviso per oggi.</p>` : voli.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr class="muted" style="text-align:left"><th>Orario</th><th>Attività</th><th>Volo</th><th>Gate</th></tr>${voli.map(v => `<tr style="border-top:1px solid var(--line,#eee)${v.tolto ? ";text-decoration:line-through;opacity:.55" : ""}"><td>${stOra(v)}${v.partenza ? `<br><span class="muted" style="font-size:12px">part. ${esc(v.partenza)}</span>` : ""}</td><td>${esc(v.attivita || "")}</td><td><b>${esc(v.volo || "")}</b>${stTag(v)}${v.dest ? `<br><span class="muted" style="font-size:12px">${esc(v.dest)}</span>` : ""}</td><td>${esc(v.gate || v.banco || "")}</td></tr>`).join("")}</table>` : `<p class="muted">Statino senza voli${window.__noStat ? " (vedi solo gli orari)" : ""}.</p>`}
+    ${!st.voli && !st.inizio ? `<p class="muted" style="font-size:13px">Nessuno statino condiviso per questo giorno. Se l'ha inserito, deve salvarlo con «Salva e condividi» e scegliere il gruppo.</p>` : voli.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr class="muted" style="text-align:left"><th>Orario</th><th>Attività</th><th>Volo</th><th>Gate</th></tr>${voli.map(v => `<tr style="border-top:1px solid var(--line,#eee)${v.tolto ? ";text-decoration:line-through;opacity:.55" : ""}"><td>${stOra(v)}${v.partenza ? `<br><span class="muted" style="font-size:12px">part. ${esc(v.partenza)}</span>` : ""}</td><td>${esc(v.attivita || "")}</td><td><b>${esc(v.volo || "")}</b>${stTag(v)}${v.dest ? `<br><span class="muted" style="font-size:12px">${esc(v.dest)}</span>` : ""}</td><td>${esc(v.gate || v.banco || "")}</td></tr>`).join("")}</table>` : `<p class="muted">Statino senza voli${window.__noStat ? " (vedi solo gli orari)" : ""}.</p>`}
     ${st.note ? `<p style="margin-top:10px">📝 ${esc(st.note)}</p>` : ""}${sett}</div>`;
   d.onclick = e => { if (e.target === d || e.target.closest("[data-x]")) d.remove(); }; document.body.appendChild(d); });
 // apertura da notifica: casella notifiche, oppure inviti (proprietaria)
@@ -1869,7 +1870,9 @@ function notifData(g, map) {
     ntfSend("📋 Statino condiviso", `${nm} ha condiviso ${days.length > 1 ? days.length + " statini" : "lo statino del " + new Date(days[0] + "T12:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" })} in "${gn}".`, "st-" + u); }
   if (NTF.seen.__turni !== false) {
     const t = []; for (const [u, d] of map) t.push([u, JSON.stringify((d && d.turni) || {}) + JSON.stringify((d && d.mods) || {})]);
-    const ch = ntfDiff("tu|" + g, t); ch.forEach(u => { const nm = ((map.get(u) || {}).nome) || "Qualcuno"; ntfSend("🗓️ Turni aggiornati", `${nm} ha aggiornato i turni in "${gn}".`, "tu-" + u); });
+    const ch = ntfDiff("tu|" + g, t); ch.forEach(u => { const d = map.get(u) || {}, nm = d.nome || "Qualcuno", diff = turniDiff(u, d.turni || {});
+      ntfSend("🗓️ " + nome1(nm) + " ha aggiornato i turni", diff ? `In "${gn}": ${diff}` : `${nm} ha aggiornato i turni in "${gn}".`, "tu-" + u); });
+    for (const [u, d] of map) turniDiffSalva(u, (d && d.turni) || {});
   }
 }
 
@@ -2741,6 +2744,15 @@ const PUSHQ = { last: (() => { try { return JSON.parse(localStorage.getItem("int
 // avviso alla proprietaria (anche ad app chiusa): non richiede che chi lo manda abbia le notifiche attive
 async function pushToOwner(t, b) { try { if (!PUSH.url) return; const o = await firebase.firestore().doc("config/owner").get(); const ow = o.exists && o.data().uid; if (!ow || ow === ST.uid) return; const tok = await pushToken(); if (!tok) return;
   await fetch(PUSH.url.replace(/\/$/, "") + "/send", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ to: [ow], tipo: "acc", msg: { t, b, apri: "inv" } }) }); } catch (e) {} }
+// cosa è cambiato nei turni di un collega rispetto all'ultima volta che li ho visti: «18 dic F30 → R1»
+function turniPrev() { try { return JSON.parse(localStorage.getItem("inturno.turniPrev") || "{}") || {}; } catch (e) { return {}; } }
+function turniDiffSalva(u, T) { const a = turniPrev(); a[u] = T; try { localStorage.setItem("inturno.turniPrev", JSON.stringify(a)); } catch (e) {} }
+function turniCod(x) { x = String(x || ""); if (!x) return "—"; const m = /^@(\d{1,2}(?::\d\d)?)-(\d{1,2}(?::\d\d)?)$/.exec(x); return m ? m[1] + "–" + m[2] : x; }
+function turniDiff(u, T) { const P0 = turniPrev()[u]; if (!P0) return ""; const out = [], oggi = isoDay(new Date());
+  for (const k of Object.keys(T)) { const a = P0[k] || [], b = T[k] || [], y = +String(k).slice(0, 4), mo = +String(k).slice(4, 6);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || "") === (b[i] || "")) continue; const dt = new Date(y, mo - 1, i + 1); if (isoDay(dt) < oggi) continue;
+      out.push(`${dt.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" })} ${turniCod(a[i])} → ${turniCod(b[i])}`); } }
+  if (!out.length) return ""; return out.slice(0, 6).join("; ") + (out.length > 6 ? ` e altri ${out.length - 6} giorni` : ""); }
 async function pushOwner(why) { try { const o = await firebase.firestore().doc("config/owner").get(); if (o.exists && o.data().uid) pushPing([o.data().uid], why); } catch (e) {} }
 async function pushPing(uids, why, sig, msg) {
   if (!pushReady() || !uids || !uids.length) return;
@@ -5033,7 +5045,9 @@ async function publishMine() {
     if (!want || !e2eKid(g)) { const cmp = COMP.share !== false && COMP.me ? COMP.me : "", js = "k" + JSON.stringify(chiavi) + cmp + e2eKid(g); if (CC.last[g] === js) continue; const encC = cmp && e2eKid(g) ? await e2eEnc(g, { compleanno: cmp }) : null; try { await ref.set(Object.assign({ nome: P.name || "", soloChiave: true, aggiornato: new Date().toISOString() }, encC ? { enc: encC } : {}, chiavi)); CC.last[g] = js; } catch (e) { console.warn("chiave", g, e); } continue; }
     if (want) { const pl = myPayload(g), js = JSON.stringify(pl) + JSON.stringify(chiavi) + e2eKid(g); if (CC.last[g] === js) continue;
       const enc = await e2eEnc(g, { turni: pl.turni, mods: pl.mods, statini: pl.statini, occupato: pl.occupato, compleanno: pl.compleanno || "" }); if (!enc) continue; const doc = Object.assign({ nome: pl.nome, enc }, chiavi);
-      try { await ref.set(Object.assign(doc, { aggiornato: new Date().toISOString() })); CC.last[g] = js; setTimeout(voliMatch, 800); if (Date.now() - (PUSHQ.st || 0) > 60000) pushPing(((CC.groups.get(g) || {}).membri || []), "dati:" + g, js.length + ":" + js.split("").reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 0)); } catch (e) { console.warn("pubblicazione", g, e); } }
+      const primaPl = CC.lastPl && CC.lastPl[g]; let quanti = 0; try { if (primaPl) for (const k of Object.keys(pl.turni)) { const a = primaPl[k] || [], b = pl.turni[k] || []; for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || "") !== (b[i] || "")) quanti++; } } catch (e) {}
+      try { await ref.set(Object.assign(doc, { aggiornato: new Date().toISOString() })); CC.last[g] = js; (CC.lastPl = CC.lastPl || {})[g] = pl.turni; setTimeout(voliMatch, 800);
+        if (Date.now() - (PUSHQ.st || 0) > 60000) pushPing(((CC.groups.get(g) || {}).membri || []), "dati:" + g, js.length + ":" + js.split("").reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 0), { t: "🗓️ " + nome1(P.name || "Un collega") + " ha aggiornato i turni", b: (quanti ? `${quanti} ${quanti === 1 ? "giorno cambiato" : "giorni cambiati"} in «${(CC.groups.get(g) || {}).nome || "gruppo"}»` : `In «${(CC.groups.get(g) || {}).nome || "gruppo"}»`) + ". Apri InTurno per vedere quali.", apri: "cc" }); } catch (e) { console.warn("pubblicazione", g, e); } }
     else if (CC.last[g] !== "off") { try { await ref.delete(); CC.last[g] = "off"; } catch (e) { console.warn("ritiro", g, e); } }
   }
 }
@@ -5144,7 +5158,7 @@ async function renderCC() {
         const pp = pause(p.st); let pi = "";
         if (!p.me && myP.length && pp.length) for (const a of myP) for (const b of pp) { const s0 = Math.max(a.s, b.s), e0 = Math.min(a.e, b.e); if (e0 > s0 && !pi) pi = `☕ Pausa insieme ${fmtHH(s0)}–${fmtHH(e0)}`; }
         const fl = p.guest ? `<div class="muted" style="font-size:12px">turni caricati da te</div>` : p.st && p.st.voli && p.st.voli.length ? `<details class="more"><summary>✈ ${p.st.voli.filter(v => v.volo).length} voli · statino${/^T[1-5]$/.test(p.st.terminal || "") ? " · Terminal " + p.st.terminal[1] : ""}${p.st.inizio && p.st.fine ? " · " + esc(p.st.inizio) + "–" + esc(p.st.fine) : ""}${p.st.pausa ? " · pausa " + esc(p.st.pausa) : ""}</summary>${p.st.voli.map(v => `<div class="fli"><span class="t">${esc(v.dalle || "")}${v.alle ? "–" + esc(v.alle) : ""}</span><span><b>${esc(v.volo || v.attivita || "Attività")}</b>${v.destinazione ? " " + esc(v.destinazione) : ""}${v.postazione ? " · banco " + esc(v.postazione) : ""}${v.gate ? " · gate " + esc(v.gate) : ""}${v.volo && v.attivita ? " · " + esc(v.attivita) : ""}</span></div>`).join("")}</details>` : `<div class="muted" style="font-size:12px">${p.me ? "Nessuno statino per questo giorno" : "Statino non ancora inserito"}</div>`;
-        return `<div class="who ${p.me ? "me" : ""}"><div class="ph"><b>${p.me ? "Tu" : esc(nome1(p.nome))}</b><span class="t">${hhmm(p.c.start)}–${hhmm(p.c.end)}${p.c.mod ? " ✎" : ""}</span></div>${o ? `<div class="pc ok">insieme a te per ${String(Math.round(o * 10) / 10).replace(".", ",")} h</div>` : ""}${pi ? `<div class="pc ok">${pi}</div>` : ""}${fl}</div>`;
+        return `<div class="who ${p.me ? "me" : ""}" ${!p.me && !p.guest ? `data-collst="${esc(p.nome)}" data-iso="${iso}" style="cursor:pointer"` : ""}><div class="ph"><b>${p.me ? "Tu" : esc(nome1(p.nome))}</b><span class="t">${hhmm(p.c.start)}–${hhmm(p.c.end)}${p.c.mod ? " ✎" : ""}</span></div>${o ? `<div class="pc ok">insieme a te per ${String(Math.round(o * 10) / 10).replace(".", ",")} h</div>` : ""}${pi ? `<div class="pc ok">${pi}</div>` : ""}${fl}</div>`;
       }).join("") : `<p class="muted">Nessuno del gruppo lavora in questo giorno.</p>`;
       if (off.length) h += `<p class="muted">Non in turno: ${off.map(p => `${p.me ? "tu" : esc(nome1(p.nome))} (${esc(p.c ? (p.c.kind === "riposo" ? "riposo" : p.c.kind === "ignoto" ? "turno non noto" : p.c.label || "—") : "turni non disponibili")})`).join(", ")}</p>`;
     }
