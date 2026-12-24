@@ -56,6 +56,14 @@
   };
   const avvia = () => (suHome ? wizardHome() : wizard());
 
+  // ---------- backup obbligatorio prima del trasloco ----------
+  async function salvaBackup(p1) { const o = await window.bkCollect(true);
+    try { const u = firebase.auth().currentUser; if (u) { o.au = u.toJSON(); o.auk = (window.INTURNO_FIREBASE || {}).apiKey || ""; } } catch (e) {}
+    const data = await window.bkEncrypt(o, p1); const dl = window.dlFallback();
+    await dl.save({ filename: `InTurno-trasloco-${new Date().toISOString().slice(0, 10)}.json`, data, mimeType: "application/json" });
+    try { localStorage.setItem("inturno.ultimoBackup", new Date().toISOString()); localStorage.setItem("inturno.mgBackup", new Date().toISOString()); } catch (e) {} }
+  const pwBox = () => `<div class="mgpw"><input type="text" id="mgp1" placeholder="Password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><input type="text" id="mgp2" placeholder="Ripeti la password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>`;
+
   // ---------- procedura guidata per chi usa l'icona sulla schermata Home ----------
   // Le app aggiunte alla Home hanno una memoria tutta loro: i dati passano con un file protetto da password,
   // e la nuova app va salvata di nuovo sulla schermata Home.
@@ -70,8 +78,8 @@
         <p>Poiché usi InTurno dall'<b>icona sulla schermata Home</b>, il trasloco si fa in 4 passi, e ti guido io:</p>
         <ol class="mgsteps"><li><b>Salvi i tuoi dati</b> in un file protetto da una password.</li><li><b>Apri la nuova InTurno</b> e la <b>salvi di nuovo sulla schermata Home</b>.</li><li>Dalla nuova icona <b>ricarichi il file</b> e <b>attivi le notifiche</b>.</li><li>Togli la vecchia icona.</li></ol>
         <p class="muted">Ci vogliono circa 3 minuti. Account e gruppi sono già online: si ritrovano entrando.</p>
-        <div class="mgbtns"><button class="btn ghost" data-x>Più tardi</button><button class="btn" data-n>Iniziamo</button></div>`);
-      ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-n]").onclick = s1t; };
+        <div class="mgbtns"><button class="btn" data-n>Iniziamo</button></div>`);
+      ov.querySelector("[data-n]").onclick = s1t; };
     const s1t = () => { step(2, sceltaTel() + `<div class="mgbtns"><button class="btn ghost" data-b>Indietro</button></div>`); ov.querySelector("[data-b]").onclick = s1; legaTel(ov, s2); };
     const s2 = () => { step(3, `<h3>1 · Salva i tuoi dati</h3>
         <p>Inventa adesso una password (almeno 6 caratteri) per proteggere il file: <b>la vedi mentre la scrivi</b>, così sei sicuro di cosa hai messo. Se il telefono propone una «password complessa», non usarla. <b>Non è quella del tuo account</b>: serve solo per il trasloco e <b>ti servirà tra un minuto</b> per riaprire il file nella nuova app.</p>
@@ -89,7 +97,7 @@
           try { const u = firebase.auth().currentUser; if (u) { o.au = u.toJSON(); o.auk = (window.INTURNO_FIREBASE || {}).apiKey || ""; } } catch (e) {}
           const data = await window.bkEncrypt(o, p1); const dl = window.dlFallback();
           await dl.save({ filename: `InTurno-trasloco-${new Date().toISOString().slice(0, 10)}.json`, data, mimeType: "application/json" });
-          salvato = true; try { localStorage.setItem("inturno.ultimoBackup", new Date().toISOString()); } catch (e) {} s3();
+          salvato = true; try { localStorage.setItem("inturno.ultimoBackup", new Date().toISOString()); localStorage.setItem("inturno.mgBackup", new Date().toISOString()); } catch (e) {} s3();
         } catch (e) { m(e && e.code === "declined" ? "Salvataggio annullato: tocca di nuovo il pulsante e scegli dove salvare il file." : "Non sono riuscita a creare il file: riprova."); } }; };
     const s3 = () => { step(4, `<h3>2 · Apri la nuova InTurno e salvala sulla Home</h3>
         <p class="mgok">✓ File salvato.</p>
@@ -123,32 +131,41 @@
   // ---------- procedura guidata a schermo intero (vecchio indirizzo) ----------
   function wizard() {
     const ov = document.createElement("div"); ov.className = "mgover"; document.body.appendChild(ov);
-    const dots = n => `<div class="mgdots">${[1, 2, 3, 4].map(i => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div>`;
+    const dots = n => `<div class="mgdots">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div>`;
     const step = (n, html) => { ov.innerHTML = `<div class="mgcard">${dots(n)}${html}</div>`; };
     const s1 = () => { step(1, `<h3>📦 Passa alla nuova InTurno</h3>
         <p>InTurno si sposta a un <b>nuovo indirizzo più sicuro</b>, visibile solo a chi è invitato.</p>
         <p>Questa procedura porta lì <b>tutto quello che è salvato su questo telefono</b>: griglie, modifiche, ferie, stipendio e buste, statini con le foto, chiavi di cifratura. Account e gruppi sono già online.</p>
-        <p class="muted">Ci vogliono un paio di minuti. I dati passano da una pagina all'altra dentro il tuo telefono, non da internet.</p>
-        <div class="mgbtns"><button class="btn ghost" data-x>Più tardi</button><button class="btn" data-n>Inizia</button></div>`);
-      ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-n]").onclick = s2; };
-    const s2 = () => { step(2, `<h3>Prima di partire</h3>
+        <p class="muted">Ci vogliono un paio di minuti. Prima salvi una <b>copia di sicurezza</b> dei tuoi dati, poi passano da una pagina all'altra dentro il tuo telefono, non da internet.</p>
+        <div class="mgbtns"><button class="btn" data-n>Inizia</button></div>`);
+      ov.querySelector("[data-n]").onclick = sb; };
+    const sb = () => { step(2, `<h3>1 · Salva una copia dei tuoi dati</h3>
+        <p>È <b>obbligatoria</b>: se qualcosa va storto nel passaggio, con questo file recuperi tutto. Inventa una password (almeno 6 caratteri) e <b>tienila a mente</b>. Non è quella del tuo account.</p>${pwBox()}
+        <p class="muted" style="font-size:12px">Quando tocchi il pulsante scegli <b>${iOS ? "Salva su File" : "Salva / Download"}</b> e poi <b>Salva</b>.</p><div class="mgmsg" id="mgm"></div>
+        <div class="mgbtns"><button class="btn ghost" data-b>Indietro</button><button class="btn" data-s>💾 Salva la copia</button></div>`);
+      const m = t => { const e = ov.querySelector("#mgm"); if (e) e.innerHTML = t; };
+      ov.querySelector("[data-b]").onclick = s1;
+      ov.querySelector("[data-s]").onclick = async () => { const p1 = ov.querySelector("#mgp1").value, p2 = ov.querySelector("#mgp2").value;
+        if (p1.length < 6) return m("Scegli una password di almeno 6 caratteri."); if (p1 !== p2) return m("Le due password non coincidono.");
+        m("Preparo il file…"); try { await salvaBackup(p1); s2(); } catch (e) { m(e && e.code === "declined" ? "Salvataggio annullato: tocca di nuovo il pulsante e scegli dove salvare il file." : "Non sono riuscita a creare il file: riprova."); } }; };
+    const s2 = () => { step(3, `<h3>2 · Passa alla nuova</h3><p class="mgok">✓ Copia salvata.</p>
         <ol class="mgsteps"><li>Quando tocchi <b>Avanti</b> si apre la nuova InTurno e ci <b>entri già con il tuo account</b>: non serve rimettere email e password.</li>
         <li>Se il telefono chiede di consentire una finestra, tocca <b>Consenti</b>.</li>
         <li>Non chiudere questa pagina finché non vedi <b>✓ Fatto</b>.</li></ol>
         <div class="mgbtns"><button class="btn ghost" data-b>Indietro</button><button class="btn" data-n>Avanti: apri il nuovo indirizzo</button></div>`);
-      ov.querySelector("[data-b]").onclick = s1; ov.querySelector("[data-n]").onclick = s3; };
-    const s3 = () => { step(3, `<h3>Trasferimento in corso</h3><p id="mgwmsg">Apro il nuovo indirizzo…</p><div class="mgspin"></div>
+      ov.querySelector("[data-b]").onclick = sb; ov.querySelector("[data-n]").onclick = s3; };
+    const s3 = () => { step(4, `<h3>Trasferimento in corso</h3><p id="mgwmsg">Apro il nuovo indirizzo…</p><div class="mgspin"></div>
         <p class="muted" style="font-size:12px">Se non succede niente dopo l'accesso, torna qui e tocca <b>Riprova</b>.</p>
-        <div class="mgbtns"><button class="btn ghost" data-r>Riprova</button><button class="btn ghost" data-x>Annulla</button></div>`);
+        <div class="mgbtns"><button class="btn ghost" data-b>Indietro</button><button class="btn ghost" data-r>Riprova</button></div>`);
       const msg = t => { const p = ov.querySelector("#mgwmsg"); if (p) p.innerHTML = t; };
-      ov.querySelector("[data-x]").onclick = () => ov.remove(); ov.querySelector("[data-r]").onclick = () => invia(msg, s4);
+      ov.querySelector("[data-b]").onclick = s2; ov.querySelector("[data-r]").onclick = () => invia(msg, s4);
       invia(msg, s4); };
-    const s4 = () => { step(4, `<h3>✓ Fatto!</h3>
+    const s4 = () => { step(5, `<h3>✓ Fatto!</h3>
         <p>I tuoi dati sono al nuovo indirizzo. Questa vecchia versione adesso <b>si chiude</b> e i dati vengono cancellati da qui, così restano solo nella nuova.</p>
         <p><b>Ultimo passo:</b> togli l'icona vecchia dalla schermata Home e aggiungi quella nuova (Condividi → Aggiungi alla schermata Home).</p>
         <div class="mgbtns"><button class="btn" data-n>Apri la nuova InTurno</button></div>`);
       ov.querySelector("[data-n]").onclick = () => { location.href = nuovoUrl + "/"; }; };
-    s1();
+    let bk = ""; try { bk = localStorage.getItem("inturno.mgBackup") || ""; } catch (e) {} if (bk) s2(); else s1();
   }
   window.mgWizard = wizard;
 
@@ -297,12 +314,12 @@
       o.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(30,20,15,.72);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)";
       o.innerHTML = `<div style="background:#fff;border-radius:22px;max-width:420px;width:100%;padding:24px 20px;text-align:center;box-shadow:0 12px 40px #0005;font-family:inherit">
         <div style="font-size:54px;line-height:1">📦</div><h2 style="margin:8px 0 6px;font-size:22px">InTurno ha cambiato casa</h2>
-        <p style="margin:0 0 14px;color:#5a504a;line-height:1.45">C'è la <b>nuova InTurno</b>, più sicura. Questa versione sta per essere chiusa.<br>Il passaggio dura <b>2 minuti</b> e porta con te <b>tutti i tuoi dati</b>: turni, modifiche, stipendio, statini.</p>
+        <p style="margin:0 0 14px;color:#5a504a;line-height:1.45">C'è la <b>nuova InTurno</b>, più sicura. Questa versione <b>è chiusa</b>: per continuare devi passare alla nuova.<br>Prima salvi una <b>copia di sicurezza</b> dei tuoi dati, poi il passaggio porta con te <b>tutto</b>: turni, modifiche, stipendio, statini. Dura 2 minuti.</p>
         <button type="button" data-mgv style="width:100%;font-size:18px;font-weight:700;padding:15px;border:0;border-radius:14px;background:#b3261e;color:#fff">Passa alla nuova InTurno</button>
         <p style="margin:12px 0 0;font-size:12px;color:#8a7f78">Hai bisogno di aiuto? Scrivi a Elisa.</p></div>`;
       o.querySelector("[data-mgv]").onclick = () => { o.remove(); avvia(); };
       document.body.appendChild(o); };
-    const dopo = () => setTimeout(obbl, 1500);
+    const dopo = () => setTimeout(obbl, 50);
     if (document.body) dopo(); else addEventListener("DOMContentLoaded", dopo);
     // ogni volta che si rientra nell'app, se il trasloco non è fatto, torna la schermata
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !document.querySelector(".mgover")) setTimeout(obbl, 800); });
