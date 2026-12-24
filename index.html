@@ -2692,7 +2692,7 @@ function statBind(root) { const d = root.querySelector("#statd"); if (!d) return
 // ================= OGGI / DOMANI (in cima alla pagina Turni) =================
 function myDayCode(dt) { if (!P.name) return null; const m = S.months.find(x => x.year === dt.getFullYear() && x.month === dt.getMonth() + 1); if (!m) return null; const n = findIn(m, P.name); if (!n) return null; return { m, c: codesOf(m, n)[dt.getDate() - 1] || null }; }
 // nome leggibile delle assenze (anche nella lista dei colleghi del giorno)
-function assNome(l) { const N = { MAL: "🤒 Malattia", INF: "🩹 Infortunio sul lavoro", "104": "♿ Permesso 104", CONG: "🍼 Congedo", DON: "🩸 Donazione sangue", PERM: "⏳ Permesso" }; return N[String(l || "").toUpperCase()] || l || "assente"; }
+function assNome(l) { const N = { MAL: "🤒 Malattia", INF: "🩹 Infortunio", "104": "♿ Permesso 104", CONG: "🍼 Congedo", DON: "🩸 Donazione sangue", PERM: "⏳ Permesso" }; return N[String(l || "").toUpperCase()] || l || "assente"; }
 const assTesto = l => assNome(l).replace(/^\S+ /, "");
 function dayLine(c) { if (!c) return `<span class="muted">turno non caricato</span>`; if (c.kind === "lavoro") return `<b>${hhmm(c.start)}–${hhmm(c.end)}</b>${c.label && !/^\d/.test(c.label) ? ` <span class="muted">${esc(String(c.label).replace(/\*$/, ""))}</span>` : ""}${c.pred ? " <span class=\"muted\">(previsto)</span>" : ""}`;
   return c.kind === "riposo" ? "🌿 Riposo" : c.kind === "ferie" ? "🏖️ Ferie" : c.kind === "assenza" ? esc(assNome(c.label)) : c.kind === "ignoto" ? `<span class="muted">—</span>` : esc(c.label || "—"); }
