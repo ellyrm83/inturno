@@ -1196,7 +1196,7 @@ function setMode(m, keepTab) {
 }
 document.querySelectorAll(".modesw [data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
 function showTab(t) {
-  try { const xp = $("xpanel"), pn = $("t-pan"); if (xp && pn) { if (t === "pan") pn.appendChild(xp); else if (xp.parentElement === pn && $("status")) $("status").after(xp); } } catch (e) {}
+  try { const xp = $("xpanel"), pn = $("t-pan"); if (xp && pn) { if (t === "pan") pn.appendChild(xp); else if (xp.parentElement === pn && $("status")) { xp.innerHTML = ""; delete xp.dataset.inbf; $("status").after(xp); } } } catch (e) {}
   if (t === "inv" && !window.__isOwner) t = "home";
   try { if (lkNeeded(t)) { lkAsk(t); return; } } catch (e) {}
   if (t === "stats") setTimeout(renderStat, 0);
