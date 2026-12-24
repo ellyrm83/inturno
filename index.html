@@ -1447,7 +1447,7 @@ function openOv(m, name, i, keep) {
   const d = new Date(m.year, m.month - 1, i + 1).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   S.ovOpen = { key: m.key, name, i, draft };
   const draw = () => {
-    box.innerHTML = `<div class="ovbox"><b style="text-transform:capitalize">${esc(d)}</b> ${(() => { const c = applyOv(orig, cur); const tipo = c.kind === "lavoro" ? "Lavoro" : c.kind === "riposo" ? "Riposo " + (c.label || "") : c.kind === "ferie" ? "Ferie" : c.kind === "assenza" ? c.label : c.kind === "off" ? "OFF" : c.kind === "altro" ? "Codice non riconosciuto" : "Da definire";
+    box.innerHTML = `<div class="ovbox"><b style="text-transform:capitalize">${esc(d)}</b> ${(() => { const c = applyOv(orig, cur); const tipo = c.kind === "lavoro" ? "Lavoro" : c.kind === "riposo" ? "Riposo " + (c.label || "") : c.kind === "ferie" ? "Ferie" : c.kind === "assenza" ? assTesto(c.label) : c.kind === "off" ? "OFF" : c.kind === "altro" ? "Codice non riconosciuto" : "Da definire";
         const stato = cur ? "Modificato" : orig.pred ? "Previsto" : (orig.kind === "vuoto" || orig.kind === "ignoto") ? "Da definire" : "Confermato"; const raw = (m.people.get(name) || [])[i] || "";
         return `<div class="detail"><span>Tipo: <b>${esc(tipo)}</b></span>${c.kind === "lavoro" ? `<span>Orario: <b>${hhmm(c.start)}–${hhmm(c.end)}</b></span><span>Durata: <b>${String(Math.round(c.hours * 100) / 100).replace(".", ",")} h</b></span>` : ""}<span>Codice originale: <b>${esc(raw && raw[0] !== "@" && raw !== "?" ? raw.replace("~", "") : "—")}</b></span><span>Stato: <b>${stato}</b></span>${cur && shortC(orig) && shortC(orig) !== shortC(c) ? `<span>ISO (al posto di): <b>${esc(shortC(orig))}</b></span>` : ""}</div>`; })()}
       ${P.name && matchName(P.name, name) ? crAttesaHtml(isoOf(m, i)) : ""}
@@ -1570,7 +1570,7 @@ function calFeedIcs() { const pad = n => String(n).padStart(2, "0"), oggi = new 
       if (c.pred) det.push("Previsto dallo schema a rotazione");
       const nota = det.filter((x, k, a) => a.indexOf(x) === k).join("\n"), g0 = `${y}${pad(mo)}${pad(d)}`, g1d = new Date(y, mo - 1, d + 1), g1 = `${g1d.getFullYear()}${pad(g1d.getMonth() + 1)}${pad(g1d.getDate())}`;
       if (c.kind === "lavoro" && c.start != null) ev(iso + "-giorno", `${o ? "🔄 " : ""}Turno ${/^\d\d:\d\d$/.test(c.label) ? "" : c.label + " "}${hhmm(c.start)}–${hhmm(c.end)}`.replace(/\s+/g, " "), dt(y, mo, d, c.start), dt(y, mo, d, c.end), nota);
-      else if (c.kind === "riposo" || c.kind === "ferie" || c.kind === "assenza") ev(iso + "-giorno", c.kind === "riposo" ? `Riposo ${c.label || ""}${c.pred ? " (previsto)" : ""}`.trim() : c.kind === "ferie" ? `Ferie${c.pred ? " (previste)" : ""}` : (c.label || "Assenza"), g0, g1, nota, true); }); }
+      else if (c.kind === "riposo" || c.kind === "ferie" || c.kind === "assenza") ev(iso + "-giorno", c.kind === "riposo" ? `Riposo ${c.label || ""}${c.pred ? " (previsto)" : ""}`.trim() : c.kind === "ferie" ? `Ferie${c.pred ? " (previste)" : ""}` : (c.label ? assTesto(c.label) : "Assenza"), g0, g1, nota, true); }); }
   try { for (const e of allEvents()) { if (!e.data || e.data < da + "-01" && e.data.slice(0, 7) < `${prima.getFullYear()}-${pad(prima.getMonth() + 1)}`) continue; const [y, mo, d] = e.data.split("-").map(Number), tit = String(e.titolo || "Uscita"), id = (e.id || tit).toString().replace(/[^A-Za-z0-9]/g, "").slice(0, 24);
       const ok = /^\d{1,2}:\d{2}$/.test(e.ora || ""), nota = e.priv ? "" : "Con " + (e.gname || "il gruppo");
       if (ok) { const h = tHm(e.ora); ev(`${e.data}-u-${id}`, tit, dt(y, mo, d, h), dt(y, mo, d, h + 2.5), nota); } else { const f = new Date(y, mo - 1, d + Math.max(1, e.giorni || 1)); ev(`${e.data}-u-${id}`, tit, `${y}${pad(mo)}${pad(d)}`, `${f.getFullYear()}${pad(f.getMonth() + 1)}${pad(f.getDate())}`, nota, true); } } } catch (e) {}
@@ -1630,7 +1630,7 @@ function bindCalExport(root, m0, name0) {
           row = [tit, gD(y, mo, d), gT(c.start), gD(end.getFullYear(), end.getMonth() + 1, end.getDate()), gT(c.end), "False", nightH(c) ? `Notturno ${String(Math.round(nightH(c) * 10) / 10).replace(".", ",")} h` : "", "True"];
         } else if ((what === "riposi" || what === "tutto") && (c.kind === "riposo" || (inclF && (c.kind === "ferie" || c.kind === "assenza")))) {
           if (c.pred && !inclP) return;
-          const tit = c.kind === "riposo" ? `Riposo ${c.label || ""}${c.pred ? " (previsto)" : ""}`.trim() : c.kind === "ferie" ? `Ferie${c.pred ? " (previste)" : ""}` : c.label;
+          const tit = c.kind === "riposo" ? `Riposo ${c.label || ""}${c.pred ? " (previsto)" : ""}`.trim() : c.kind === "ferie" ? `Ferie${c.pred ? " (previste)" : ""}` : assTesto(c.label);
           key = `${iso}|R|${tit}`;
           row = [tit, gD(y, mo, d), "", gD(y, mo, d), "", "True", "", "True"];
         }
@@ -2692,8 +2692,8 @@ function statBind(root) { const d = root.querySelector("#statd"); if (!d) return
 // ================= OGGI / DOMANI (in cima alla pagina Turni) =================
 function myDayCode(dt) { if (!P.name) return null; const m = S.months.find(x => x.year === dt.getFullYear() && x.month === dt.getMonth() + 1); if (!m) return null; const n = findIn(m, P.name); if (!n) return null; return { m, c: codesOf(m, n)[dt.getDate() - 1] || null }; }
 // nome leggibile delle assenze (anche nella lista dei colleghi del giorno)
-const ASS_NOMI = { MAL: "🤒 Malattia", INF: "🩹 Infortunio", "104": "♿ 104", CONG: "🍼 Congedo", DON: "🩸 Donazione", PERM: "⏳ Permesso" };
-const assNome = l => ASS_NOMI[String(l || "").toUpperCase()] || l || "assente";
+function assNome(l) { const N = { MAL: "🤒 Malattia", INF: "🩹 Infortunio sul lavoro", "104": "♿ Permesso 104", CONG: "🍼 Congedo", DON: "🩸 Donazione sangue", PERM: "⏳ Permesso" }; return N[String(l || "").toUpperCase()] || l || "assente"; }
+const assTesto = l => assNome(l).replace(/^\S+ /, "");
 function dayLine(c) { if (!c) return `<span class="muted">turno non caricato</span>`; if (c.kind === "lavoro") return `<b>${hhmm(c.start)}–${hhmm(c.end)}</b>${c.label && !/^\d/.test(c.label) ? ` <span class="muted">${esc(String(c.label).replace(/\*$/, ""))}</span>` : ""}${c.pred ? " <span class=\"muted\">(previsto)</span>" : ""}`;
   return c.kind === "riposo" ? "🌿 Riposo" : c.kind === "ferie" ? "🏖️ Ferie" : c.kind === "assenza" ? esc(assNome(c.label)) : c.kind === "ignoto" ? `<span class="muted">—</span>` : esc(c.label || "—"); }
 function stNextAct(st, hm) {
@@ -5257,7 +5257,7 @@ async function renderCC() {
         const fl = p.guest ? `<div class="muted" style="font-size:12px">turni caricati da te</div>` : p.st && p.st.voli && p.st.voli.length ? `<details class="more"><summary>✈ ${p.st.voli.filter(v => v.volo).length} voli · statino${/^T[1-5]$/.test(p.st.terminal || "") ? " · Terminal " + p.st.terminal[1] : ""}${p.st.inizio && p.st.fine ? " · " + esc(p.st.inizio) + "–" + esc(p.st.fine) : ""}${p.st.pausa ? " · pausa " + esc(p.st.pausa) : ""}</summary>${p.st.voli.map(v => `<div class="fli"><span class="t">${esc(v.dalle || "")}${v.alle ? "–" + esc(v.alle) : ""}</span><span><b>${esc(v.volo || v.attivita || "Attività")}</b>${v.destinazione ? " " + esc(v.destinazione) : ""}${v.postazione ? " · banco " + esc(v.postazione) : ""}${v.gate ? " · gate " + esc(v.gate) : ""}${v.volo && v.attivita ? " · " + esc(v.attivita) : ""}</span></div>`).join("")}</details>` : `<div class="muted" style="font-size:12px">${p.me ? "Nessuno statino per questo giorno" : "Statino non ancora inserito"}</div>`;
         return `<div class="who ${p.me ? "me" : ""}" ${!p.me && !p.guest ? `data-collst="${esc(p.nome)}" data-iso="${iso}" style="cursor:pointer"` : ""}><div class="ph"><b>${p.me ? "Tu" : esc(nome1(p.nome))}</b><span class="t">${hhmm(p.c.start)}–${hhmm(p.c.end)}${p.c.mod ? " ✎" : ""}</span></div>${o ? `<div class="pc ok">insieme a te per ${String(Math.round(o * 10) / 10).replace(".", ",")} h</div>` : ""}${pi ? `<div class="pc ok">${pi}</div>` : ""}${fl}</div>`;
       }).join("") : `<p class="muted">Nessuno del gruppo lavora in questo giorno.</p>`;
-      if (off.length) h += `<p class="muted">Non in turno: ${off.map(p => `${p.me ? "tu" : esc(nome1(p.nome))} (${esc(p.c ? (p.c.kind === "riposo" ? "riposo" : p.c.kind === "ignoto" ? "turno non noto" : p.c.kind === "assenza" ? assNome(p.c.label).replace(/^\S+ /, "").toLowerCase() : p.c.kind === "ferie" ? "ferie" : p.c.label || "—") : "turni non disponibili")})`).join(", ")}</p>`;
+      if (off.length) h += `<p class="muted">Non in turno: ${off.map(p => `${p.me ? "tu" : esc(nome1(p.nome))} (${esc(p.c ? (p.c.kind === "riposo" ? "riposo" : p.c.kind === "ignoto" ? "turno non noto" : p.c.kind === "assenza" ? assTesto(p.c.label).toLowerCase() : p.c.kind === "ferie" ? "ferie" : p.c.label || "—") : "turni non disponibili")})`).join(", ")}</p>`;
     }
     // gestione gruppo selezionato
     if (CC.sel !== "tutti" && CC.groups.has(CC.sel)) {
