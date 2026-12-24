@@ -754,7 +754,7 @@ function decode(code) {
     if ((RU.riposi || []).map(x => String(x).toUpperCase()).includes(c)) return { kind: "riposo", label: c };
   }
   if (c === "R1~" || c === "R2~") return { kind: "riposo", label: c.slice(0, 2), pred: true };
-  if (["MAL", "104", "CONG", "DON", "PERM"].includes(c)) return { kind: "assenza", label: c };
+  if (["MAL", "INF", "ASS", "104", "CONG", "DON", "PERM"].includes(c)) return { kind: "assenza", label: c };
   if (c === "R1" || c === "R2") return { kind: "riposo", label: c };
   if (c === "FER") return { kind: "ferie", label: "Ferie" };
   if (c === "FEST") return { kind: "ferie", label: "Fest." };
@@ -1266,6 +1266,7 @@ const OVT = {
   variazione: { label: "⏱️ Variazione orario" },
   permesso: { label: "⏳ Permesso (ore)" },
   malattia: { label: "🤒 Malattia", code: "MAL" },
+  infortunio: { label: "🩹 Infortunio sul lavoro", code: "INF" },
   l104: { label: "♿ 104", code: "104" },
   congedo: { label: "🍼 Congedo", code: "CONG" },
   donazione: { label: "🩸 Donazione sangue", code: "DON" },
@@ -1276,7 +1277,7 @@ const ovKey = (m, name, i) => m.month ? isoOf(m, i) + "|" + name : null;
 const tH = t => { if (!t) return null; const [h, mi] = t.split(":").map(Number); return isNaN(h) ? null : h + (mi || 0) / 60; };
 function nightOf(start, end) { const ov = (a, b) => Math.max(0, Math.min(end, b) - Math.max(start, a)); return ov(0, 8) + ov(20, 32); }
 // ---- più modifiche sullo stesso giorno: storico completo, e un'assenza (malattia, 104, congedo, donazione, ferie) vince sempre su variazioni e cambi ----
-const OV_ASS = ["malattia", "l104", "congedo", "donazione", "ferie"];
+const OV_ASS = ["malattia", "infortunio", "l104", "congedo", "donazione", "ferie"];
 function ovPut(k, o) {
   const prev = OV[k], nuovo = Object.assign({}, o, { quando: o.quando || new Date().toISOString() }); delete nuovo.storia;
   const storia = prev ? (prev.storia || []).concat([Object.assign({}, prev, { storia: undefined })]).map(x => { const y = Object.assign({}, x); delete y.storia; return y; }) : [];
@@ -1864,7 +1865,7 @@ function inbDb() { return INB.db || (INB.db = new Promise((ok, ko) => { const r 
 async function inbTx(mode, fn) { const db = await inbDb(); return new Promise((ok, ko) => { const tx = db.transaction("n", mode), st = tx.objectStore("n"); let out; Promise.resolve(fn(st)).then(v => out = v); tx.oncomplete = () => ok(out); tx.onerror = () => ko(tx.error); }); }
 const inbReq = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
 async function inbAll() { try { const l = await inbTx("readonly", st => inbReq(st.getAll())); return (l || []).sort((a, b) => b.quando - a.quando); } catch (e) { return []; } }
-async function inbAdd(t, b, fonte, apri) { try { await inbTx("readwrite", st => { st.add({ apri: apri || "", t: String(t || "InTurno").slice(0, 120), b: String(b || "").slice(0, 300), quando: Date.now(), letto: false, fonte: fonte || "app" }); }); const l = await inbAll(); if (l.length > 300) await inbTx("readwrite", st => { l.slice(300).forEach(x => st.delete(x.id)); }); } catch (e) {} inbBadge(); }
+async function inbAdd(t, b, fonte, apri) { try { const prima = await inbAll(); if (prima.some(x => x.t === String(t || "InTurno").slice(0, 120) && x.b === String(b || "").slice(0, 300) && Date.now() - x.quando < 6e5)) return; await inbTx("readwrite", st => { st.add({ apri: apri || "", t: String(t || "InTurno").slice(0, 120), b: String(b || "").slice(0, 300), quando: Date.now(), letto: false, fonte: fonte || "app" }); }); const l = await inbAll(); if (l.length > 300) await inbTx("readwrite", st => { l.slice(300).forEach(x => st.delete(x.id)); }); } catch (e) {} inbBadge(); }
 async function inbSegna(ids, letto) { try { const set = new Set(ids), l = (await inbAll()).filter(x => set.has(x.id)); await inbTx("readwrite", st => { l.forEach(x => { x.letto = letto; st.put(x); }); }); } catch (e) {} inbBadge(); }
 async function inbSvuota() { try { await inbTx("readwrite", st => { st.clear(); }); } catch (e) {} inbBadge(); }
 async function inbBadge() { const l = await inbAll(); INB.n = l.filter(x => !x.letto).length; document.querySelectorAll("[data-inbn]").forEach(e => { e.textContent = INB.n ? String(INB.n) : ""; e.classList.toggle("hidden", !INB.n); });
@@ -1899,7 +1900,11 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const inbQuando = ms => { const d = new Date(ms), oggi = new Date(), ieri = new Date(Date.now() - 864e5), hm = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   return d.toDateString() === oggi.toDateString() ? "oggi " + hm : d.toDateString() === ieri.toDateString() ? "ieri " + hm : d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " " + hm; };
 function inbDove(x) { const t = (x.t || "") + " " + (x.b || ""); if (x.apri === "inv" || (window.__isOwner && /richiesta di accesso|nuova persona|aperto l'invito|chiede di entrare/i.test(t))) return window.__isOwner ? "inv" : "";
-  if (x.apri === "cc" || /gruppo/i.test(x.t || "")) return "cc"; return ""; }
+  if (/statino condiviso/i.test(x.t || "")) return "st"; if (x.apri === "cc" || /gruppo/i.test(x.t || "")) return "cc"; return ""; }
+// dalla notifica «Statino condiviso»: nome del collega e giorno
+function inbStatino(x) { const b = String(x.b || ""), nm = (/^(.+?) ha condiviso/.exec(b) || [])[1] || ""; let iso = "";
+  const d = /statino del \S+ (\d{1,2}) (gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)/i.exec(b); if (d) { const mi = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"].indexOf(d[2].toLowerCase()), q = new Date(x.quando || Date.now()); let y = q.getFullYear(); if (mi > q.getMonth() + 1) y--; iso = `${y}-${String(mi + 1).padStart(2, "0")}-${String(+d[1]).padStart(2, "0")}`; }
+  const el = document.createElement("div"); el.dataset.collst = nm.trim(); if (iso) el.dataset.iso = iso; el.style.display = "none"; document.body.appendChild(el); el.click(); el.remove(); }
 async function inbPanel(filtro) {
   const box = $("xpanel"); if (!box) return; filtro = filtro || box.dataset.inbf || "tutte"; box.dataset.inbf = filtro;
   const tutte = await inbAll(), l = filtro === "nonlette" ? tutte.filter(x => !x.letto) : tutte, nl = tutte.filter(x => !x.letto).length;
@@ -1911,7 +1916,7 @@ async function inbPanel(filtro) {
   box.querySelectorAll("[data-inbf]").forEach(b => b.onclick = () => inbPanel(b.dataset.inbf));
   // toccare una notifica la segna come letta e apre quello di cui parla (richieste di accesso e inviti → Inviti e persone; gruppi → Gruppi)
   box.querySelectorAll("[data-inb]").forEach(b => b.onclick = async () => { const id = +b.dataset.inb, x = tutte.find(y => y.id === id); if (!x) return; const dove = inbDove(x);
-    if (dove) { await inbSegna([id], true); try { inbBadge(); } catch (e) {} if (dove === "inv") showTab("inv"); else if (dove === "cc") { const tb = document.querySelector('.tab[data-t="cc"]'); if (tb) tb.click(); else showTab("cc"); } return; }
+    if (dove) { await inbSegna([id], true); try { inbBadge(); } catch (e) {} if (dove === "st") { inbPanel(); inbStatino(x); return; } if (dove === "inv") showTab("inv"); else if (dove === "cc") { const tb = document.querySelector('.tab[data-t="cc"]'); if (tb) tb.click(); else showTab("cc"); } return; }
     await inbSegna([id], !x.letto); inbPanel(); });
   if ($("inball")) $("inball").onclick = async () => { await inbSegna(tutte.filter(x => !x.letto).map(x => x.id), true); inbPanel(); };
   if ($("inbclr")) $("inbclr").onclick = async e => { const b = e.currentTarget; if (!b.dataset.c) { b.dataset.c = 1; b.textContent = "Confermi? Tocca di nuovo"; return; } await inbSvuota(); inbPanel(); };
@@ -2686,8 +2691,11 @@ function statBind(root) { const d = root.querySelector("#statd"); if (!d) return
 
 // ================= OGGI / DOMANI (in cima alla pagina Turni) =================
 function myDayCode(dt) { if (!P.name) return null; const m = S.months.find(x => x.year === dt.getFullYear() && x.month === dt.getMonth() + 1); if (!m) return null; const n = findIn(m, P.name); if (!n) return null; return { m, c: codesOf(m, n)[dt.getDate() - 1] || null }; }
+// nome leggibile delle assenze (anche nella lista dei colleghi del giorno)
+const ASS_NOMI = { MAL: "🤒 Malattia", INF: "🩹 Infortunio", "104": "♿ 104", CONG: "🍼 Congedo", DON: "🩸 Donazione", PERM: "⏳ Permesso" };
+const assNome = l => ASS_NOMI[String(l || "").toUpperCase()] || l || "assente";
 function dayLine(c) { if (!c) return `<span class="muted">turno non caricato</span>`; if (c.kind === "lavoro") return `<b>${hhmm(c.start)}–${hhmm(c.end)}</b>${c.label && !/^\d/.test(c.label) ? ` <span class="muted">${esc(String(c.label).replace(/\*$/, ""))}</span>` : ""}${c.pred ? " <span class=\"muted\">(previsto)</span>" : ""}`;
-  return c.kind === "riposo" ? "🌿 Riposo" : c.kind === "ferie" ? "🏖️ Ferie" : c.kind === "assenza" ? esc(c.label) : c.kind === "ignoto" ? `<span class="muted">—</span>` : esc(c.label || "—"); }
+  return c.kind === "riposo" ? "🌿 Riposo" : c.kind === "ferie" ? "🏖️ Ferie" : c.kind === "assenza" ? esc(assNome(c.label)) : c.kind === "ignoto" ? `<span class="muted">—</span>` : esc(c.label || "—"); }
 function stNextAct(st, hm) {
   if (!st) return null; const vs = (st.voli || []).filter(v => v && !v.tolto && (v.dalle || v.partenza)).sort((a, b) => String(a.dalle || a.partenza).localeCompare(String(b.dalle || b.partenza)));
   return vs.find(v => String(v.alle || v.dalle || v.partenza) >= hm) || null;
@@ -3183,6 +3191,7 @@ const BP_VOCI = [
   [/CASSA|MANEGGIO/, "variabile", "Indennità di cassa: per chi maneggia denaro."],
   [/(^|[^A-Z])IND(\.|ENNIT|\b)/, "variabile", "Indennità prevista dal contratto o da accordi aziendali."],
   [/L\.?\s?104|PER\.?\s?MENS\.?\s?FAM/, "assenze", "Permessi Legge 104: li paga l'INPS e l'azienda li anticipa. Le due righe con lo stesso importo si annullano: non cambiano il netto."],
+  [/INFORT|INAIL/, "assenze", "Giorni di infortunio sul lavoro. Dal giorno dopo l'infortunio paga l'INAIL (60% fino al 90° giorno, poi 75%), anticipata in busta dall'azienda; il giorno dell'infortunio è pagato per intero dall'azienda."],
   [/MALATT/, "assenze", "Giorni di malattia del mese. La paga di quei giorni la anticipa l'azienda per conto dell'INPS (più l'eventuale integrazione)."],
   [/FERIE/, "assenze", "Ferie godute nel mese (pagate come giorni normali)."],
   [/PERMESS|\bROL\b|EX FEST/, "assenze", "Permessi usati nel mese (ROL, ex festività o altri)."],
@@ -3838,6 +3847,7 @@ const FAQ = [
   { c: "ferie", q: "Posso fare lo scrutatore alle elezioni?", a: `Sì: i giorni ai seggi sono pagati o recuperati con riposi compensativi, con l'attestato del presidente di seggio.`, f: "Legge 69/1992", k: "elezioni seggio scrutatore presidente" },
   // --- malattia
   { c: "malattia", q: "Cosa faccio quando sono malata/o?", a: `Avvisa subito l'azienda (come prevede il regolamento) e fatti fare dal medico il <b>certificato telematico</b>; comunica il numero di protocollo se richiesto.`, f: "Legge", k: "malattia certificato avvisare medico" },
+  { c: "malattia", q: "Cosa faccio se mi faccio male al lavoro (infortunio)?", a: `Avvisa <b>subito</b> il tuo responsabile, anche se ti sembra una cosa da poco, e vai al pronto soccorso o dal medico: il <b>certificato di infortunio</b> lo manda il medico all'INAIL. L'azienda deve fare la denuncia all'INAIL entro 2 giorni da quando riceve il certificato. Il giorno dell'infortunio è pagato per intero dall'azienda; dal giorno dopo paga l'INAIL (60% fino al 90° giorno, poi 75%), anticipata in busta. I giorni di infortunio <b>non</b> contano nel comporto della malattia. Segnalo nel calendario con «🩹 Infortunio sul lavoro»: i colleghi del gruppo lo vedono nella lista del giorno.`, f: "Legge (DPR 1124/1965, INAIL); eventuale integrazione nella Sezione Handlers", k: "infortunio inail incidente lavoro farsi male ferita caduta denuncia certificato" },
   { c: "malattia", q: "Chi mi paga quando sono malata/o?", a: `Dal 4° giorno l'INPS (tramite la busta): 50% fino al 20° giorno, 66,66% dal 21° al 180°. I primi 3 giorni (carenza) e l'eventuale integrazione fino alla paga piena sono a carico dell'azienda secondo il contratto: le percentuali esatte sono nella Sezione Handlers.`, f: "INPS; Sezione Handlers", k: "malattia retribuzione inps percentuale carenza" },
   { c: "malattia", q: "Cos'è il comporto?", a: `Il numero massimo di giorni di malattia in cui il posto è garantito. La durata è nella Sezione Handlers: carica il testo del contratto e cerca "comporto".`, f: "Sezione Handlers", k: "comporto licenziamento malattia lunga" },
   { c: "malattia", q: "Quali sono le fasce della visita fiscale?", a: `Dalle <b>10 alle 12</b> e dalle <b>17 alle 19</b>, tutti i giorni compresi festivi. Se non sei a casa senza giustificato motivo perdi l'indennità.`, f: "Legge", k: "visita fiscale reperibilità fasce" },
@@ -5247,7 +5257,7 @@ async function renderCC() {
         const fl = p.guest ? `<div class="muted" style="font-size:12px">turni caricati da te</div>` : p.st && p.st.voli && p.st.voli.length ? `<details class="more"><summary>✈ ${p.st.voli.filter(v => v.volo).length} voli · statino${/^T[1-5]$/.test(p.st.terminal || "") ? " · Terminal " + p.st.terminal[1] : ""}${p.st.inizio && p.st.fine ? " · " + esc(p.st.inizio) + "–" + esc(p.st.fine) : ""}${p.st.pausa ? " · pausa " + esc(p.st.pausa) : ""}</summary>${p.st.voli.map(v => `<div class="fli"><span class="t">${esc(v.dalle || "")}${v.alle ? "–" + esc(v.alle) : ""}</span><span><b>${esc(v.volo || v.attivita || "Attività")}</b>${v.destinazione ? " " + esc(v.destinazione) : ""}${v.postazione ? " · banco " + esc(v.postazione) : ""}${v.gate ? " · gate " + esc(v.gate) : ""}${v.volo && v.attivita ? " · " + esc(v.attivita) : ""}</span></div>`).join("")}</details>` : `<div class="muted" style="font-size:12px">${p.me ? "Nessuno statino per questo giorno" : "Statino non ancora inserito"}</div>`;
         return `<div class="who ${p.me ? "me" : ""}" ${!p.me && !p.guest ? `data-collst="${esc(p.nome)}" data-iso="${iso}" style="cursor:pointer"` : ""}><div class="ph"><b>${p.me ? "Tu" : esc(nome1(p.nome))}</b><span class="t">${hhmm(p.c.start)}–${hhmm(p.c.end)}${p.c.mod ? " ✎" : ""}</span></div>${o ? `<div class="pc ok">insieme a te per ${String(Math.round(o * 10) / 10).replace(".", ",")} h</div>` : ""}${pi ? `<div class="pc ok">${pi}</div>` : ""}${fl}</div>`;
       }).join("") : `<p class="muted">Nessuno del gruppo lavora in questo giorno.</p>`;
-      if (off.length) h += `<p class="muted">Non in turno: ${off.map(p => `${p.me ? "tu" : esc(nome1(p.nome))} (${esc(p.c ? (p.c.kind === "riposo" ? "riposo" : p.c.kind === "ignoto" ? "turno non noto" : p.c.label || "—") : "turni non disponibili")})`).join(", ")}</p>`;
+      if (off.length) h += `<p class="muted">Non in turno: ${off.map(p => `${p.me ? "tu" : esc(nome1(p.nome))} (${esc(p.c ? (p.c.kind === "riposo" ? "riposo" : p.c.kind === "ignoto" ? "turno non noto" : p.c.kind === "assenza" ? assNome(p.c.label).replace(/^\S+ /, "").toLowerCase() : p.c.kind === "ferie" ? "ferie" : p.c.label || "—") : "turni non disponibili")})`).join(", ")}</p>`;
     }
     // gestione gruppo selezionato
     if (CC.sel !== "tutti" && CC.groups.has(CC.sel)) {
@@ -6403,7 +6413,7 @@ async function pagDaFile(f, say) { say = say || (() => {}); let txt = "";
   else { say("Leggo la tabella sul telefono…"); try { txt = await ocrLocal(await pagSenzaRighe(f), p => say(`Leggo la tabella… ${p}%`)); } catch (e) { txt = ""; }
     if (Object.keys(pagParse(txt)).length < 6) { try { txt += "\n" + await ocrLocal(f, p => say(`Rileggo… ${p}%`)); } catch (e) {} } }
   const r = pagParse(txt); return { date: r, n: Object.keys(r).length, pagamenti: /pagament/i.test(txt) }; }
-window.__pagDaFile = (f, say) => pagDaFile(f, say); window.__ocrStrip = (f, say) => ocrStrip(f, say); window.__calFeedIcs = () => calFeedIcs(); // per le prove
+window.__inbAdd = (t, b) => inbAdd(t, b, "app"); window.__inbPanel = () => inbPanel(); window.__pagDaFile = (f, say) => pagDaFile(f, say); window.__ocrStrip = (f, say) => ocrStrip(f, say); window.__calFeedIcs = () => calFeedIcs(); // per le prove
 function pagSalva(date) { salLoad(); SAL.datePag = Object.assign({}, SAL.datePag || {}, date); salSave(); }
 // riquadro: le date dell'anno, da controllare e correggere a mano
 function pagHtml(anno) { const D = SAL.datePag || {}, C = SAL.cfg || {}, righe = [];
