@@ -314,11 +314,36 @@
       o.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(30,20,15,.72);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)";
       o.innerHTML = `<div style="background:#fff;border-radius:22px;max-width:420px;width:100%;padding:24px 20px;text-align:center;box-shadow:0 12px 40px #0005;font-family:inherit">
         <div style="font-size:54px;line-height:1">📦</div><h2 style="margin:8px 0 6px;font-size:22px">InTurno ha cambiato casa</h2>
-        <p style="margin:0 0 14px;color:#5a504a;line-height:1.45">C'è la <b>nuova InTurno</b>, più sicura. Questa versione <b>è chiusa</b>: per continuare devi passare alla nuova.<br>Prima salvi una <b>copia di sicurezza</b> dei tuoi dati, poi il passaggio porta con te <b>tutto</b>: turni, modifiche, stipendio, statini. Dura 2 minuti.</p>
+        <p style="margin:0 0 14px;color:#5a504a;line-height:1.45">C'è la <b>nuova InTurno</b>, più sicura. Questa versione <b>è chiusa</b>: i tuoi dati vecchi li puoi ancora guardare, ma <b>per aggiungerne di nuovi devi passare alla nuova</b>.<br>Prima salvi una <b>copia di sicurezza</b> dei tuoi dati, poi il passaggio porta con te <b>tutto</b>: turni, modifiche, stipendio, statini. Dura 2 minuti.</p>
         <button type="button" data-mgv style="width:100%;font-size:18px;font-weight:700;padding:15px;border:0;border-radius:14px;background:#b3261e;color:#fff">Passa alla nuova InTurno</button>
+        <button type="button" data-mgl style="width:100%;margin-top:10px;font-size:15px;padding:12px;border:1px solid #d9cfc8;border-radius:14px;background:#fff;color:#5a504a">👀 Guarda solo i dati vecchi</button>
+        <p style="margin:8px 0 0;font-size:12px;color:#8a7f78">Qui puoi solo guardare: i dati nuovi si aggiungono solo nella nuova InTurno.</p>
         <p style="margin:12px 0 0;font-size:12px;color:#8a7f78">Hai bisogno di aiuto? Scrivi a Elisa.</p></div>`;
       o.querySelector("[data-mgv]").onclick = () => { o.remove(); avvia(); };
+      o.querySelector("[data-mgl]").onclick = () => { o.remove(); solaLettura(); };
       document.body.appendChild(o); };
+    // sola lettura: si guardano i dati vecchi, ma non se ne aggiungono di nuovi
+    let slOn = false;
+    const fuori = el => !el.closest("#mgobb,#mgbar,.mgover,#mgro,#mgsec");
+    const avviso = () => { if (document.getElementById("mgro")) return; const a = document.createElement("div"); a.id = "mgro";
+      a.style.cssText = "position:fixed;inset:0;z-index:2147483001;background:rgba(30,20,15,.6);display:flex;align-items:center;justify-content:center;padding:18px";
+      a.innerHTML = `<div style="background:#fff;border-radius:20px;max-width:400px;width:100%;padding:22px 18px;text-align:center;box-shadow:0 12px 40px #0005">
+        <div style="font-size:44px;line-height:1">🔒</div><h3 style="margin:8px 0 6px">Qui puoi solo guardare</h3>
+        <p style="margin:0 0 14px;color:#5a504a;line-height:1.45">I dati nuovi si possono aggiungere <b>solo nella nuova InTurno</b>: se li metti qui restano in questa versione vecchia e non li ritrovi.</p>
+        <button type="button" data-v style="width:100%;font-size:17px;font-weight:700;padding:14px;border:0;border-radius:14px;background:#b3261e;color:#fff">Passa alla nuova InTurno</button>
+        <button type="button" data-c style="width:100%;margin-top:8px;font-size:15px;padding:11px;border:1px solid #d9cfc8;border-radius:14px;background:#fff;color:#5a504a">Continua a guardare</button></div>`;
+      a.querySelector("[data-v]").onclick = () => { a.remove(); avvia(); }; a.querySelector("[data-c]").onclick = () => a.remove(); document.body.appendChild(a); };
+    const AZ = /salva|aggiung|conferma|carica|crea|invia|condivid|ripristin|elimin|cancell|svuota|modific|registra|applica|approv|nega|unisci|invita|➕|💾|📷|📲|✓|✔/i;
+    function solaLettura() { if (slOn) return; slOn = true;
+      // ogni pulsante che aggiunge o cambia dati, e ogni scelta di file, apre l'avviso
+      document.addEventListener("click", ev => { const t = ev.target; if (!t || !t.closest || !fuori(t)) return;
+        const f = t.closest('input[type="file"],label'); const fi = f && (f.matches('input[type="file"]') ? f : f.querySelector('input[type="file"]'));
+        const b = t.closest("button,[role=button],.btn,.chip,.mini"); const txt = b ? (b.innerText || b.textContent || "") + " " + (b.title || "") : "";
+        if (fi || (b && AZ.test(txt))) { ev.preventDefault(); ev.stopImmediatePropagation(); avviso(); } }, true);
+      // e se si prova a scrivere nei campi
+      document.addEventListener("change", ev => { const t = ev.target; if (t && t.closest && fuori(t) && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && !/search/i.test(t.type || "")) { ev.stopImmediatePropagation(); avviso(); } }, true);
+      // barra fissa in alto
+      const bar = document.getElementById("mgbar"); if (bar) { const sp = bar.querySelector("span"); if (sp) sp.innerHTML = "🔒 <b>Sola lettura</b>: i dati nuovi si aggiungono solo nella nuova InTurno."; } }
     const dopo = () => setTimeout(obbl, 50);
     if (document.body) dopo(); else addEventListener("DOMContentLoaded", dopo);
     // ogni volta che si rientra nell'app, se il trasloco non è fatto, torna la schermata
